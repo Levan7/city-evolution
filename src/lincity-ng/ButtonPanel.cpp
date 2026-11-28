@@ -433,6 +433,10 @@ void ButtonPanel::toolButtonClicked(CheckButton* button, int mouseBtnNum) {
   }
 
   openMenu(NULL);
+  if(mouseBtnNum == SDL_BUTTON_LEFT && button->isEnabled() &&
+     tool->operation.action == UserOperation::ACTION_BUILD && tool->operation.constructionGroup)
+    game->offerMineralSurvey(tool->operation.constructionGroup->group);
+
   if(tool->operation.constructionGroup &&
      tool->operation.constructionGroup->group == GROUP_CITY_PARK) {
     selectQueryTool();

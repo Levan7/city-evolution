@@ -100,6 +100,11 @@ void testMineralEconomy(const std::filesystem::path& path) {
     "The oil and gold unlock order is wrong");
   check(!goldGroup->can_build_here(*world,mineAt), "An unsurveyed mine was allowed");
   const int beforeSurvey = world->total_money;
+  world->total_money = depositSurveyCost(GROUP_GOLD_MINE) - 1;
+  surveyDeposit(*world,GROUP_GOLD_MINE);
+  check(!world->goldSurveyDone && world->total_money == depositSurveyCost(GROUP_GOLD_MINE) - 1,
+    "Gold survey was allowed without sufficient cash");
+  world->total_money = beforeSurvey;
   surveyDeposit(*world,GROUP_GOLD_MINE);
   surveyDeposit(*world,GROUP_GOLD_MINE);
   check(world->total_money == beforeSurvey - depositSurveyCost(GROUP_GOLD_MINE) &&
@@ -111,7 +116,16 @@ void testMineralEconomy(const std::filesystem::path& path) {
   auto& refinery = build(*world,GROUP_OIL_REFINERY,{23,10});
   auto& coal = build(*world,GROUP_COAL_POWER,{29,10});
   build(*world,GROUP_WAREHOUSE,{17,10});
+  const auto& mineReport = static_cast<const RiverIndustry&>(mine);
+  const auto& refineryReport = static_cast<const RiverIndustry&>(refinery);
+  check(mineReport.status() == "Connect to a road or rail",
+    "New mine should show its missing connection immediately");
   for(int x=10; x<34; ++x) build(*world,GROUP_ROAD,{x,9});
+  check(mineReport.status() == "Needs Labor (0/26)",
+    "Connected mine should show the full labor requirement");
+  refinery.commodityCount[STUFF_LABOR] = 64;
+  check(refineryReport.status() == "Needs Crude oil (0/32)",
+    "Staffed refinery should show how much crude oil it is missing");
 
   auto stock = [](Construction& building, Commodity item) {
     const int space = building.constructionGroup->commodityRuleCount[item].maxload;

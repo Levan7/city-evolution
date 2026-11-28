@@ -203,8 +203,9 @@ bool hasResourceDeposit(const World& world, MapPoint point, int group) {
 void surveyDeposit(World& world, int group) {
   if(!isDepositIndustry(group) || depositSurveyDone(world, group)) return;
   const auto* spec = ConstructionGroup::getConstructionGroup(group);
-  if(!spec || world.tech_level < spec->tech) return;
-  world.expense(depositSurveyCost(group), world.stats.expenses.coalSurvey, false);
+  const int cost = depositSurveyCost(group);
+  if(!spec || world.tech_level < spec->tech || world.total_money < cost) return;
+  world.expense(cost, world.stats.expenses.coalSurvey, false);
   (group == GROUP_GOLD_MINE ? world.goldSurveyDone : world.oilSurveyDone) = true;
 }
 
@@ -319,62 +320,75 @@ void RiverIndustry::place(MapPoint position) {
 }
 
 std::string RiverIndustry::status() const {
-  if(!lastStatus.empty()) return lastStatus;
-  return operating ? "Operating" : "Waiting for first operating day";
+  if(constructionGroup->group == GROUP_GRID_BATTERY) {
+    if(operating) return "Discharging into the grid";
+    return reserve == batteryCapacity ? "Fully charged" : "Waiting for surplus grid power";
+  }
+  int drivers = 0;
+  const auto reason = operatingBlocker(drivers);
+  if(!reason.empty()) return reason;
+  if(specFor(constructionGroup->group).interval > 1) return "Ready for the next batch";
+  return operating ? "Operating" : "Ready to operate";
+}
+
+std::string RiverIndustry::operatingBlocker(int& drivers) const {
+  const int group = constructionGroup->group;
+  const auto& spec = specFor(group);
+  const auto& rules = constructionGroup->commodityRuleCount;
+  const int day = world.total_time;
+  for(int y = 0; y < spec.size; ++y)
+    for(int x = 0; x < spec.size; ++x)
+      if(floodDisrupts(world, point.e(x).s(y))) return "Flooded site";
+  if(isDepositIndustry(group) && !hasResourceDeposit(world, point, group))
+    return "No deposit at this site";
+  if(group == GROUP_FISHERY && !touchesNavigableWater(world, point, spec.size))
+    return "Needs a navigable shoreline";
+  if(!hasStreet(*this, group == GROUP_EV_CHARGERS))
+    return group == GROUP_EV_CHARGERS ? "Connect to a paved road" : "Connect to a road or rail";
+  if(group == GROUP_SOLAR_FARM && world.evolution.solarPercent() == 0) return "Waiting for sunlight";
+  if(group == GROUP_FISHERY && world.map(point)->pollution > 350)
+    return "Shore too polluted for fishing";
+  if((group == GROUP_HOSPITAL || group == GROUP_UNIVERSITY_CAMPUS) && world.total_money < -1999999900)
+    return "City credit limit reached";
+  if(group == GROUP_HOSPITAL && !world.civic.funded(CivicServices::HEALTH, day, point.x + point.y))
+    return "Needs health funding";
+  if(group == GROUP_UNIVERSITY_CAMPUS && !world.civic.funded(CivicServices::EDUCATION, day, point.x + point.y))
+    return "Needs education funding";
+  if(group == GROUP_HOTEL && !world.evolution.visitorDemand) return "Waiting for visitors";
+  if(group == GROUP_EV_CHARGERS) {
+    drivers = nearbyDrivers(*this);
+    if(!drivers) return "No residents connected by nearby paved roads";
+  }
+  for(auto item : spec.inputs) {
+    if(!item.amount) continue;
+    int needed = item.amount;
+    if(item.commodity == STUFF_WATER && regionalEvent(day) == 1) needed += needed / 2;
+    if(commodityCount[item.commodity] < needed) return "Needs " + std::string(commodityName(item.commodity)) + " (" +
+      std::to_string(commodityCount[item.commodity]) + "/" + std::to_string(needed) + ")";
+  }
+  for(auto item : spec.outputs) {
+    if(item.commodity == STUFF_REFINERY_GAS) continue;
+    if(item.amount && commodityCount[item.commodity] > rules[item.commodity].maxload - dailyOutput(world, spec, item))
+      return std::string(commodityName(item.commodity)) + " output needs storage space";
+  }
+  return {};
 }
 
 void RiverIndustry::update() {
-  const int group = constructionGroup->group;
   if(world.total_time % NUMOF_DAYS_IN_MONTH == NUMOF_DAYS_IN_MONTH - 1) {
     busy = workingDays;
     workingDays = 0;
     reset_prod_counters();
   }
+  const int group = constructionGroup->group;
   if(group == GROUP_GRID_BATTERY) return;
+  int drivers = 0;
+  operating = operatingBlocker(drivers).empty();
+  if(!operating) return;
+
   const auto& spec = specFor(group);
   const auto& rules = constructionGroup->commodityRuleCount;
   const int day = world.total_time;
-  auto halt = [&](std::string reason) {
-    operating = false;
-    lastStatus = std::move(reason);
-  };
-  bool flooded = false;
-  for(int y = 0; y < spec.size; ++y)
-    for(int x = 0; x < spec.size; ++x)
-      flooded |= floodDisrupts(world, point.e(x).s(y));
-  if(flooded) return halt("Flooded site");
-  if(isDepositIndustry(group) && !hasResourceDeposit(world, point, group))
-    return halt("No deposit at this site");
-  if(group == GROUP_FISHERY && !touchesNavigableWater(world, point, spec.size))
-    return halt("Needs a navigable shoreline");
-  if(!hasStreet(*this, group == GROUP_EV_CHARGERS)) return halt(group == GROUP_EV_CHARGERS ?
-    "Connect to a paved road" : "Connect to a road or rail");
-  if(group == GROUP_SOLAR_FARM && world.evolution.solarPercent() == 0) return halt("Waiting for sunlight");
-  if(group == GROUP_FISHERY && world.map(point)->pollution > 350)
-    return halt("Shore too polluted for fishing");
-  if((group == GROUP_HOSPITAL || group == GROUP_UNIVERSITY_CAMPUS) && world.total_money < -1999999900)
-    return halt("City credit limit reached");
-  if(group == GROUP_HOSPITAL && !world.civic.funded(CivicServices::HEALTH, day, point.x + point.y))
-    return halt("Needs health funding");
-  if(group == GROUP_UNIVERSITY_CAMPUS && !world.civic.funded(CivicServices::EDUCATION, day, point.x + point.y))
-    return halt("Needs education funding");
-  if(group == GROUP_HOTEL && !world.evolution.visitorDemand) return halt("Waiting for visitors");
-  const int drivers = group == GROUP_EV_CHARGERS ? nearbyDrivers(*this) : 0;
-  if(group == GROUP_EV_CHARGERS && drivers == 0) return halt("No residents connected by nearby paved roads");
-  for(auto item : spec.inputs) {
-    if(!item.amount) continue;
-    int needed = item.amount;
-    if(item.commodity == STUFF_WATER && regionalEvent(day) == 1) needed += needed / 2;
-    if(commodityCount[item.commodity] < needed) return halt("Needs " + std::string(commodityName(item.commodity)) + " (" +
-      std::to_string(commodityCount[item.commodity]) + "/" + std::to_string(needed) + ")");
-  }
-  for(auto item : spec.outputs) {
-    if(item.commodity == STUFF_REFINERY_GAS) continue;
-    if(item.amount && commodityCount[item.commodity] > rules[item.commodity].maxload - dailyOutput(world, spec, item))
-      return halt(std::string(commodityName(item.commodity)) + " has no storage space");
-  }
-  operating = true;
-  lastStatus = {};
   if((day + point.x + point.y) % spec.interval != 0) return;
   for(auto item : spec.inputs) {
     if(!item.amount) continue;
@@ -413,6 +427,7 @@ void RiverIndustry::update() {
 void RiverIndustry::report(Mps& mps, bool production) const {
   mps.add_s(constructionGroup->name);
   if(constructionGroup->group == GROUP_GRID_BATTERY) {
+    mps.add_s(status());
     mps.add_sd("Stored high voltage", reserve);
     mps.add_sd("Storage capacity", batteryCapacity);
     mps.add_sd("Daily transfer limit", batteryRate);

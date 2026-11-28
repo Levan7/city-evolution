@@ -2,6 +2,6 @@
 <Document>
   <title>Gold mine</title>
   <img src="images/tiles/gold-mine.png"/>
-  <p>Unlocks at 2% technology. Select Gold mine and click a buildable site to order the one-time $3,500 survey. Highlighted deposits mark the top corner for placement. The mine uses Labor and Water to extract up to eight Gold per day. The deposit never runs out. Ship Gold to a jewelry shop or export it through a port.</p>
+  <p>Unlocks at 2% technology. Select Gold mine in Mining to order the one-time $3,500 survey. After buying it, select Gold mine whenever you want to see deposits in the city view. Place the top corner of the mine on an orange highlight. The mine uses Labor and Water to extract up to eight Gold per day. The deposit never runs out. Ship Gold to a jewelry shop or export it through a port.</p>
   <p><a href="index">Help index</a></p>
 </Document>

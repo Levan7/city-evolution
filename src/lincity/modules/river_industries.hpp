@@ -32,7 +32,7 @@ public:
   int workingDays = 0, busy = 0, reserve = 0;
   bool operating = false;
 private:
-  std::string lastStatus;
+  std::string operatingBlocker(int& drivers) const;
 };
 
 inline constexpr int batteryCapacity = 36000;

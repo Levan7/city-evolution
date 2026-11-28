@@ -714,7 +714,20 @@
                             <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes" />
                             <image-clicked src="images/readable/plate-72-clicked.png" width="88" height="76" resizable="yes" />
                             <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes" />
-                            <image-caption src="images/readable/BPMSportsButton-building.png" width="88" height="76" resizable="yes" />
+                            <caption>
+                              <Panel width="88" height="76">
+                                <TableLayout rows="2" cols="1">
+                                  <rowsize row="1" fixed="53" />
+                                  <rowsize row="2" fixed="23" />
+                                  <cell row="1" col="1" halign="center" valign="center">
+                                    <Image src="images/tiles/lower-revamp10-sports-00.png" width="54" height="48" resizable="yes" />
+                                  </cell>
+                                  <cell row="2" col="1" halign="center" valign="center">
+                                    <Paragraph color="#edf0df" font-size="10" halign="center">Basketball Court</Paragraph>
+                                  </cell>
+                                </TableLayout>
+                              </Panel>
+                            </caption>
                           </CheckButton>
                         </cell>
                         <cell row="2" col="3" halign="center" valign="center">
@@ -1246,7 +1259,7 @@
                       <Paragraph color="#eef1df" font-size="18">MINING</Paragraph>
                     </cell>
                     <cell row="2" col="2">
-                      <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
+                      <Paragraph color="#c3d0bc" font-size="13">Select Gold mine or Oil well to survey</Paragraph>
                     </cell>
                     <cell row="3" col="2">
                       <TableLayout rows="2" cols="3">

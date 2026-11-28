@@ -703,6 +703,41 @@ Game::setUserOperation(const UserOperation& op) {
   getGameView().showToolInfo();
 }
 
+bool
+Game::offerMineralSurvey(int group) {
+  if(!isDepositIndustry(group) || depositSurveyDone(*world, group))
+    return false;
+  const auto* mine = ConstructionGroup::getConstructionGroup(group);
+  if(!mine || world->tech_level < mine->tech)
+    return false;
+  if(mineralSurveyOpen)
+    return true;
+
+  const int cost = depositSurveyCost(group);
+  DialogBuilder survey;
+  survey.titleText(group == GROUP_GOLD_MINE ? _("Gold deposit survey") : _("Oil deposit survey"))
+    .messageAddText(fmt::format(_("Survey the city for ${}. Once surveyed, deposits are "
+      "highlighted whenever you select this building from Mining."), cost));
+  if(world->total_money < cost) {
+    survey.messageAddText(_("The city needs enough cash to pay for this survey."))
+      .buttonSet(DialogBuilder::ButtonSet::OK)
+      .onOk([this] { mineralSurveyOpen = false; });
+  } else {
+    survey.buttonSet(DialogBuilder::ButtonSet::YESNO)
+      .onNo([this] { mineralSurveyOpen = false; })
+      .onYes([this, group, surveyedWorld = world.get()] {
+        mineralSurveyOpen = false;
+        if(world.get() == surveyedWorld) {
+          surveyDeposit(*world, group);
+          getGameView().setDirty();
+        }
+      });
+  }
+  survey.build();
+  mineralSurveyOpen = true;
+  return true;
+}
+
 void
 Game::executeUserOperation(MapPoint point) {
   try {
@@ -915,7 +950,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
   industry->clicked(industry, SDL_BUTTON_LEFT);
   gui->draw(*painter);
   saveUiScreenshot(directory / "industry-drawer.png");
-  auto clickToolAt = [this](float x, float y, unsigned short group) {
+  auto clickAt = [this](float x, float y) {
     for(auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
       SDL_Event event{};
       event.type = type;
@@ -924,8 +959,16 @@ void Game::captureUi(const std::filesystem::path& directory) {
       event.button.y = y;
       gui->event(Event(event));
     }
+  };
+  auto clickToolAt = [this, &clickAt](float x, float y, unsigned short group) {
+    clickAt(x, y);
     if(!userOperation.constructionGroup || userOperation.constructionGroup->group != group)
-      throw std::runtime_error("Industry drawer tool was not selectable");
+      throw std::runtime_error("Build drawer tool was not selectable");
+  };
+  auto clickDialogButton = [this, &clickAt](const char* name) {
+    auto* button = getButton(*windowmanager, name);
+    const auto center = button->relative2Global(button->getSize() / 2);
+    clickAt(center.x, center.y);
   };
   clickToolAt(173, 420, GROUP_OIL_REFINERY);
   industry->clicked(industry, SDL_BUTTON_LEFT);
@@ -943,6 +986,49 @@ void Game::captureUi(const std::filesystem::path& directory) {
   showHelpWindow("wood-farm");
   gui->draw(*painter);
   saveUiScreenshot(directory / "wood-farm-help.png");
+  windowmanager->removeWindow(static_cast<Window*>(windowmanager->findComponent("HelpWindow")));
+
+  auto* services = getCheckButton(*gui, "BPSchoolButton");
+  services->clicked(services, SDL_BUTTON_LEFT);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "services-drawer.png");
+  services->clicked(services, SDL_BUTTON_LEFT);
+
+  auto* mining = getCheckButton(*gui, "BPMiningButton");
+  mining->clicked(mining, SDL_BUTTON_LEFT);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "mining-drawer.png");
+  const int surveyBudget = world->total_money;
+  clickToolAt(370, 100, GROUP_GOLD_MINE);
+  if(!windowmanager->hasOpenWindows() || world->goldSurveyDone)
+    throw std::runtime_error("Gold mine selection should offer a survey before charging");
+  clickDialogButton("no-button");
+  if(world->total_money != surveyBudget || world->goldSurveyDone)
+    throw std::runtime_error("Declining a survey should leave the city unchanged");
+
+  mining->clicked(mining, SDL_BUTTON_LEFT);
+  clickToolAt(370, 100, GROUP_GOLD_MINE);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "gold-survey.png");
+  clickDialogButton("yes-button");
+  if(!world->goldSurveyDone || world->oilSurveyDone ||
+     world->total_money != surveyBudget - depositSurveyCost(GROUP_GOLD_MINE))
+    throw std::runtime_error("Accepting the gold survey should unlock only gold");
+
+  world->map({23,22})->goldDeposit = true;
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "gold-deposit.png");
+  mining->clicked(mining, SDL_BUTTON_LEFT);
+  clickToolAt(370, 100, GROUP_GOLD_MINE);
+  if(windowmanager->hasOpenWindows())
+    throw std::runtime_error("Reselecting a surveyed mineral should not open a dialog");
+
+  mining->clicked(mining, SDL_BUTTON_LEFT);
+  clickToolAt(173, 180, GROUP_OIL_WELL);
+  clickDialogButton("yes-button");
+  if(!world->oilSurveyDone ||
+     world->total_money != surveyBudget - depositSurveyCost(GROUP_GOLD_MINE) - depositSurveyCost(GROUP_OIL_WELL))
+    throw std::runtime_error("Oil well selection should have a separate survey");
 }
 #endif
 
@@ -1396,22 +1482,9 @@ Game::handleMessage(Message::ptr message_) {
       dynamic_message_cast<CannotBuildHereMessage>(message);
     Message::ptr reason_ = message->getReason();
     const int group = message->getGroup().group;
-    if(hereMessage && isDepositIndustry(group) && !depositSurveyDone(getWorld(), group) &&
-       dynamic_message_cast<CityRequirementMessage>(reason_)) {
-      const int cost = depositSurveyCost(group);
-      DialogBuilder survey;
-      survey.titleText(group == GROUP_GOLD_MINE ? "Gold survey" : "Oil survey")
-        .messageAddText("Pay $" + std::to_string(cost) +
-          " to map this resource. Deposits will light up when you select the construction tool.");
-      if(getWorld().total_money >= cost)
-        survey.buttonSet(DialogBuilder::ButtonSet::YESNO).onYes([this, group, cost] {
-          if(getWorld().total_money >= cost) surveyDeposit(getWorld(), group);
-        });
-      else
-        survey.messageAddText("The city must pay for the survey in cash.").buttonSet(DialogBuilder::ButtonSet::OK);
-      survey.build();
+    if(hereMessage && dynamic_message_cast<CityRequirementMessage>(reason_) &&
+       offerMineralSurvey(group))
       return;
-    }
     DialogBuilder dialog;
     dialog
       .titleText(_("Cannot Build"))

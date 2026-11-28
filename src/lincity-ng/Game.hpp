@@ -66,6 +66,7 @@ public:
     UserOperation& getUserOperation();
     const UserOperation& getUserOperation() const;
     void executeUserOperation(MapPoint point);
+    bool offerMineralSurvey(int group);
     /// Called by the map view after the player drew a new district: opens the Districts page and asks for a name.
     void districtDrawn(int index);
     /// Called after the player drew the mayor's work zone on the map.
@@ -98,6 +99,7 @@ private:
 
     UserOperation userOperation;
     void setUserOperation(const UserOperation& op);
+    bool mineralSurveyOpen = false;
 
     void loadGui();
     void handleMessage(Message::ptr message);
