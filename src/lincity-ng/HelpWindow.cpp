@@ -79,7 +79,7 @@ HelpWindow::showTopic(const std::string& topic)
         std::filesystem::path filename = getHelpFile(topic);
         filename = std::filesystem::absolute(filename);
         std::unique_ptr<Document> contents = dynamic_unique_cast<Document>(
-          loadGUIFile(filename));
+          loadGUIFile(filename, &styleRegistry.at("helpdocument")));
         if(!contents)
           throw std::runtime_error("Help Contents is not a Document");
         contents->linkClicked.connect(

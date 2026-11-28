@@ -136,7 +136,7 @@ Paragraph::parse(xmlpp::TextReader& reader, const Style& parentstyle) {
 
       Style style(stylestack.back());
       if (node == "a") {
-        style.text_color.parse("blue");
+        style.text_color = style.link_color;
       } else if(node == "i") {
         style.italic = true;
       } else if(node == "b") {

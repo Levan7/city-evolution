@@ -113,6 +113,8 @@ Style::parseAttribute(xmlpp::TextReader& reader) {
     margin_bottom = xmlParse<float>(value);
   else if(name == "color")
     text_color.parse(value);
+  else if(name == "link-color")
+    link_color.parse(value);
   else if(name == "background")
     background.parse(value);
   else if(name == "href")

@@ -54,6 +54,7 @@ public:
     bool bold;
     float font_size;
     Color text_color;
+    Color link_color{0, 0, 255};
     Color background;
 
     // for boxes...

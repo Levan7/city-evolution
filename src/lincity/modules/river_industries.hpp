@@ -3,6 +3,13 @@
 
 #include "lincity/lintypes.hpp"
 
+bool isDepositIndustry(int group);
+bool depositSurveyDone(const World& world, int group);
+int depositSurveyCost(int group);
+bool hasResourceDeposit(const World& world, MapPoint point, int group);
+void surveyDeposit(World& world, int group);
+void generateMineralDeposits(World& world);
+
 void registerRiverIndustries(bool resources);
 bool touchesNavigableWater(const World& world, MapPoint origin, int size);
 std::vector<MapPoint> shorelineWater(const World& world, MapPoint origin, int size);

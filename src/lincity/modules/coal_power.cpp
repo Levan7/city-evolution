@@ -89,12 +89,15 @@ void Coal_power::update()
       commodityCount[STUFF_HIVOLT] + hivolt_output <= MAX_HIVOLT_AT_COALPS)?hivolt_output:MAX_HIVOLT_AT_COALPS-commodityCount[STUFF_HIVOLT];
     int labor_used = LABOR_COALPS_GENERATE*(hivolt_made/100)/(hivolt_output/100);
     int coal_used = POWERS_COAL_OUTPUT / POWER_PER_COAL * (hivolt_made/100) /(hivolt_output/100);
+    const int gas_used = std::min({24, coal_used / 2, commodityCount[STUFF_REFINERY_GAS]});
+    coal_used -= gas_used;
     if ((commodityCount[STUFF_LABOR] >= labor_used )
      && (commodityCount[STUFF_COAL] >= coal_used)
      && (hivolt_made >= 100))
     {
         consumeStuff(STUFF_LABOR, labor_used);
         consumeStuff(STUFF_COAL, coal_used);
+        if(gas_used) consumeStuff(STUFF_REFINERY_GAS, gas_used);
         produceStuff(STUFF_HIVOLT, hivolt_made);
         world.map(point)->pollution += POWERS_COAL_POLLUTION *(hivolt_made/100)/(hivolt_output/100);
         working_days += (hivolt_made/100);

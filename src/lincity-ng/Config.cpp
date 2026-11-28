@@ -76,9 +76,9 @@ Config::Config() {
   musicTheme.default_ = "default";
 
   carsEnabled.default_ = true;
-  worldSize.default_ = WORLD_SIDE_LEN;
+  worldSize.default_ = 100;
   language.default_ = "autodetect";
-  startWithVillage.default_ = false;
+  startWithVillage.default_ = true;
   startWithoutTrees.default_ = false;
 
   { // configFile.default_

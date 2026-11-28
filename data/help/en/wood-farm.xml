@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <Document>
   <title>Wood farm</title>
-  <img src="images/tiles/wood-farm.png"/>
-  <p>Staff and water the wood farm. It grows replacement trees and harvests Timber every ten days. Ship Timber to sawmills or export it at a port.</p>
+  <img src="images/tiles/wood-farm.png" width="245" height="175" halign="center"/>
+  <p>The wood farm needs 18 Labor and 12 Water for each harvest. Every ten days, it produces up to 200 Timber. A connected <a href="lumber-sawmill">sawmill</a> turns Timber into Goods for your city. You can also export Timber through a port.</p>
   <p><a href="index">Help index</a></p>
 </Document>

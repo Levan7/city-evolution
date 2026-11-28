@@ -51,6 +51,9 @@ const char *commodityNames[] = {
   N_("Sparkling"),
   N_("Spirits"),
   N_("Computers"),
+  N_("Gold"),
+  N_("Crude oil"),
+  N_("Fuel gas"),
 };
 const char *commodityStandardNames[] = {
   "food",
@@ -68,7 +71,10 @@ const char *commodityStandardNames[] = {
   "wine",
   "sparkling",
   "spirits",
-  "computers"
+  "computers",
+  "gold",
+  "crude_oil",
+  "refinery_gas"
 };
 
 const char *commodityName(Commodity stuff) {

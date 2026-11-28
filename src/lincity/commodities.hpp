@@ -40,6 +40,9 @@ enum Commodity : int {
   STUFF_SPARKLING,
   STUFF_SPIRITS,
   STUFF_COMPUTERS,
+  STUFF_GOLD,
+  STUFF_CRUDE_OIL,
+  STUFF_REFINERY_GAS,
   STUFF_COUNT
 };
 Commodity& operator++(Commodity& stuff);
@@ -64,6 +67,7 @@ struct CommodityRule {
 // Commodities that businesses can route through road and rail freight.
 inline constexpr Commodity freightCommodities[] = {STUFF_FOOD, STUFF_COAL,
   STUFF_GOODS, STUFF_ORE, STUFF_STEEL, STUFF_TIMBER, STUFF_GRAPES, STUFF_WINE,
-  STUFF_SPARKLING, STUFF_SPIRITS, STUFF_COMPUTERS};
+  STUFF_SPARKLING, STUFF_SPIRITS, STUFF_COMPUTERS, STUFF_GOLD, STUFF_CRUDE_OIL,
+  STUFF_REFINERY_GAS};
 
 #endif // __LINCITY_COMMODITIES_HPP__

@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<Document>
+  <title>Oil refinery</title>
+  <img src="images/tiles/oil-refinery.png"/>
+  <p>Unlocks at 12% technology. Labor, Crude oil, Water and low-voltage electricity produce Goods and Fuel gas. Send the gas to a connected coal plant to reduce its coal needs. Excess gas is vented when gas storage is full. Refineries add local pollution.</p>
+  <p><a href="index">Help index</a></p>
+</Document>

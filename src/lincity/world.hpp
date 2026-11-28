@@ -92,6 +92,7 @@ public:
   unsigned int flags;                   //flags are defined in lin-city.h
   // TODO: prevent access to coal_reserve when coal_survey_done == false
   unsigned short coal_reserve;          //underground coal
+  bool goldDeposit = false, oilDeposit = false;
   unsigned short ore_reserve;           //underground ore
   int pollution;                        //air pollution (under ground pollution is in ground[][])
   std::list<ExtraFrame> *framesptr;     //Overlays to be rendered on top of type, mostly NULL
@@ -269,6 +270,7 @@ public:
 
   int rockets_launched, rockets_launched_success;
   int coal_survey_done;
+  bool goldSurveyDone = false, oilSurveyDone = false;
   bool gameEnd;
 
   std::array<CommodityRule, STUFF_COUNT> tradeRule;

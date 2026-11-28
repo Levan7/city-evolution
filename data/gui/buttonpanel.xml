@@ -82,6 +82,8 @@
   <menu button-name="BPMiningButton" drawer-name="BPMiningButtonDrawer" default="BPMCoalButton">
     <tool name="BPMCoalButton" grpid="08" help="coalmine" />
     <tool name="BPMOreButton" grpid="15" help="oremine" />
+    <tool name="BPMGoldMineButton" grpid="97" help="gold-mine" />
+    <tool name="BPMOilWellButton" grpid="98" help="oil-well" />
   </menu>
   <menu button-name="BPIndustryButton" drawer-name="BPIndustryButtonDrawer" default="BPMPotteryButton">
     <tool name="BPMPotteryButton" grpid="29" help="pottery" />
@@ -96,6 +98,8 @@
     <tool name="BPMComputerButton" grpid="72" help="computer-factory" />
     <tool name="BPMCarFactoryButton" grpid="73" help="car-factory" />
       <tool name="BPMDataCenterButton" grpid="86" help="data-center" />
+    <tool name="BPMOilRefineryButton" grpid="99" help="oil-refinery" />
+    <tool name="BPMJewelryShopButton" grpid="100" help="jewelry-shop" />
   </menu>
   <menu button-name="BPLandButton" drawer-name="BPLandButtonDrawer" default="BPMParkButton">
     <tool name="BPMParkButton" grpid="19" help="park" />
@@ -1228,16 +1232,16 @@
           </Panel>
           <Panel name="BPMiningButtonDrawer" resizable="yes">
             <TableLayout rows="1" cols="1">
-              <rowsize row="1" fixed="146" />
+              <rowsize row="1" fixed="226" />
               <cell row="1" col="1" halign="left" valign="top">
-                <Panel width="320" height="146">
+                <Panel width="320" height="226">
                   <FilledRectangle color="#132c2bf2" />
                   <TableLayout rows="3" cols="3">
                     <colsize col="1" fixed="12" />
                     <colsize col="3" fixed="12" />
                     <rowsize row="1" fixed="36" />
                     <rowsize row="2" fixed="24" />
-                    <rowsize row="3" fixed="80" />
+                    <rowsize row="3" fixed="160" />
                     <cell row="1" col="2">
                       <Paragraph color="#eef1df" font-size="18">MINING</Paragraph>
                     </cell>
@@ -1245,8 +1249,9 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="1" cols="3">
+                      <TableLayout rows="2" cols="3">
                         <rowsize row="1" fixed="80" />
+                        <rowsize row="2" fixed="80" />
                         <cell row="1" col="1" halign="center" valign="center">
                           <CheckButton name="BPMCoalButton" width="88" height="76" auto-uncheck="false">
                             <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes" />
@@ -1265,6 +1270,30 @@
                             <image-caption src="images/readable/BPMOreButton-building.png" width="88" height="76" resizable="yes" />
                           </CheckButton>
                         </cell>
+                        <cell row="1" col="3" halign="center" valign="center">
+                          <CheckButton name="BPMGoldMineButton" width="88" height="76" auto-uncheck="false">
+                            <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+                            <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+                            <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+                            <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
+                              <rowsize row="1" fixed="53"/><rowsize row="2" fixed="23"/>
+                              <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/gold-mine.png" width="54" height="48" resizable="yes"/></cell>
+                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Gold mine</Paragraph></cell>
+                            </TableLayout></Panel></caption>
+                          </CheckButton>
+                        </cell>
+                        <cell row="2" col="1" halign="center" valign="center">
+                          <CheckButton name="BPMOilWellButton" width="88" height="76" auto-uncheck="false">
+                            <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+                            <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+                            <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+                            <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
+                              <rowsize row="1" fixed="53"/><rowsize row="2" fixed="23"/>
+                              <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/oil-well.png" width="54" height="48" resizable="yes"/></cell>
+                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Oil well</Paragraph></cell>
+                            </TableLayout></Panel></caption>
+                          </CheckButton>
+                        </cell>
                       </TableLayout>
                     </cell>
                   </TableLayout>
@@ -1274,16 +1303,16 @@
           </Panel>
           <Panel name="BPIndustryButtonDrawer" resizable="yes">
             <TableLayout rows="1" cols="1">
-              <rowsize row="1" fixed="386" />
+              <rowsize row="1" fixed="466" />
               <cell row="1" col="1" halign="left" valign="top">
-                <Panel width="320" height="386">
+                <Panel width="320" height="466">
                   <FilledRectangle color="#132c2bf2" />
                   <TableLayout rows="3" cols="3">
                     <colsize col="1" fixed="12" />
                     <colsize col="3" fixed="12" />
                     <rowsize row="1" fixed="36" />
                     <rowsize row="2" fixed="24" />
-                    <rowsize row="3" fixed="320" />
+                    <rowsize row="3" fixed="400" />
                     <cell row="1" col="2">
                       <Paragraph color="#eef1df" font-size="18">INDUSTRY</Paragraph>
                     </cell>
@@ -1291,11 +1320,12 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="4" cols="3">
+                      <TableLayout rows="5" cols="3">
                         <rowsize row="1" fixed="80" />
                         <rowsize row="2" fixed="80" />
                         <rowsize row="3" fixed="80" />
                         <rowsize row="4" fixed="80" />
+                        <rowsize row="5" fixed="80" />
                         <cell row="1" col="1" halign="center" valign="center">
                           <CheckButton name="BPMPotteryButton" width="88" height="76" auto-uncheck="false">
                             <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes" />
@@ -1367,7 +1397,31 @@
                                   <cell row="2" col="1" halign="center" valign="center">
                                     <Paragraph color="#edf0df" font-size="12" halign="center">Glass offices</Paragraph>
                                   </cell>
-                                </TableLayout>
+                                </TableLayout></Panel></caption>
+                          </CheckButton>
+                        </cell>
+                        <cell row="5" col="2" halign="center" valign="center">
+                          <CheckButton name="BPMJewelryShopButton" width="88" height="76" auto-uncheck="false">
+                            <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+                            <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+                            <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+                            <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
+                              <rowsize row="1" fixed="53"/><rowsize row="2" fixed="23"/>
+                              <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/jewelry-shop.png" width="54" height="48" resizable="yes"/></cell>
+                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Jewelry shop</Paragraph></cell>
+                            </TableLayout></Panel></caption>
+                          </CheckButton>
+                        </cell>
+                        <cell row="5" col="1" halign="center" valign="center">
+                          <CheckButton name="BPMOilRefineryButton" width="88" height="76" auto-uncheck="false">
+                            <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+                            <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+                            <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+                            <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
+                              <rowsize row="1" fixed="53"/><rowsize row="2" fixed="23"/>
+                              <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/oil-refinery.png" width="54" height="48" resizable="yes"/></cell>
+                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Oil refinery</Paragraph></cell>
+                            </TableLayout>
                               </Panel>
                             </caption>
                             <tooltip>Glass offices</tooltip>

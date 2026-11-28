@@ -69,6 +69,7 @@ int main() {
     w->total_money = 1000000000;
     w->tech_level = MAX_TECH_LEVEL;
 
+    w->goldSurveyDone = w->oilSurveyDone = true;
     Panel panel;
     std::set<std::string> skipped;
     int built = 0, unfedOccupiedHousing = 0, n = 0;
@@ -78,6 +79,8 @@ int main() {
       const int size = group->size;
       const int x = 3 + (n % 10) * 14, y = 3 + (n / 10) * 14;
       ++n;
+      if(id == GROUP_GOLD_MINE) w->map({x,y})->goldDeposit = true;
+      if(id == GROUP_OIL_WELL) w->map({x,y})->oilDeposit = true;
       if(y + 12 >= 158) { skipped.insert(group->name + " (no room in test map)"); continue; }
       // Road/track link on the west side so freight and transport states exist.
       try { w->buildConstruction(trackConstructionGroup, {x - 1, y}); } catch(...) {}
@@ -126,7 +129,7 @@ int main() {
     // and a mass skip must not turn this test into a no-op.
     if(unfedOccupiedHousing != 9)
       throw std::runtime_error("test did not reach occupied, unfed housing (supply advice line)");
-    if(!skipped.empty() || built < 89)
+    if(!skipped.empty() || built < 93)
       throw std::runtime_error("too few building types were built to trust this scan: " + std::to_string(built));
     std::cout << "PASS info panel capacity\n";
   } catch(const std::exception& e) {

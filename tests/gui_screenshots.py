@@ -18,6 +18,7 @@ def regions(width, height):
         "new-world": (0, 0, width, height),
         "food-drawer": (0, 0, 432, 386),
         "climate-goals": (x - 400, y - 330, x + 400, y + 330),
+        "wood-farm-help": (x - 250, y - 200, x + 250, y + 200),
         "port-trade": (x - 250, y - 335, x + 250, y + 335),
     }
 

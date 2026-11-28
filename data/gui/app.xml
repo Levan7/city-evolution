@@ -5,7 +5,7 @@
   <DefineStyle name="message" color="#edf0df" font-size="18" margin-left="10" margin-right="10" />
   <DefineStyle name="messagebold" color="#e0eff8" font-size="20" font-weight="bold" margin-bottom="10" />
   <DefineStyle name="tooltip" color="#102333" font-size="18" background="#fff5d6ff" />
-  <DefineStyle name="helpdocument" font-family="sans" background="#ffffff22" font-size="16" color="#e0eff8" />
+  <DefineStyle name="helpdocument" font-family="sans" background="#ffffff22" font-size="16" color="#e0eff8" link-color="#73d7f6" />
   <DefineStyle name="htitle" style="helpdocument" font-size="20" margin-top="5" halign="center" margin-bottom="10" />
   <DefineStyle name="hsubtitle" style="helpdocument" font-size="18" margin-bottom="5" margin-top="10" />
   <DefineStyle name="hp" style="helpdocument" margin-left="15" margin-right="10" margin-bottom="5" />

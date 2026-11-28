@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
@@ -78,6 +79,146 @@ void testRiverAndProduction() {
         "The local hub should handle Food and Goods only");
 }
 
+void testMineralEconomy(const std::filesystem::path& path) {
+  auto world = new_barren_city(100);
+  world->total_money = 3000000;
+  world->tech_level = MAX_TECH_LEVEL;
+  int goldSites = 0, oilSites = 0, coalSites = 0;
+  for(const auto& tile : world->map) {
+    goldSites += tile.goldDeposit;
+    oilSites += tile.oilDeposit;
+    coalSites += tile.coal_reserve > 0;
+  }
+  check(goldSites == 4 && oilSites == 3 && coalSites > goldSites + oilSites,
+    "Mineral sites must be less common than coal");
+  const MapPoint mineAt(10,10), wellAt(14,10);
+  world->map(mineAt)->goldDeposit = true;
+  world->map(wellAt)->oilDeposit = true;
+  auto* goldGroup = ConstructionGroup::getConstructionGroup(GROUP_GOLD_MINE);
+  auto* oilGroup = ConstructionGroup::getConstructionGroup(GROUP_OIL_WELL);
+  check(goldGroup->tech < portConstructionGroup.tech && oilGroup->tech > portConstructionGroup.tech,
+    "The oil and gold unlock order is wrong");
+  check(!goldGroup->can_build_here(*world,mineAt), "An unsurveyed mine was allowed");
+  const int beforeSurvey = world->total_money;
+  surveyDeposit(*world,GROUP_GOLD_MINE);
+  surveyDeposit(*world,GROUP_GOLD_MINE);
+  check(world->total_money == beforeSurvey - depositSurveyCost(GROUP_GOLD_MINE) &&
+        !world->oilSurveyDone, "Gold survey did not charge once independently");
+  surveyDeposit(*world,GROUP_OIL_WELL);
+  auto& mine = build(*world,GROUP_GOLD_MINE,mineAt);
+  auto& well = build(*world,GROUP_OIL_WELL,wellAt);
+  auto& jewelry = build(*world,GROUP_JEWELRY,{19,10});
+  auto& refinery = build(*world,GROUP_OIL_REFINERY,{23,10});
+  auto& coal = build(*world,GROUP_COAL_POWER,{29,10});
+  build(*world,GROUP_WAREHOUSE,{17,10});
+  for(int x=10; x<34; ++x) build(*world,GROUP_ROAD,{x,9});
+
+  auto stock = [](Construction& building, Commodity item) {
+    const int space = building.constructionGroup->commodityRuleCount[item].maxload;
+    if(space) building.commodityCount[item] = space;
+  };
+  for(auto* building : {&mine,&well,&jewelry,&refinery,&coal})
+    for(auto input : {STUFF_LABOR,STUFF_WATER,STUFF_LOVOLT})
+      stock(*building,input);
+  for(int i = 0; i < 250; ++i) {
+    world->total_time = i;
+    stock(mine,STUFF_LABOR);
+    stock(mine,STUFF_WATER);
+    stock(well,STUFF_LABOR);
+    stock(well,STUFF_LOVOLT);
+    mine.commodityCount[STUFF_GOLD] = 0;
+    mine.commodityCount[STUFF_WASTE] = 0;
+    well.commodityCount[STUFF_CRUDE_OIL] = 0;
+    mine.update();
+    well.update();
+    check(mine.commodityCount[STUFF_GOLD] == 8 && well.commodityCount[STUFF_CRUDE_OIL] == 36,
+      "A permanent deposit did not yield a full batch");
+  }
+  check(world->map(mineAt)->goldDeposit && world->map(wellAt)->oilDeposit,
+    "Repeated extraction removed a permanent deposit");
+  const int goldCapacity = mine.constructionGroup->commodityRuleCount[STUFF_GOLD].maxload;
+  stock(mine,STUFF_GOLD);
+  const int laborBefore = mine.commodityCount[STUFF_LABOR];
+  mine.update();
+  check(mine.commodityCount[STUFF_GOLD] == goldCapacity &&
+        mine.commodityCount[STUFF_LABOR] == laborBefore, "A full mine still extracted gold");
+  for(int i=0; i<16; ++i) {
+    mine.update();
+    well.update();
+    distributeWarehouseFreight(*world);
+    jewelry.update();
+    refinery.update();
+  }
+  check(jewelry.commodityProd[STUFF_GOODS] > 0 && refinery.commodityProd[STUFF_GOODS] > 0,
+    "Gold and oil did not reach their local processors");
+  check(coal.commodityCount[STUFF_REFINERY_GAS] > 0, "Fuel gas did not reach the coal plant");
+  stock(coal,STUFF_COAL);
+  const int coalBefore = coal.commodityCount[STUFF_COAL];
+  coal.update();
+  check(coal.commodityCount[STUFF_HIVOLT] > 0 && coal.commodityCount[STUFF_COAL] > coalBefore-44,
+    "Refinery gas did not displace some coal");
+
+  for(int y=10; y<14; ++y) water(*world,{44,y});
+  auto& port = static_cast<Port&>(build(*world,GROUP_PORT,{40,10}));
+  stock(port,STUFF_LABOR);
+  for(auto item : {STUFF_GOLD,STUFF_CRUDE_OIL}) {
+    port.commodityRuleCount[item].give = true;
+    stock(port,item);
+  }
+  port.update();
+  check(port.currentTrade.exported[STUFF_GOLD] > 0 && port.currentTrade.exported[STUFF_CRUDE_OIL] > 0,
+    "The port did not export both new resources");
+  world->save(path);
+  auto loaded = World::load(path);
+  const auto* savedPort = static_cast<const Port*>(loaded->map({40,10})->construction);
+  check(savedPort->currentTrade.exported[STUFF_GOLD] == port.currentTrade.exported[STUFF_GOLD] &&
+        savedPort->currentTrade.exported[STUFF_CRUDE_OIL] == port.currentTrade.exported[STUFF_CRUDE_OIL],
+    "New port trade entries were lost");
+  check(loaded->goldSurveyDone && loaded->oilSurveyDone &&
+        loaded->map(mineAt)->goldDeposit && loaded->map(wellAt)->oilDeposit,
+    "Survey or permanent deposit was lost in the save");
+
+  // Older test builds omitted the reserve field after a site ran dry.
+  world->map(mineAt)->goldDeposit = false;
+  world->map(wellAt)->oilDeposit = false;
+  world->save(path);
+  loaded = World::load(path);
+  check(loaded->map(mineAt)->goldDeposit && loaded->map(wellAt)->oilDeposit,
+    "An existing mine or well lost its deposit when upgrading a depleted save");
+  std::filesystem::remove(path);
+}
+
+void testMayorFreightRepair() {
+  auto world = new_barren_city(50);
+  world->total_money = 500000;
+  world->tech_level = MAX_TECH_LEVEL;
+  auto& warehouse = build(*world,GROUP_WAREHOUSE,{10,10});
+  auto& home = static_cast<Residence&>(build(*world,GROUP_RESIDENCE_LL,{18,10}));
+  home.local_population = 60;
+  auto& market = build(*world,GROUP_MARKET,{16,10});
+  market.commodityCount[STUFF_LABOR] = 400;
+  for(int x : {11,12,13,16,17,18}) build(*world,GROUP_ROAD,{x,9});
+  warehouse.commodityCount[STUFF_GOODS] = 400;
+  home.commodityMaxCons[STUFF_GOODS] = 1000;
+  const auto advice = world->evolution.advise(*world);
+  check(std::any_of(advice.begin(),advice.end(),[&](const auto& notice) {
+    return notice.title == "Buildings short of goods" &&
+      std::find(notice.locations.begin(),notice.locations.end(),home.point) != notice.locations.end();
+    }), "Advisor did not link the undersupplied home");
+  auto& mayor = world->evolution;
+  mayor.fullAutonomy = true;
+  mayor.mayorMode = 2;
+  mayor.mayorRoads = true;
+  bool road = false;
+  std::string report;
+  check(mayor.autonomousStep(*world,true,true,road,report) && road &&
+    world->map({14,9})->getTransportGroup() == GROUP_ROAD &&
+    world->map({15,9})->getTransportGroup() == GROUP_ROAD,
+    "Mayor did not reconnect the stocked warehouse to the undersupplied home");
+  distributeWarehouseFreight(*world);
+  check(market.commodityCount[STUFF_GOODS] > 0, "The Mayor's repaired route did not deliver goods to the market");
+}
+
 void testRegionalEvents() {
   auto world = new_barren_city(50);
   world->total_money = 1000000;
@@ -148,8 +289,11 @@ int main(int argc, char** argv) {
     initializeModules();
     testRiverAndProduction();
     testRegionalEvents();
-    testStorageAndSave(argc > 1 ? argv[1] : "river-industries-check.scn.gz");
-    std::cout << "PASS river routes, food and specialty freight, battery dispatch, regional events and save state\n";
+    const auto path = argc > 1 ? argv[1] : "river-industries-check.scn.gz";
+    testStorageAndSave(path);
+    testMineralEconomy(path);
+    testMayorFreightRepair();
+    std::cout << "PASS river routes, food and specialty freight, battery dispatch, regional events, mineral chains, Mayor freight repairs and save state\n";
     return 0;
   } catch(const std::exception& error) {
     std::cerr << error.what() << '\n';

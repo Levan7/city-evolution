@@ -270,8 +270,8 @@ void Port::save(xmlTextWriterPtr xmlWriter) const {
     for(int amount : entry.exported) fields << ' ' << amount;
     xmlTextWriterWriteElement(xmlWriter, (xmlStr)tag, (xmlStr)fields.str().c_str());
   };
-  for(const auto& entry : tradeHistory) writeTrade("trade_history_month_v2", entry);
-  writeTrade("trade_history_current_v2", currentTrade);
+  for(const auto& entry : tradeHistory) writeTrade("trade_history_month_v3", entry);
+  writeTrade("trade_history_current_v3", currentTrade);
 
   Construction::save(xmlWriter);
 }
@@ -283,18 +283,20 @@ bool Port::loadMember(xmlpp::TextReader& xmlReader, unsigned int ldsv_version) {
   else if(tag == "last_imports") lastm_ic = std::max(0, xmlParse<int>(xmlReader.read_inner_xml()));
   else if(tag == "last_exports") lastm_et = std::max(0, xmlParse<int>(xmlReader.read_inner_xml()));
   else if(tag == "trade_history_month" || tag == "trade_history_current" ||
-          tag == "trade_history_month_v2" || tag == "trade_history_current_v2") {
+          tag == "trade_history_month_v2" || tag == "trade_history_current_v2" ||
+          tag == "trade_history_month_v3" || tag == "trade_history_current_v3") {
     std::istringstream fields(xmlReader.read_inner_xml());
     TradeMonth entry;
     if(!(fields >> entry.month >> entry.imports >> entry.exportCents)
         || entry.month < 0 || entry.imports < 0 || entry.exportCents < 0) return true;
-    const int count = (tag == "trade_history_month_v2" || tag == "trade_history_current_v2") ? int(STUFF_COUNT) : int(STUFF_TIMBER);
+    const int count = tag.back() == '3' ? int(STUFF_COUNT) :
+      tag.back() == '2' ? int(STUFF_GOLD) : int(STUFF_TIMBER);
     for(auto* amounts : {&entry.imported, &entry.exported})
       for(int i = 0; i < count; ++i)
         if(!(fields >> (*amounts)[i]) || (*amounts)[i] < 0) return true;
     fields >> std::ws;
     if(!fields.eof()) return true;
-    if(tag == "trade_history_current" || tag == "trade_history_current_v2") currentTrade = entry;
+    if(tag == "trade_history_current" || tag == "trade_history_current_v2" || tag == "trade_history_current_v3") currentTrade = entry;
     else if(tradeHistory.empty() || tradeHistory.back().month < entry.month) {
       tradeHistory.push_back(entry);
       if(tradeHistory.size() > historyMonths) tradeHistory.pop_front();

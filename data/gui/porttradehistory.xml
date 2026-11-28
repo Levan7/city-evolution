@@ -6,10 +6,10 @@
   <title-background><FilledRectangle color="#29463fff"/></title-background>
   <closebutton><text color="white">X</text></closebutton>
   <contents>
-    <TableLayout rows="19" cols="6">
+    <TableLayout rows="21" cols="6">
     <rowsize row="1" fixed="44"/>
     <rowsize row="2" fixed="28"/>
-    <rowsize row="3" fixed="128"/>
+    <rowsize row="3" fixed="104"/>
     <rowsize row="4" fixed="27"/>
     <rowsize row="5" fixed="25"/>
     <rowsize row="6" fixed="30"/>
@@ -107,6 +107,12 @@
     <cell row="19" col="1" colspan="2" valign="center"><Paragraph name="TradeItem11" color="#edf0df" font-size="15" halign="left"></Paragraph></cell>
     <cell row="19" col="3" colspan="2" valign="center"><Paragraph name="TradeIn11" color="#edf0df" font-size="15" halign="center"></Paragraph></cell>
     <cell row="19" col="5" colspan="2" valign="center"><Paragraph name="TradeOut11" color="#edf0df" font-size="15" halign="center"></Paragraph></cell>
+    <cell row="20" col="1" colspan="2" valign="center"><Paragraph name="TradeItem12" color="#edf0df" font-size="15" halign="left"></Paragraph></cell>
+    <cell row="20" col="3" colspan="2" valign="center"><Paragraph name="TradeIn12" color="#edf0df" font-size="15" halign="center"></Paragraph></cell>
+    <cell row="20" col="5" colspan="2" valign="center"><Paragraph name="TradeOut12" color="#edf0df" font-size="15" halign="center"></Paragraph></cell>
+    <cell row="21" col="1" colspan="2" valign="center"><Paragraph name="TradeItem13" color="#edf0df" font-size="15" halign="left"></Paragraph></cell>
+    <cell row="21" col="3" colspan="2" valign="center"><Paragraph name="TradeIn13" color="#edf0df" font-size="15" halign="center"></Paragraph></cell>
+    <cell row="21" col="5" colspan="2" valign="center"><Paragraph name="TradeOut13" color="#edf0df" font-size="15" halign="center"></Paragraph></cell>
     </TableLayout>
   </contents>
 </Window>

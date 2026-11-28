@@ -111,12 +111,13 @@ Document::parse(xmlpp::TextReader& reader) {
       continue;
     }
     xmlpp::ustring node = reader.get_name();
-    if(node == "p" || node=="Paragraph" || node == "li") {
+    if(node == "p" || node=="Paragraph" || node == "li" || node == "title") {
       std::unique_ptr<Paragraph> paragraph(new Paragraph());
-      if(node != "li") {
-        paragraph->parse(reader, style);
-      } else {
+      if(node == "li")
         paragraph->parseList(reader, style);
+      else {
+        const auto heading = styleRegistry.find("htitle");
+        paragraph->parse(reader, node == "title" && heading != styleRegistry.end() ? heading->second : style);
       }
       paragraph->linkClicked.connect(
         std::bind(&Document::paragraphLinkClicked, this, _1, _2));

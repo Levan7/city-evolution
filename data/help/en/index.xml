@@ -130,4 +130,8 @@
     <li><a href="sparkling-cellar">Sparkling wine</a></li>
     <li><a href="city-distillery">Distillery</a></li>
   </ul>
+  <p><a href="gold-mine">Gold mine</a></p>
+  <p><a href="oil-well">Oil well</a></p>
+  <p><a href="oil-refinery">Oil refinery</a></p>
+  <p><a href="jewelry-shop">Jewelry shop</a></p>
 </Document>

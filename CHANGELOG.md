@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New installations start with a 100 × 100 map and a starter village selected.
+- Help text and links use readable colors on dark panels. Building reports show the actual inputs needed for a batch.
+- City Advisors link directly to each building reporting a goods or labor shortage.
+- Survey for gold and oil separately. Extract from sparse deposits that never deplete, trade raw commodities through ports, and run jewelry shops and refineries to produce Goods. Refinery fuel gas can replace part of a connected coal plant’s fuel.
+- The autonomous Mayor can reconnect separated streets serving stocked suppliers and undersupplied buildings. Its planning uses regional buildings, active fisheries, and new grid generators. Five-year building targets count structures inside the Mayor’s selected area.
+- EV charging demand follows connected paved streets to homes. Inland vineyards avoid the waterfront flood penalty.
+
 ## City Evolution — Preview 29
 
 - Build fishing stations on a navigable shore. Fish enter the city's Food network. Launches, fishing skiffs and trading freighters follow waterways.

@@ -3,6 +3,8 @@
 #include "city_evolution.hpp"
 #include "world.hpp"
 #include "modules/all_modules.hpp"
+#include "modules/river_industries.hpp"
+#include "modules/city_business.hpp"
 #include <algorithm>
 #include <queue>
 #include <map>
@@ -19,18 +21,28 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
  builtRoad=false;if(!fullAutonomy||mayorMode==0){report="Mayor is OFF.";return 0;}
  int x0,y0,x1,y1;mayorBounds(w,x0,y0,x1,y1);const int n=w.map.len(),inf=100000000;
  auto inside=[&](int x,int y){return x>=x0&&y>=y0&&x<x1&&y<y1&&w.map.is_visible({x,y});};
- auto roadAt=[&](int x,int y){if(!inside(x,y))return false;auto*c=w.map({x,y})->reportingConstruction;return c&&(c->flags&FLAG_IS_TRANSPORT)&&w.map({x,y})->getTransportGroup()!=GROUP_RAIL;};
+ auto roadAt=[&](int x,int y) {
+   if(!inside(x,y)) return false;
+   const auto* tile = w.map({x,y});
+   const auto* building = tile->reportingConstruction;
+   const int group = tile->getTransportGroup();
+   return building && !building->isDead() && (group == GROUP_TRACK || group == GROUP_ROAD);
+ };
  auto free=[&](int x,int y){return inside(x,y)&&!w.map({x,y})->reportingConstruction&&(w.map({x,y})->is_bare()||w.map({x,y})->is_water());};
  const int gridX=(x0+x1)/2,gridY=(y0+y1)/2;
  auto corridor=[&](int x,int y){return (x-gridX+6*n)%6==0||(y-gridY+6*n)%6==0;};
  std::map<int,int> count;int pop=0,capacity=0,homes=0,ax=0,ay=0,jams=0,unpowered=0,employed=0,unfed=0;long long food=0,goods=0,labor=0,ore=0,coal=0;std::vector<Construction*> existing;
- int goodsShort=0, laborShort=0;
+ int goodsShort=0, laborShort=0, fishingSupply=0;
+ std::array<long long, STUFF_COUNT> stocks{};
  for(auto*c:w.map.constructions){auto p=c->point;if(!inside(p.x,p.y))continue;existing.push_back(c);int g=c->constructionGroup->group;++count[g];
   if(c->isDead() || (c->flags & FLAG_EVACUATE)) { existing.pop_back(); --count[g]; continue; }
   const int goodsNeed = c->commodityMaxCons[STUFF_GOODS] / NUMOF_DAYS_IN_MONTH;
   const int laborNeed = c->commodityMaxCons[STUFF_LABOR] / NUMOF_DAYS_IN_MONTH;
   goodsShort += goodsNeed > 0 && c->commodityCount[STUFF_GOODS] < goodsNeed;
   laborShort += laborNeed > 0 && c->commodityCount[STUFF_LABOR] < laborNeed;
+  for(auto item : freightCommodities)
+    if(c->localTradeRule(item).give) stocks[item] += c->commodityCount[item];
+  if(g == GROUP_FISHERY && (c->commodityProd[STUFF_FOOD] > 0 || c->commodityProdPrev[STUFF_FOOD] > 0)) ++fishingSupply;
   food+=c->commodityCount[STUFF_FOOD];goods+=c->commodityCount[STUFF_GOODS];labor+=c->commodityCount[STUFF_LABOR];ore+=c->commodityCount[STUFF_ORE];coal+=c->commodityCount[STUFF_COAL];
   if(GROUP_IS_RESIDENCE(g)){auto*r=static_cast<Residence*>(c);pop+=r->local_population;capacity+=r->max_population;++homes;unpowered+=!(c->flags&FLAG_HAD_POWER);employed+=bool(c->flags&FLAG_EMPLOYED);unfed+=!(c->flags&FLAG_FED);ax+=p.x;ay+=p.y;}
   if(auto*t=dynamic_cast<Transport*>(c))for(int k=0;k<STUFF_COUNT;++k)if(t->constructionGroup->commodityRuleCount[k].maxload>0&&t->trafficCount[k]*100LL/t->constructionGroup->commodityRuleCount[k].maxload>80){++jams;break;}
@@ -57,6 +69,102 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
   int before=w.total_money;w.buildConstruction(road,best);account(before,road,best,"start a connected settlement",0);builtRoad=true;return 1;
  }
  const int dx[]={1,-1,0,0},dy[]={0,0,1,-1};
+ const auto streetNeighbors = [&](int id, const auto& visit) {
+   const int x = id % n, y = id / n;
+   for(int k = 0; k < 4; ++k)
+     if(inside(x + dx[k], y + dy[k])) visit((y + dy[k]) * n + x + dx[k]);
+ };
+ auto perimeter = [&](const Construction& building, const auto& visit) {
+   const auto p = building.point;
+   const int size = building.constructionGroup->size;
+   for(int i = 0; i < size; ++i)
+     for(auto tile : {p.n().e(i), p.w().s(i), p.s(size).e(i), p.e(size).s(i)})
+       if(roadAt(tile.x, tile.y)) visit(tile.y * n + tile.x);
+ };
+ // Reconnect stocked suppliers to undersupplied destinations before adding capacity.
+ if(allowRoad && roadsFound > 1) {
+   constexpr Commodity priorities[] = {STUFF_FOOD, STUFF_GOODS};
+   struct FreightBalance { std::array<long long, 2> stock{}, shortage{}; };
+   std::vector<FreightBalance> balance;
+   std::vector<int> district(n*n, -1);
+   for(int y = y0; y < y1; ++y) for(int x = x0; x < x1; ++x) {
+     const int id = y*n+x;
+     if(dist[id] != 0 || district[id] != -1) continue;
+     const int label = int(balance.size());
+     balance.emplace_back();
+     std::queue<int> roads;
+     district[id] = label;
+     roads.push(id);
+     while(!roads.empty()) {
+       const int at = roads.front();
+       roads.pop();
+       streetNeighbors(at, [&](int to) {
+         if(dist[to] != 0 || district[to] != -1) return;
+         district[to] = label;
+         roads.push(to);
+       });
+     }
+   }
+   if(balance.size() > 1) {
+     for(auto* building : existing) {
+       if(building->flags & FLAG_IS_TRANSPORT) continue;
+       std::vector<int> access;
+       perimeter(*building, [&](int id) {
+         const int label = district[id];
+         if(std::find(access.begin(), access.end(), label) == access.end()) access.push_back(label);
+       });
+       for(int label : access) for(size_t i = 0; i < std::size(priorities); ++i) {
+         const auto item = priorities[i];
+         const auto rule = building->localTradeRule(item);
+         const int stock = building->commodityCount[item];
+         const int dailyUse = building->commodityMaxCons[item] / NUMOF_DAYS_IN_MONTH;
+         if(rule.give) balance[label].stock[i] += std::max(0, stock - 2 * dailyUse);
+         if(rule.take) balance[label].shortage[i] += std::max(0, dailyUse - stock);
+       }
+     }
+     const int maxTiles = std::min(12, mayorRoadTilesPerMonth() - mayorRoadsMonth);
+     std::vector<int> best;
+     for(size_t i = 0; i < std::size(priorities) && best.empty() && maxTiles > 0; ++i) {
+       std::queue<int> open;
+       std::vector<int> previous(n*n, -1), steps(n*n, 0);
+       for(int id = 0; id < n*n; ++id) {
+         if(district[id] < 0) continue;
+         const auto& source = balance[district[id]];
+         if(source.stock[i] < std::max(20LL, 2 * source.shortage[i])) continue;
+         open.push(id);
+         previous[id] = id;
+       }
+       while(!open.empty() && best.empty()) {
+         const int from = open.front();
+         open.pop();
+         streetNeighbors(from, [&](int next) {
+           if(previous[next] != -1 || !best.empty()) return;
+           if(district[next] >= 0) {
+             const auto& target = balance[district[next]];
+             if(steps[from] == 0 || target.shortage[i] <= target.stock[i]) return;
+             for(int at = from; previous[at] != at; at = previous[at]) best.push_back(at);
+             return;
+           }
+           const MapPoint tile(next % n,next / n);
+           if(steps[from] == maxTiles || !free(tile.x,tile.y) ||
+              !road.can_build_here(w,tile,message)) return;
+           previous[next] = from;
+           steps[next] = steps[from] + 1;
+           open.push(next);
+         });
+       }
+       if(best.empty() || int(best.size()) * road.getCosts(w) > available) continue;
+       const int before = w.total_money;
+       for(auto it = best.rbegin(); it != best.rend(); ++it)
+         w.buildConstruction(road,{*it%n,*it/n});
+       account(before,road,{best.front()%n,best.front()/n},
+         std::string("reconnect stocked suppliers to buildings short of ") + commodityName(priorities[i]),
+         int(best.size()) - 1);
+       builtRoad = true;
+       return 1;
+     }
+   }
+ }
  while(!q.empty()){auto[d,id]=q.top();q.pop();if(d!=dist[id]||d>80)continue;int x=id%n,y=id/n;for(int k=0;k<4;++k){int xx=x+dx[k],yy=y+dy[k];if(!free(xx,yy))continue;int ni=yy*n+xx,nd=d+(w.map({xx,yy})->is_water()?8:1);if(nd<dist[ni]){dist[ni]=nd;parent[ni]=id;q.push({nd,ni});}}}
  auto ring=[&](MapPoint p,int size){int best=-1;for(int a=0;a<size;++a)for(auto t:{p.e(a).n(),p.e(a).s(size),p.s(a).w(),p.s(a).e(size)})if(inside(t.x,t.y)&&dist[t.y*n+t.x]<inf&&(best<0||dist[t.y*n+t.x]<dist[best]))best=t.y*n+t.x;return best;};
  auto path=[&](int id){std::vector<MapPoint> route;while(id>=0&&dist[id]>0&&route.size()<80){route.emplace_back(id%n,id/n);id=parent[id];}std::reverse(route.begin(),route.end());return route;};
@@ -65,13 +173,20 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
  if(!allowBuilding){report="Monthly building allowance used; next assessment after this month.";return 0;}
  struct Need{ConstructionGroup*g;std::string why;bool planned=false;};std::vector<Need> needs;
  auto want=[&](bool yes,ConstructionGroup&g,const char*why){if(yes)needs.push_back({&g,why});};
- const int farms=count[GROUP_ORGANIC_FARM],markets=count[GROUP_MARKET],communes=count[GROUP_COMMUNE];
+ const int farms=count[GROUP_ORGANIC_FARM]+fishingSupply,markets=count[GROUP_MARKET],communes=count[GROUP_COMMUNE];
  ConstructionGroup* planBuilding = nullptr;
  std::string planReason;
  if(mayorSpent < planBudgetYear && planNextBuild(w, planBuilding, planReason) && planBuilding)
   needs.push_back({planBuilding, planReason, true});
- const int workshops=count[GROUP_POTTERY]+count[GROUP_MILL]+count[GROUP_BLACKSMITH]+count[GROUP_INDUSTRY_L];
+ const int workshops=count[GROUP_POTTERY]+count[GROUP_MILL]+count[GROUP_BLACKSMITH]+count[GROUP_INDUSTRY_L]
+   + count[GROUP_SAWMILL]+count[GROUP_JEWELRY]+count[GROUP_OIL_REFINERY];
  want(!count[GROUP_WATERWELL],waterwellConstructionGroup,"establish clean water");
+ auto regional = [&](bool needed, int group, const char* reason) {
+   if(!needed || count[group]) return;
+   if(auto* candidate = ConstructionGroup::getConstructionGroup(group))
+     want(w.tech_level >= candidate->tech, *candidate, reason);
+ };
+ regional(pop >= 70 && food < pop*3LL && !farms, GROUP_FISHERY, "supply food from a usable waterfront");
  want(!farms,organic_farmConstructionGroup,"establish food production");
  want(!markets,marketConstructionGroup,"distribute food, water, labor and goods");
  ConstructionGroup& starterHome=homes%3==0?residenceLLConstructionGroup:homes%3==1?residenceMLConstructionGroup:residenceHLConstructionGroup;
@@ -87,11 +202,16 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
  want(pop>50&&goods>100&&!count[GROUP_CHURCH],churchConstructionGroup,"support wellbeing and informal learning while formal education unlocks");
  want(mayorServices&&homes>=4&&goods>100&&!count[GROUP_SCHOOL],schoolConstructionGroup,"train workers once essentials are supplied");
  const int generators = count[GROUP_WINDMILL] + count[GROUP_WIND_POWER]
-   + count[GROUP_COAL_POWER] + count[GROUP_SOLAR_POWER] + count[GROUP_NUCLEAR_POWER];
+   + count[GROUP_COAL_POWER] + count[GROUP_SOLAR_POWER] + count[GROUP_NUCLEAR_POWER]
+   + count[GROUP_SOLAR_FARM] + count[GROUP_WASTE_ENERGY];
+ const int highVoltage = generators - count[GROUP_WINDMILL];
+ regional(mayorServices && unpowered > 1 && highVoltage > 0, GROUP_SUBSTATION, "distribute available grid electricity");
  want(mayorServices && pop>150 && unpowered>0 &&
    generators < std::max(1,(unpowered+5)/6),windmillConstructionGroup,
    "supply streets serving homes without power");
- const int freightHubs = count[GROUP_WAREHOUSE] + count[GROUP_LARGE_WAREHOUSE];
+ const int freightHubs = count[GROUP_WAREHOUSE] + count[GROUP_LARGE_WAREHOUSE] + count[GROUP_DELIVERY_HUB];
+ regional(goodsShort >= 2 && goods > pop && homes >= 6 && !freightHubs, GROUP_DELIVERY_HUB,
+   "deliver locally stocked goods to nearby consumers");
  want(goodsShort >= 2 && goods > pop && freightHubs < std::max(1, homes/10),
    warehouseConstructionGroup, "move existing goods to buildings short of supplies");
  want(goodsShort >= 2 && goods < pop && count[GROUP_MILL] < std::max(1, pop/1200)
@@ -128,6 +248,42 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
    "add a neighborhood employer and amenity");
  want(pop>1000&&engineers>=20&&technicians>=10&&goods>pop&&!count[GROUP_TECH_CAMPUS],techCampusConstructionGroup,"use the trained workforce for higher value jobs");
  want(pop>1000&&pop*100/std::max(1,capacity)>80&&w.total_money>150000,ivoryTowerGroup,"add high density housing where demand is strong");
+ // Regional facilities need a local buyer, operating input or an identifiable civic need.
+ const bool supplyReady = pop >= 200 && labor > 100 && unfed * 3 <= homes;
+ const bool gridReady = highVoltage && unpowered * 3 <= homes;
+ regional(supplyReady && goodsShort >= 2 && stocks[STUFF_TIMBER] >= 32, GROUP_SAWMILL, "turn available timber into goods");
+ regional(supplyReady && count[GROUP_SAWMILL] && stocks[STUFF_TIMBER] < 32, GROUP_WOOD_FARM, "feed a timber shortage at the sawmill");
+ regional(supplyReady && goodsShort >= 2 && stocks[STUFF_GOLD] >= 12, GROUP_JEWELRY, "turn available gold into goods");
+ regional(supplyReady && count[GROUP_JEWELRY] && stocks[STUFF_GOLD] < 12 && w.goldSurveyDone,
+   GROUP_GOLD_MINE, "supply gold to local jewelry shops");
+ regional(supplyReady && gridReady && goodsShort >= 2 && stocks[STUFF_CRUDE_OIL] >= 64,
+   GROUP_OIL_REFINERY, "supply goods and recover fuel gas from available oil");
+ regional(supplyReady && gridReady && count[GROUP_OIL_REFINERY] && stocks[STUFF_CRUDE_OIL] < 64 && w.oilSurveyDone,
+   GROUP_OIL_WELL, "supply a refinery short of crude oil");
+ regional(supplyReady && mayorServices && pop >= 650 && unpowered >= 4 && highVoltage < 2,
+   GROUP_SOLAR_FARM, "add grid generation for an underserved city");
+ regional(supplyReady && mayorServices && highVoltage && unpowered > 0 &&
+   (count[GROUP_SOLAR_FARM] || count[GROUP_SOLAR_POWER] || count[GROUP_WIND_POWER]),
+   GROUP_GRID_BATTERY, "store variable grid production for shortages");
+ regional(supplyReady && mayorServices && unpowered > 0 && count[GROUP_RECYCLE] &&
+   (count[GROUP_TIP] || pop >= 650), GROUP_WASTE_ENERGY, "recover useful energy from city waste");
+ regional(supplyReady && gridReady && pop >= 500 && jams > 2, GROUP_EV_CHARGERS, "serve motorists in a busy neighborhood");
+ regional(supplyReady && gridReady && stocks[STUFF_COMPUTERS] >= 32, GROUP_DATA_CENTER, "put locally available computers to work");
+ regional(supplyReady && gridReady && mayorServices && count[GROUP_HEALTH] && pop >= 850,
+   GROUP_HOSPITAL, "expand funded health coverage");
+ regional(supplyReady && gridReady && mayorServices && count[GROUP_UNIVERSITY] && pop >= 900,
+   GROUP_UNIVERSITY_CAMPUS, "expand funded research and skilled training");
+ regional(supplyReady && gridReady && goods >= pop && count[GROUP_AIRPORT], GROUP_MUSEUM, "add an attraction near the aviation economy");
+ regional(supplyReady && gridReady && visitorDemand > 0, GROUP_HOTEL, "serve existing visitor demand");
+ regional(supplyReady && gridReady && goods >= pop && count[GROUP_HOTEL] && visitorDemand >= 5,
+   GROUP_CONVENTION_CENTER, "grow a functioning visitor economy");
+ const bool wineMarket = count[GROUP_PORT] || count[GROUP_WINERY] || count[GROUP_DISTILLERY];
+ regional(supplyReady && wineMarket && stocks[STUFF_GRAPES] < 28, GROUP_VINEYARD, "supply a local processor or port with grapes");
+ regional(supplyReady && count[GROUP_PORT] && stocks[STUFF_GRAPES] >= 56, GROUP_WINERY, "process available grapes for export");
+ regional(supplyReady && gridReady && count[GROUP_PORT] && stocks[STUFF_WINE] >= 60,
+   GROUP_SPARKLING_CELLAR, "process surplus wine for export");
+ regional(supplyReady && gridReady && count[GROUP_PORT] && stocks[STUFF_GRAPES] >= 112,
+   GROUP_DISTILLERY, "use surplus grapes to supply spirit exports");
  // Funding/technology failures do not block cheaper necessities farther down the list.
  std::string blocked;
  for(const auto& need : needs) {

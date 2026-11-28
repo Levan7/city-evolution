@@ -274,6 +274,8 @@ MpsMap::refreshInvProd(bool production) {
   if(tile->reportingConstruction) {
     const auto& building = *tile->reportingConstruction;
     building.report(*this, production);
+    // Regional industries report the actual batch requirements and blockers.
+    if(dynamic_cast<const RiverIndustry*>(&building)) return;
     int line = 0;
     const int group = building.constructionGroup->group;
     if(GROUP_IS_RESIDENCE(group)) {

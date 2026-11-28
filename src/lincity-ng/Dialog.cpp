@@ -195,7 +195,8 @@ void showPortTradeHistory(WindowManager& manager, const Port& port, int today) {
     getParagraph(*window, "TradeExports")->setText("Exports  " + tradeMoney(exportCents));
 
     const Commodity items[] = {STUFF_FOOD, STUFF_COAL, STUFF_GOODS, STUFF_ORE, STUFF_STEEL, STUFF_HIVOLT,
-      STUFF_TIMBER, STUFF_GRAPES, STUFF_WINE, STUFF_SPARKLING, STUFF_SPIRITS, STUFF_COMPUTERS};
+      STUFF_TIMBER, STUFF_GRAPES, STUFF_WINE, STUFF_SPARKLING, STUFF_SPIRITS, STUFF_COMPUTERS,
+      STUFF_GOLD, STUFF_CRUDE_OIL};
     for(size_t i = 0; i < std::size(items); ++i) {
       const auto item = items[i];
       const auto row = std::to_string(i);

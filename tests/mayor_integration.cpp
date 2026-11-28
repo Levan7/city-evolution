@@ -36,7 +36,7 @@ int main(int argc,char**argv) {
     const int built=pw->map.constructions.size(),cash=pw->total_money;
     pe.updatePlan(*pw);
     require(pe.planState==CityEvolution::PLAN_PROPOSED&&pe.planFocus==CityEvolution::FOCUS_SKILLS,"mayor did not propose a skills plan for a 12-home city");
-    require(pe.tgtSchools==3&&pe.tgtUniversities==1&&pe.planEstimate>0&&pe.planBudgetYear>=5000,"plan goals or cost missing");
+    require(pe.tgtSchools==4&&pe.tgtUniversities==1&&pe.planEstimate>0&&pe.planBudgetYear>=5000,"plan goals or cost missing");
     require(int(pw->map.constructions.size())==built&&pw->total_money==cash,"a proposed plan must not build or spend");
     pe.mayorMode=2;pe.runMayor(*pw);require(pe.planSpent==0&&pw->stats.groupCount[GROUP_SCHOOL]==0&&pe.planState==CityEvolution::PLAN_PROPOSED,"an unapproved plan must not steer or charge the mayor");
     // Reject: nothing happens for a year, then a new proposal arrives.
@@ -58,7 +58,7 @@ int main(int argc,char**argv) {
     const int cashBefore=pw->total_money;pe.runMayor(*pw);
     if(!(pw->stats.groupCount[GROUP_SCHOOL]==1&&pe.planSpent==cashBefore-pw->total_money&&pe.planSpent>0))require(pw->stats.groupCount[GROUP_SCHOOL]==1&&pe.planSpent==cashBefore-pw->total_money&&pe.planSpent>0,"plan did not build its first school and charge it");
     for(int i=0;i<6;++i)pe.runMayor(*pw);
-    require(pw->stats.groupCount[GROUP_SCHOOL]==3,"plan did not reach its school goal");
+    require(pw->stats.groupCount[GROUP_SCHOOL]==4,"plan did not reach its school goal");
     // A campus must wait for engineers and housing, not stand empty.
     ConstructionGroup* g=nullptr;std::string why;pe.tgtCampuses=1;pe.tgtUniversities=pw->stats.groupCount[GROUP_UNIVERSITY];pe.tgtHealth=pe.baseHealth;pe.tgtParks=pe.baseParks;
     pe.engineers=0;require(!pe.planNextBuild(*pw,g,why)&&why.find("waiting for engineers")!=std::string::npos,"campus was not held back for lack of engineers");
@@ -66,7 +66,7 @@ int main(int argc,char**argv) {
     pe.residents=300;require(pe.planNextBuild(*pw,g,why)&&g==&techCampusConstructionGroup,"engineers must not be limited by housing");
     // Save and load keep the plan.
     auto planFile=std::filesystem::path(argc>1?std::string(argv[1])+".plan.scn.gz":"plan-check.scn.gz");pw->save(planFile);auto pc=World::load(planFile);std::filesystem::remove(planFile);
-    require(pc->evolution.planState==CityEvolution::PLAN_ACTIVE&&pc->evolution.tgtSchools==3&&pc->evolution.planWhy==pe.planWhy&&pc->evolution.planSpent==pe.planSpent,"plan not persisted");
+    require(pc->evolution.planState==CityEvolution::PLAN_ACTIVE&&pc->evolution.tgtSchools==4&&pc->evolution.planWhy==pe.planWhy&&pc->evolution.planSpent==pe.planSpent,"plan not persisted");
     // Five years later: judged against its own goals, authority restored.
     pw->total_time=pe.planStartDay+5*NUMOF_DAYS_IN_YEAR;pe.updatePlan(*pw);
     require(pe.planState==CityEvolution::PLAN_IDLE&&pe.plansDone==1&&pe.planResult.find("goals met")!=std::string::npos,"five-year review missing");

@@ -74,6 +74,7 @@ public:
         commodityRuleCount[STUFF_COAL].maxload = MAX_COAL_AT_COALPS;
         commodityRuleCount[STUFF_COAL].take = true;
         commodityRuleCount[STUFF_COAL].give = false;
+        commodityRuleCount[STUFF_REFINERY_GAS] = {480, true, false};
         commodityRuleCount[STUFF_HIVOLT].maxload = MAX_HIVOLT_AT_COALPS;
         commodityRuleCount[STUFF_HIVOLT].take = false;
         commodityRuleCount[STUFF_HIVOLT].give = true;

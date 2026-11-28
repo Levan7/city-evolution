@@ -26,7 +26,11 @@
 
 /******* Buildings // GROUPS ************/
 
-#define NUM_OF_GROUPS    97
+#define NUM_OF_GROUPS   101
+#define GROUP_GOLD_MINE 97
+#define GROUP_OIL_WELL 98
+#define GROUP_OIL_REFINERY 99
+#define GROUP_JEWELRY 100
 #define GROUP_FISHERY 79
 #define GROUP_WOOD_FARM 80
 #define GROUP_SAWMILL 81

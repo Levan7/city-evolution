@@ -61,6 +61,7 @@
 #include "stats.hpp"                      // for Stats, Stat
 #include "util.hpp"                       // for used_in_assert
 #include "util/xmlutil.hpp"               // for xmlParse, xmlStr, xmlFormat
+#include "modules/river_industries.hpp"
 #include "world.hpp"                      // for World, MapTile, Map, Ground
 #include "world_setup.hpp"
 #include "modules/public_transport.hpp"
@@ -457,6 +458,8 @@ static void saveGlobals(xmlTextWriterPtr xmlWriter, const World& world) {
 
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"rockets_launched",            f(world.rockets_launched));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"rockets_launched_success",    f(world.rockets_launched_success));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"gold_survey_done", f(int(world.goldSurveyDone)));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"oil_survey_done", f(int(world.oilSurveyDone)));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"coal_survey_done",            f(world.coal_survey_done));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"game_end",                    f(world.gameEnd));
 
@@ -796,6 +799,8 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
 
     else if(xml_tag == "rockets_launched")            world.rockets_launched = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "rockets_launched_success")    world.rockets_launched_success = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "gold_survey_done") world.goldSurveyDone = p<int>(xmlReader.read_inner_xml()) != 0;
+    else if(xml_tag == "oil_survey_done") world.oilSurveyDone = p<int>(xmlReader.read_inner_xml()) != 0;
     else if(xml_tag == "coal_survey_done")            world.coal_survey_done = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "game_end")                    world.gameEnd = p<bool>(xmlReader.read_inner_xml());
 
@@ -1303,6 +1308,7 @@ static void loadGlobals_v2130(xmlpp::TextReader& xmlReader, World& world,
 
 static void saveMap(xmlTextWriterPtr xmlWriter, const Map& map) {
   xmlTextWriterWriteAttribute(xmlWriter, (xmlStr)"size", f(map.len()));
+  xmlTextWriterWriteAttribute(xmlWriter, (xmlStr)"mineral-deposits", (xmlStr)"1");
 
   for(const MapTile& tile : map) {
     xmlTextWriterStartElement(xmlWriter, (xmlStr)"MapTile");
@@ -1333,6 +1339,7 @@ static void loadMap(xmlpp::TextReader& xmlReader, World& world,
   unsigned int ldsv_version
 ) {
   Map& map = world.map;
+  const bool hasMineralDeposits = xmlReader.get_attribute("mineral-deposits") == "1";
   std::list<std::pair<Construction *, MapPoint>> constructions;
 
   if(ldsv_version > 2130) {
@@ -1410,7 +1417,13 @@ static void loadMap(xmlpp::TextReader& xmlReader, World& world,
 
   for(auto& cst : constructions) {
     cst.first->place(cst.second);
+    // A mine or well in an earlier test save may have exhausted its deposit.
+    const auto group = cst.first->constructionGroup->group;
+    if(group == GROUP_GOLD_MINE) map(cst.second)->goldDeposit = true;
+    if(group == GROUP_OIL_WELL) map(cst.second)->oilDeposit = true;
   }
+
+  if(!hasMineralDeposits) generateMineralDeposits(world);
 
   map.alt_min = map.alt_max = map(MapPoint(0,0))->ground.altitude;
   for(const MapTile& tile : map) {
@@ -1427,6 +1440,9 @@ static void saveMapTile(xmlTextWriterPtr xmlWriter, const MapTile& tile) {
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"flags",     fx(tile.flags & ~VOLATILE_FLAGS));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"type",       f(tile.type));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"air_pol",    f(tile.pollution));
+  // Keep the reserve tags so saves written with quantity values still load.
+  if(tile.goldDeposit) xmlTextWriterWriteElement(xmlWriter, (xmlStr)"gold_reserve", f(1));
+  if(tile.oilDeposit) xmlTextWriterWriteElement(xmlWriter, (xmlStr)"oil_reserve", f(1));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"ore",        f(tile.ore_reserve));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"coal",       f(tile.coal_reserve));
 
@@ -1477,6 +1493,8 @@ static void loadMapTile(xmlpp::TextReader& xmlReader, MapTile& tile,
     }
     else if(xml_tag == "type")       tile.type              = p<int>(xml_val);
     else if(xml_tag == "air_pol")    tile.pollution         = p<int>(xml_val);
+    else if(xml_tag == "gold_reserve") tile.goldDeposit = p<int>(xml_val) > 0;
+    else if(xml_tag == "oil_reserve")  tile.oilDeposit = p<int>(xml_val) > 0;
     else if(xml_tag == "ore")        tile.ore_reserve       = p<int>(xml_val);
     else if(xml_tag == "coal")       tile.coal_reserve      = p<int>(xml_val);
 

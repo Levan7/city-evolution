@@ -46,6 +46,7 @@
 #include "lintypes.hpp"             // for Construction, NUMOF_COAL_RESERVES
 #include "modules/all_modules.hpp"  // for CommuneConstructionGroup, commune...
 #include "util/randutil.hpp"                 // for BasicUrbg
+#include "modules/river_industries.hpp"
 #include "world.hpp"                // for MapTile, Map, Ground, World
 #include "world_setup.hpp"
 
@@ -125,6 +126,7 @@ new_barren_city(int mapSize) {
   world->map.alt_step = 1;
   coal_reserve_setup(world->map);
   ore_reserve_setup(world->map);
+  generateMineralDeposits(*world);
   world->total_money = WorldSetup::emptyStartMoney;
   return world;
 }
@@ -318,6 +320,8 @@ create_new_city(city_settings *city, int mapSize, int old_setup_ground,
     random_start(world, city->without_trees);
   else
     world.total_money = WorldSetup::emptyStartMoney;
+
+  generateMineralDeposits(world);
 
   // TODO: this was already done in setup_land. Need it be done again?
   world.map.connect_transport(1, 1, world.map.len() - 2, world.map.len() - 2);

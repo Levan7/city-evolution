@@ -465,13 +465,36 @@ void Game::showCityAdvisors() {
   dialog.messageAddText("City Steward: elections report public approval and never remove your building control.");
   const auto& e = world->evolution;
   dialog.messageAddText("Approval " + std::to_string(e.approval) + "%.");
-  if(world->stats.groupCount[GROUP_SOLAR_POWER])
+  if(world->stats.groupCount[GROUP_SOLAR_POWER] || world->stats.groupCount[GROUP_SOLAR_FARM])
     dialog.messageAddText("Sunlight allows solar plants to produce up to " + std::to_string(e.solarPercent())
       + "% of rated output right now. Night and rain reduce generation.");
+  auto inspect = [this](MapPoint point) {
+    if(hallPtr && gui->findComponent("CityHall") == hallPtr) {
+      if(namingDistrict != -1) finishNaming(true);
+      windowmanager->removeWindow(static_cast<Window*>(hallPtr));
+      hallPtr = nullptr;
+    }
+    getButtonPanel().selectQueryTool();
+    getGameView().show(point);
+    getMpsMap().query(world->map(point));
+    getMiniMap().switchView("MapMPS");
+  };
   {
     const char* tags[] = {"[Note] ", "[Warning] ", "[URGENT] "};
-    for(const auto& a : world->evolution.advise(*world))
+    const auto advice = world->evolution.advise(*world);
+    for(const auto& a : advice)
       dialog.messageAddText(std::string(tags[std::clamp(a.severity, 0, 2)]) + a.title + ": " + a.text);
+    for(const auto& a : advice) {
+      if(a.locations.empty()) continue;
+      dialog.messageAddText(a.title + " — select a location");
+      for(auto point : a.locations) {
+        const auto* building = world->map(point)->construction;
+        if(!building) continue;
+        dialog.messageAddAction("Go to " + building->constructionGroup->name + " (" +
+          std::to_string(point.x) + ", " + std::to_string(point.y) + ")",
+          [inspect, point] { inspect(point); });
+      }
+    }
   }
   const auto debtAdvice = world->civic.debtAdvice(*world);
   if(!debtAdvice.empty()) dialog.messageAddText(debtAdvice);
@@ -491,17 +514,7 @@ void Game::showCityAdvisors() {
        stop && stop->mode() == TransitSystem::BUS && stop->overloaded() && transitWarnings < 3) {
       const bool terminal = building->constructionGroup->group == GROUP_BUS_TERMINAL;
       dialog.messageAddAction("Go to " + building->constructionGroup->name + location,
-        [this, point=building->point]() {
-          if(hallPtr && gui->findComponent("CityHall") == hallPtr) {
-            if(namingDistrict != -1) finishNaming(true);
-            windowmanager->removeWindow(static_cast<Window*>(hallPtr));
-            hallPtr = nullptr;
-          }
-          getButtonPanel().selectQueryTool();
-          getGameView().show(point);
-          getMpsMap().query(world->map(point));
-          getMiniMap().switchView("MapMPS");
-        });
+        [inspect, point=building->point] { inspect(point); });
       dialog.messageAddText("Estimated demand: "
         + std::to_string(stop->requestedTrips) + " monthly trips, but handles up to "
         + std::to_string(stop->monthlyCapacity()) + ". "
@@ -908,6 +921,9 @@ void Game::captureUi(const std::filesystem::path& directory) {
   gui->draw(*painter);
   saveUiScreenshot(directory / "port-trade.png");
   dialog->closeDialog();
+  showHelpWindow("wood-farm");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "wood-farm-help.png");
 }
 #endif
 
@@ -1360,6 +1376,23 @@ Game::handleMessage(Message::ptr message_) {
     CannotBuildHereMessage::ptr hereMessage =
       dynamic_message_cast<CannotBuildHereMessage>(message);
     Message::ptr reason_ = message->getReason();
+    const int group = message->getGroup().group;
+    if(hereMessage && isDepositIndustry(group) && !depositSurveyDone(getWorld(), group) &&
+       dynamic_message_cast<CityRequirementMessage>(reason_)) {
+      const int cost = depositSurveyCost(group);
+      DialogBuilder survey;
+      survey.titleText(group == GROUP_GOLD_MINE ? "Gold survey" : "Oil survey")
+        .messageAddText("Pay $" + std::to_string(cost) +
+          " to map this resource. Deposits will light up when you select the construction tool.");
+      if(getWorld().total_money >= cost)
+        survey.buttonSet(DialogBuilder::ButtonSet::YESNO).onYes([this, group, cost] {
+          if(getWorld().total_money >= cost) surveyDeposit(getWorld(), group);
+        });
+      else
+        survey.messageAddText("The city must pay for the survey in cash.").buttonSet(DialogBuilder::ButtonSet::OK);
+      survey.build();
+      return;
+    }
     DialogBuilder dialog;
     dialog
       .titleText(_("Cannot Build"))

@@ -1748,15 +1748,21 @@ void GameView::draw(Painter& painter)
     }
     painter.drawTexture(mapTexture.get(), Vector2(0,0));
     const auto* placement = getUserOperation();
-    if(getWorld().coal_survey_done && placement->action == UserOperation::ACTION_BUILD &&
-       placement->constructionGroup->group == GROUP_COALMINE) {
+    const int miningGroup = placement->action == UserOperation::ACTION_BUILD && placement->constructionGroup
+      ? placement->constructionGroup->group : -1;
+    const bool surveyCoal = miningGroup == GROUP_COALMINE && getWorld().coal_survey_done;
+    const bool surveyMineral = isDepositIndustry(miningGroup) && depositSurveyDone(getWorld(), miningGroup);
+    if(surveyCoal || surveyMineral) {
       for(int k = 0; k <= 2 * (lowerLeftTile.y - upperLeftTile.y); ++k)
       for(int i = 0; i <= upperRightTile.x - upperLeftTile.x; ++i) {
         const MapPoint p(upperLeftTile.x + i + (k+1)/2, upperLeftTile.y - i + k/2);
-        if(!inCity(p) || getWorld().map(p)->coal_reserve <= 0) continue;
+        if(!inCity(p)) continue;
+        const int coal = surveyCoal ? getWorld().map(p)->coal_reserve : 0;
+        if(surveyCoal ? coal <= 0 : !hasResourceDeposit(getWorld(), p, miningGroup)) continue;
         const auto screen = getScreenPoint(p);
-        const bool rich = getWorld().map(p)->coal_reserve >= COAL_RESERVE_SIZE / 2;
-        painter.setFillColor(rich ? Color(255, 156, 49, 165) : Color(239, 212, 80, 120));
+        const bool rich = surveyMineral || coal >= COAL_RESERVE_SIZE / 2;
+        painter.setFillColor(miningGroup == GROUP_OIL_WELL ? Color(117, 202, 230, 168) :
+          (rich ? Color(255, 156, 49, 165) : Color(239, 212, 80, 120)));
         fillDiamond(painter, Rect2D(screen.x-tileWidth/2, screen.y-tileHeight,
                                    screen.x+tileWidth/2, screen.y));
       }

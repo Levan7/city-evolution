@@ -552,4 +552,8 @@
   <group><resourceID name="CityWinery"/><image file="city-winery.png" x="128" y="172"/></group>
   <group><resourceID name="SparklingCellar"/><image file="sparkling-cellar.png" x="128" y="138"/></group>
   <group><resourceID name="CityDistillery"/><image file="city-distillery.png" x="128" y="146"/></group>
+  <group><resourceID name="GoldMine"/><image file="gold-mine.png" x="129" y="141"/></group>
+  <group><resourceID name="OilWell"/><image file="oil-well.png" x="129" y="141"/></group>
+  <group><resourceID name="OilRefinery"/><image file="oil-refinery.png" x="193" y="226"/></group>
+  <group><resourceID name="JewelryShop"/><image file="jewelry-shop.png" x="129" y="159"/></group>
 </resources>

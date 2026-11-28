@@ -2,15 +2,18 @@
 #include "river_industries.hpp"
 
 #include <algorithm>
+#include <random>
 #include <array>
 #include <queue>
 #include <sstream>
 #include <unordered_map>
+#include <unordered_set>
 
 #include <libxml++/parsers/textreader.h>
 #include <libxml/xmlwriter.h>
 
 #include "city_business.hpp"
+#include "port.hpp"
 #include "lincity/civic_services.hpp"
 #include "lincity/modules/residence.hpp"
 #include "lincity/world.hpp"
@@ -76,6 +79,15 @@ constexpr IndustrySpec industries[] = {
   {GROUP_DISTILLERY, "CityDistillery", "Distillery", 2, 12600, 8, 0,
     {{{STUFF_LABOR, 18}, {STUFF_GRAPES, 12}, {STUFF_WATER, 10}, {STUFF_LOVOLT, 24}}},
     {{{STUFF_SPIRITS, 8}, {STUFF_WASTE, 2}}}},
+  {GROUP_GOLD_MINE, "GoldMine", "Gold mine", 2, 11000, 2, 0,
+    {{{STUFF_LABOR, 26}, {STUFF_WATER, 8}}}, {{{STUFF_GOLD, 8}, {STUFF_WASTE, 2}}}},
+  {GROUP_OIL_WELL, "OilWell", "Oil well", 2, 19000, GROUP_PORT_TECH * 100 / MAX_TECH_LEVEL + 5, 0,
+    {{{STUFF_LABOR, 25}, {STUFF_LOVOLT, 85}}}, {{{STUFF_CRUDE_OIL, 36}}}},
+  {GROUP_OIL_REFINERY, "OilRefinery", "Oil refinery", 3, 54000, GROUP_PORT_TECH * 100 / MAX_TECH_LEVEL + 9, 0,
+    {{{STUFF_LABOR, 64}, {STUFF_CRUDE_OIL, 32}, {STUFF_WATER, 28}, {STUFF_LOVOLT, 160}}},
+    {{{STUFF_GOODS, 100}, {STUFF_REFINERY_GAS, 24}}}},
+  {GROUP_JEWELRY, "JewelryShop", "Jewelry shop", 2, 8500, 3, 0,
+    {{{STUFF_LABOR, 18}, {STUFF_GOLD, 6}}}, {{{STUFF_GOODS, 40}}}},
 };
 
 const IndustrySpec& specFor(int group) { return industries[group - GROUP_FISHERY]; }
@@ -108,6 +120,16 @@ public:
   }
   bool can_build_here(const World& world, MapPoint point, Message::ptr& message) const override {
     if(!ConstructionGroup::can_build_here(world, point, message)) return false;
+    if(isDepositIndustry(group)) {
+      if(!depositSurveyDone(world, group)) {
+        message = CityRequirementMessage::create("Survey the city to find deposits before building here.");
+        return false;
+      }
+      if(!hasResourceDeposit(world, point, group)) {
+        message = CityRequirementMessage::create("Place the top corner on a highlighted deposit.");
+        return false;
+      }
+    }
     if(group != GROUP_FISHERY || touchesNavigableWater(world, point, size)) return true;
     message = CityRequirementMessage::create("Place the fishing station beside a navigable river or coast.");
     return false;
@@ -115,19 +137,33 @@ public:
 };
 
 int nearbyDrivers(const Construction& building) {
-  int homes = 0;
-  for(int y = building.point.y - 7; y <= building.point.y + 7; ++y) {
-    auto* previous = static_cast<const Construction*>(nullptr);
-    for(int x = building.point.x - 7; x <= building.point.x + 7; ++x) {
-      if(!building.world.map.is_visible({x,y})) continue;
-      auto* neighbor = building.world.map({x,y})->construction;
-      if(neighbor && neighbor != previous && GROUP_IS_RESIDENCE(neighbor->constructionGroup->group)) {
-        homes += static_cast<const Residence*>(neighbor)->local_population;
-        previous = neighbor;
-      }
+  int drivers = 0;
+  std::unordered_set<MapPoint> streets;
+  std::unordered_set<const Construction*> homes;
+  std::queue<std::pair<MapPoint, int>> pending;
+  const auto& world = building.world;
+  auto enqueue = [&](MapPoint point, int distance) {
+    if(!world.map.is_visible(point) || floodDisrupts(world, point)) return;
+    const auto* tile = world.map(point);
+    if(tile->getTransportGroup() == GROUP_ROAD && tile->reportingConstruction &&
+       !tile->reportingConstruction->isDead() && streets.insert(point).second)
+      pending.emplace(point, distance);
+  };
+  const auto origin = building.point;
+  for(auto tile : {origin.e(), origin.n(), origin.w(), origin.s()}) enqueue(tile, 1);
+  while(!pending.empty()) {
+    const auto [point, distance] = pending.front();
+    pending.pop();
+    for(auto tile : {point.e(), point.n(), point.w(), point.s()}) {
+      if(!world.map.is_visible(tile)) continue;
+      const auto* neighbor = world.map(tile)->reportingConstruction;
+      if(neighbor && GROUP_IS_RESIDENCE(neighbor->constructionGroup->group) &&
+         !neighbor->isDead() && !(neighbor->flags & FLAG_EVACUATE) && homes.insert(neighbor).second)
+        drivers += static_cast<const Residence*>(neighbor)->local_population;
+      if(distance < 9) enqueue(tile, distance + 1);
     }
   }
-  return homes;
+  return drivers;
 }
 
 bool hasStreet(const Construction& building, bool paved = false) {
@@ -141,10 +177,69 @@ bool hasStreet(const Construction& building, bool paved = false) {
 
 int dailyOutput(const World& world, const IndustrySpec& spec, Quantity item) {
   if(spec.group == GROUP_SOLAR_FARM) return item.amount * world.evolution.solarPercent() / 100;
-  if((spec.group == GROUP_FISHERY || spec.group == GROUP_VINEYARD) && regionalEvent(world.total_time) == 2)
+  if(spec.group == GROUP_FISHERY && regionalEvent(world.total_time) == 2)
     return item.amount * 3 / 4;
   return item.amount;
 }
+}
+
+bool isDepositIndustry(int group) {
+  return group == GROUP_GOLD_MINE || group == GROUP_OIL_WELL;
+}
+
+bool depositSurveyDone(const World& world, int group) {
+  return group == GROUP_GOLD_MINE ? world.goldSurveyDone : world.oilSurveyDone;
+}
+
+int depositSurveyCost(int group) {
+  return group == GROUP_GOLD_MINE ? 3500 : 9500;
+}
+
+bool hasResourceDeposit(const World& world, MapPoint point, int group) {
+  const auto& tile = *world.map(point);
+  return group == GROUP_GOLD_MINE ? tile.goldDeposit : tile.oilDeposit;
+}
+
+void surveyDeposit(World& world, int group) {
+  if(!isDepositIndustry(group) || depositSurveyDone(world, group)) return;
+  const auto* spec = ConstructionGroup::getConstructionGroup(group);
+  if(!spec || world.tech_level < spec->tech) return;
+  world.expense(depositSurveyCost(group), world.stats.expenses.coalSurvey, false);
+  (group == GROUP_GOLD_MINE ? world.goldSurveyDone : world.oilSurveyDone) = true;
+}
+
+void generateMineralDeposits(World& world) {
+  const int side = world.map.len();
+  std::vector<MapPoint> sites;
+  uint32_t seed = side;
+  for(int y = 1; y + 2 < side; ++y)
+    for(int x = 1; x + 2 < side; ++x) {
+      const MapPoint p(x, y);
+      seed = seed * 31u + uint32_t(world.map(p)->ground.altitude);
+      if(world.map(p)->is_bare() && world.map(p.e())->is_bare() &&
+         world.map(p.s())->is_bare() && world.map(p.e().s())->is_bare())
+        sites.push_back(p);
+    }
+  std::mt19937 random(seed);
+  std::shuffle(sites.begin(), sites.end(), random);
+  int goldSites = std::max(2, side * side * 4 / 10000);
+  int oilSites = std::max(2, side * side * 3 / 10000);
+  std::vector<MapPoint> used;
+  for(auto p : sites) {
+    if(!goldSites && !oilSites) break;
+    if(std::any_of(used.begin(), used.end(), [p](MapPoint other) {
+      return std::max(std::abs(p.x - other.x), std::abs(p.y - other.y)) < 6;
+    })) continue;
+    auto& tile = *world.map(p);
+    if(goldSites && (goldSites >= oilSites || !oilSites)) {
+      tile.goldDeposit = true;
+      --goldSites;
+    } else {
+      tile.oilDeposit = true;
+      --oilSites;
+    }
+    used.push_back(p);
+  }
 }
 
 void registerRiverIndustries(bool resources) {
@@ -243,7 +338,13 @@ void RiverIndustry::update() {
     operating = false;
     lastStatus = std::move(reason);
   };
-  if(floodDisrupts(world, point)) return halt("Flooded access");
+  bool flooded = false;
+  for(int y = 0; y < spec.size; ++y)
+    for(int x = 0; x < spec.size; ++x)
+      flooded |= floodDisrupts(world, point.e(x).s(y));
+  if(flooded) return halt("Flooded site");
+  if(isDepositIndustry(group) && !hasResourceDeposit(world, point, group))
+    return halt("No deposit at this site");
   if(group == GROUP_FISHERY && !touchesNavigableWater(world, point, spec.size))
     return halt("Needs a navigable shoreline");
   if(!hasStreet(*this, group == GROUP_EV_CHARGERS)) return halt(group == GROUP_EV_CHARGERS ?
@@ -259,7 +360,7 @@ void RiverIndustry::update() {
     return halt("Needs education funding");
   if(group == GROUP_HOTEL && !world.evolution.visitorDemand) return halt("Waiting for visitors");
   const int drivers = group == GROUP_EV_CHARGERS ? nearbyDrivers(*this) : 0;
-  if(group == GROUP_EV_CHARGERS && drivers == 0) return halt("No nearby residents to serve");
+  if(group == GROUP_EV_CHARGERS && drivers == 0) return halt("No residents connected by nearby paved roads");
   for(auto item : spec.inputs) {
     if(!item.amount) continue;
     int needed = item.amount;
@@ -268,6 +369,7 @@ void RiverIndustry::update() {
       std::to_string(commodityCount[item.commodity]) + "/" + std::to_string(needed) + ")");
   }
   for(auto item : spec.outputs) {
+    if(item.commodity == STUFF_REFINERY_GAS) continue;
     if(item.amount && commodityCount[item.commodity] > rules[item.commodity].maxload - dailyOutput(world, spec, item))
       return halt(std::string(commodityName(item.commodity)) + " has no storage space");
   }
@@ -280,7 +382,12 @@ void RiverIndustry::update() {
     consumeStuff(item.commodity, item.amount);
   }
   for(auto item : spec.outputs)
-    if(item.amount) produceStuff(item.commodity, dailyOutput(world, spec, item));
+    if(item.amount) {
+      const int output = std::min(dailyOutput(world, spec, item), rules[item.commodity].maxload - commodityCount[item.commodity]);
+      if(output > 0) produceStuff(item.commodity, output);
+    }
+  if(group == GROUP_OIL_REFINERY || group == GROUP_OIL_WELL || group == GROUP_GOLD_MINE)
+    world.map(point)->pollution += group == GROUP_OIL_REFINERY ? 5 : 2;
 
   ++workingDays;
   if(group == GROUP_DATA_CENTER || group == GROUP_UNIVERSITY_CAMPUS)
@@ -314,6 +421,8 @@ void RiverIndustry::report(Mps& mps, bool production) const {
     return;
   }
   mps.add_s(status());
+  if(isDepositIndustry(constructionGroup->group))
+    mps.add_s("Permanent deposit");
   mps.add_sd("Batches last month", busy);
   list_commodities(mps, production);
 }

@@ -36,7 +36,8 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 
 #include "Component.hpp"                  // for Component
 #include "ComponentFactory.hpp"           // for component_factories, Compon...
-#include "Desktop.hpp"                    // for Desktop
+#include "Desktop.hpp"
+#include "Document.hpp"                    // for Desktop
 #include "Style.hpp"                      // for parseStyleDef
 #include "lincity-ng/Config.hpp"          // for getConfig, Config
 #include "util/xmlutil.hpp"               // for unexpectedXmlElement
@@ -78,7 +79,9 @@ createComponent(const std::string& type, xmlpp::TextReader& reader) {
     }
 }
 
-std::unique_ptr<Component> loadGUIFile(const std::filesystem::path& filename) {
+std::unique_ptr<Component> loadGUIFile(const std::filesystem::path& filename,
+  const Style* defaultDocumentStyle
+) {
   std::filesystem::path fullpath = getConfig()->appDataDir.get() / filename;
   xmlpp::TextReader reader(fullpath.string());
 
@@ -92,6 +95,12 @@ std::unique_ptr<Component> loadGUIFile(const std::filesystem::path& filename) {
   }
 
   std::string componentName = reader.get_name();
+  if(defaultDocumentStyle && componentName == "Document") {
+    auto document = std::make_unique<Document>();
+    document->style = *defaultDocumentStyle;
+    document->parse(reader);
+    return document;
+  }
   if(componentName == "gui") {
     std::unique_ptr<Desktop> desktop(new Desktop());
     desktop->parse(reader);

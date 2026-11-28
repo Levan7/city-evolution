@@ -37,7 +37,10 @@ class TextReader;
  * Loads a gui-definition xml-file from disk and returns the toplevel
  * component
 **/
-std::unique_ptr<Component> loadGUIFile(const std::filesystem::path& filename);
+class Style;
+
+std::unique_ptr<Component> loadGUIFile(const std::filesystem::path& filename,
+  const Style* defaultDocumentStyle = nullptr);
 
 /**
  * Parse a component embedded in the current xml element

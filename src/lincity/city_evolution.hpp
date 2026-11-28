@@ -5,10 +5,15 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "MapPoint.hpp"
 class World;
 class ConstructionGroup;
 // One plain-language message from a city advisor. severity: 0 note, 1 warning, 2 urgent.
-struct Advice { int severity; std::string title, text; };
+struct Advice {
+  int severity;
+  std::string title, text;
+  std::vector<MapPoint> locations;
+};
 struct CityEvolution {
   // ---- Skilled workforce (people, not buildings) -------------------------------
   // Technicians are trained by working schools, engineers by working universities.

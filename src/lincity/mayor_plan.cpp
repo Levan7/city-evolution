@@ -20,17 +20,29 @@ std::string money(int v) {
 const char* focusName(int f) { return f == 1 ? "Livable city" : f == 2 ? "Skills and education" : f == 3 ? "Technology hub" : "None"; }
 
 struct Counts { int homes, schools, health, parks, unis, campuses; };
-Counts countNow(World& w) {
-  Counts c{0, int(w.stats.groupCount[GROUP_SCHOOL]), int(w.stats.groupCount[GROUP_HEALTH]), int(w.stats.groupCount[GROUP_PARKLAND]),
-           int(w.stats.groupCount[GROUP_UNIVERSITY]), int(w.stats.groupCount[GROUP_TECH_CAMPUS])};
-  for(auto* k : w.map.constructions) c.homes += GROUP_IS_RESIDENCE(k->constructionGroup->group);
+Counts countNow(World& w, const CityEvolution& mayor) {
+  int x0,y0,x1,y1;
+  mayor.mayorBounds(w,x0,y0,x1,y1);
+  Counts c{};
+  for(const auto* building : w.map.constructions) {
+    const auto p = building->point;
+    const auto* group = building->constructionGroup;
+    if(building->isDead() || (building->flags & FLAG_EVACUATE) ||
+       p.x < x0 || p.y < y0 || p.x+group->size > x1 || p.y+group->size > y1) continue;
+    c.homes += GROUP_IS_RESIDENCE(group->group);
+    c.schools += group->group == GROUP_SCHOOL;
+    c.health += group->group == GROUP_HEALTH || group->group == GROUP_HOSPITAL;
+    c.parks += group->group == GROUP_PARKLAND;
+    c.unis += group->group == GROUP_UNIVERSITY;
+    c.campuses += group->group == GROUP_TECH_CAMPUS;
+  }
   return c;
 }
 int costOf(World& w, ConstructionGroup& g) { return g.getCosts(w); }
 } // namespace
 
 void CityEvolution::proposePlan(World& w, int forced) {
-  const Counts c = countNow(w);
+  const Counts c = countNow(w, *this);
   const int cap = residents, techCap = residents / RESIDENTS_PER_TECH; // engineers have no housing limit
   const int months = PLAN_YEARS * 12;
   int focus = forced;
@@ -61,6 +73,12 @@ void CityEvolution::proposePlan(World& w, int forced) {
   }
   // Skilled-worker goals come from a real projection that uses the same monthly rules as the game.
   // A new school takes about 6 months to start working, a new university about 12.
+  if(tgtUniversities > c.unis) {
+    const int citySchools = w.stats.groupCount[GROUP_SCHOOL];
+    const int cityUniversities = w.stats.groupCount[GROUP_UNIVERSITY];
+    tgtSchools = std::max(tgtSchools, c.schools +
+      std::max(0, 4 * (cityUniversities + tgtUniversities - c.unis) - citySchools));
+  }
   const int engCap = std::max(cap, engineers), techCapV = std::max(techCap, technicians);
   const int uniDelay = tgtUniversities > c.unis ? 12 : 0, schoolDelay = tgtSchools > c.schools ? 6 : 0;
   const int projEng = projectSkilled(projectSkilled(engineers, c.unis * ENGINEERS_PER_UNI_MONTH, uniDelay, engCap),
@@ -125,7 +143,7 @@ void CityEvolution::adjustPlanBudget(World& w, int delta) {
 // Which building should the plan add next? Order matters: people first, campus last.
 bool CityEvolution::planNextBuild(World& w, ConstructionGroup*& group, std::string& reason) {
   if(planState != PLAN_ACTIVE) return false;
-  const Counts c = countNow(w);
+  const Counts c = countNow(w, *this);
   const int yearsIn = (w.total_time - planStartDay) / NUMOF_DAYS_IN_YEAR;
   std::string blocked; // things the plan wants but your switches forbid
   auto fail = [&](const std::string& why) { reason = blocked.empty() ? why : why + "; also held back by your switches: " + blocked; return false; };
@@ -155,7 +173,7 @@ bool CityEvolution::planNextBuild(World& w, ConstructionGroup*& group, std::stri
 }
 
 void CityEvolution::updatePlan(World& w) {
-  const Counts c = countNow(w);
+  const Counts c = countNow(w, *this);
   if(planState == PLAN_PROPOSED && planAuto && mayorMode != 0) approvePlan(w); // 'decides alone' still needs the mayor ON
   if((planState == PLAN_IDLE || (planState == PLAN_REJECTED && w.total_time >= planNextProposalDay)) && c.homes >= 4 && residents > 0) {
     if(planState == PLAN_REJECTED) planState = PLAN_IDLE;
@@ -190,7 +208,7 @@ void CityEvolution::updatePlan(World& w) {
 
 std::vector<std::string> CityEvolution::planLines(World& w) const {
   std::vector<std::string> L;
-  const Counts c = countNow(const_cast<World&>(w));
+  const Counts c = countNow(w, *this);
   if(planState == PLAN_IDLE || planState == PLAN_REJECTED) {
     L.push_back(planState == PLAN_REJECTED ? "Plan rejected. The mayor will propose a new one in about a year." : "No plan yet. The mayor proposes one once you have a few homes.");
     if(!planResult.empty()) L.push_back("Last review: " + planResult);
