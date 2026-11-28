@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- New installations start with a 100 × 100 map and a starter village selected.
+- New installations start with a 100 × 100 map and a starter village selected. The Windows portable package inherits the same village and fullscreen defaults.
+- The Industry drawer shows the Oil Refinery and Jewelry Shop as usable tools inside its fifth row.
 - Help text and links use readable colors on dark panels. Building reports show the actual inputs needed for a batch.
 - City Advisors link directly to each building reporting a goods or labor shortage.
 - Survey for gold and oil separately. Extract from sparse deposits that never deplete, trade raw commodities through ports, and run jewelry shops and refineries to produce Goods. Refinery fuel gas can replace part of a connected coal plant’s fuel.

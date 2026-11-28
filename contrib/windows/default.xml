@@ -2,7 +2,7 @@
 <lc-config>
   <video>
     <x>1280</x><y>800</y>
-    <useOpenGL>no</useOpenGL><fullscreen>no</fullscreen>
+    <useOpenGL>no</useOpenGL>
   </video>
   <audio>
     <soundEnabled>yes</soundEnabled><soundVolume>70</soundVolume>
@@ -12,6 +12,6 @@
   <game>
     <language>en</language><WorldSideLen>100</WorldSideLen>
     <carsEnabled>yes</carsEnabled>
-    <startWithVillage>no</startWithVillage><startWithoutTrees>no</startWithoutTrees>
+    <startWithoutTrees>no</startWithoutTrees>
   </game>
 </lc-config>

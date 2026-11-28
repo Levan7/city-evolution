@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <?xml-stylesheet href="identity.xsl" type="text/xsl"?>
-<ButtonPanel name="ButtonPanel" width="432" height="386">
+<ButtonPanel name="ButtonPanel" width="432" height="466">
   <menu button-name="BPPointerButton" drawer-name="BPPointerButtonDrawer" default="BPMPointerButton">
     <tool name="BPMPointerButton" action="QUERY" help="query" />
     <tool name="BPMBullDozeButton" action="BULLDOZE" help="bulldoze" />
@@ -1397,31 +1397,7 @@
                                   <cell row="2" col="1" halign="center" valign="center">
                                     <Paragraph color="#edf0df" font-size="12" halign="center">Glass offices</Paragraph>
                                   </cell>
-                                </TableLayout></Panel></caption>
-                          </CheckButton>
-                        </cell>
-                        <cell row="5" col="2" halign="center" valign="center">
-                          <CheckButton name="BPMJewelryShopButton" width="88" height="76" auto-uncheck="false">
-                            <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
-                            <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
-                            <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
-                            <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
-                              <rowsize row="1" fixed="53"/><rowsize row="2" fixed="23"/>
-                              <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/jewelry-shop.png" width="54" height="48" resizable="yes"/></cell>
-                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Jewelry shop</Paragraph></cell>
-                            </TableLayout></Panel></caption>
-                          </CheckButton>
-                        </cell>
-                        <cell row="5" col="1" halign="center" valign="center">
-                          <CheckButton name="BPMOilRefineryButton" width="88" height="76" auto-uncheck="false">
-                            <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
-                            <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
-                            <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
-                            <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
-                              <rowsize row="1" fixed="53"/><rowsize row="2" fixed="23"/>
-                              <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/oil-refinery.png" width="54" height="48" resizable="yes"/></cell>
-                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Oil refinery</Paragraph></cell>
-                            </TableLayout>
+                                </TableLayout>
                               </Panel>
                             </caption>
                             <tooltip>Glass offices</tooltip>
@@ -1510,6 +1486,30 @@
                               <rowsize row="1" fixed="53"/><rowsize row="2" fixed="23"/>
                               <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/data-center.png" width="54" height="48" resizable="yes"/></cell>
                               <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Data center</Paragraph></cell>
+                            </TableLayout></Panel></caption>
+                          </CheckButton>
+                        </cell>
+                        <cell row="5" col="1" halign="center" valign="center">
+                          <CheckButton name="BPMOilRefineryButton" width="88" height="76" auto-uncheck="false">
+                            <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+                            <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+                            <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+                            <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
+                              <rowsize row="1" fixed="53"/><rowsize row="2" fixed="23"/>
+                              <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/oil-refinery.png" width="54" height="48" resizable="yes"/></cell>
+                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Oil refinery</Paragraph></cell>
+                            </TableLayout></Panel></caption>
+                          </CheckButton>
+                        </cell>
+                        <cell row="5" col="2" halign="center" valign="center">
+                          <CheckButton name="BPMJewelryShopButton" width="88" height="76" auto-uncheck="false">
+                            <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+                            <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+                            <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+                            <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
+                              <rowsize row="1" fixed="53"/><rowsize row="2" fixed="23"/>
+                              <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/jewelry-shop.png" width="54" height="48" resizable="yes"/></cell>
+                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Jewelry shop</Paragraph></cell>
                             </TableLayout></Panel></caption>
                           </CheckButton>
                         </cell>

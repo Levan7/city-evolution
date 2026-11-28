@@ -2,6 +2,7 @@
 """Render repeatable SDL screens and compare the UI regions to approved captures."""
 import argparse
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -10,6 +11,7 @@ from PIL import Image, ImageChops
 
 RESOLUTIONS = ((1280, 720), (1920, 1080))
 REFERENCE = Path(__file__).with_name("ui-baselines")
+PORTABLE_SETTINGS = Path(__file__).resolve().parents[1] / "contrib/windows/default.xml"
 
 
 def regions(width, height):
@@ -17,6 +19,7 @@ def regions(width, height):
     return {
         "new-world": (0, 0, width, height),
         "food-drawer": (0, 0, 432, 386),
+        "industry-drawer": (0, 0, 432, 466),
         "climate-goals": (x - 400, y - 330, x + 400, y + 330),
         "wood-farm-help": (x - 250, y - 200, x + 250, y + 200),
         "port-trade": (x - 250, y - 335, x + 250, y + 335),
@@ -51,8 +54,13 @@ def main():
     args = parser.parse_args()
     failures = []
     with tempfile.TemporaryDirectory(prefix="city-evolution-ui-") as tmp:
-        user = Path(tmp)
         for width, height in RESOLUTIONS:
+            # The Windows launcher seeds PortableData/config.xml from this file.
+            # Also exercise an installation that relies on the built-in defaults.
+            user = Path(tmp) / f"{width}x{height}"
+            user.mkdir()
+            if (width, height) == RESOLUTIONS[0]:
+                shutil.copyfile(PORTABLE_SETTINGS, user / "config.xml")
             dimensions = f"{width}x{height}"
             output = args.output.resolve() / dimensions
             output.mkdir(parents=True, exist_ok=True)

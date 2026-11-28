@@ -911,6 +911,25 @@ void Game::captureUi(const std::filesystem::path& directory) {
   saveUiScreenshot(directory / "food-drawer.png");
   auto* farm = getCheckButton(*gui, "BPFarmButton");
   farm->clicked(farm, SDL_BUTTON_LEFT);
+  auto* industry = getCheckButton(*gui, "BPIndustryButton");
+  industry->clicked(industry, SDL_BUTTON_LEFT);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "industry-drawer.png");
+  auto clickToolAt = [this](float x, float y, unsigned short group) {
+    for(auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
+      SDL_Event event{};
+      event.type = type;
+      event.button.button = SDL_BUTTON_LEFT;
+      event.button.x = x;
+      event.button.y = y;
+      gui->event(Event(event));
+    }
+    if(!userOperation.constructionGroup || userOperation.constructionGroup->group != group)
+      throw std::runtime_error("Industry drawer tool was not selectable");
+  };
+  clickToolAt(173, 420, GROUP_OIL_REFINERY);
+  industry->clicked(industry, SDL_BUTTON_LEFT);
+  clickToolAt(272, 420, GROUP_JEWELRY);
   buttonpanel->selectQueryTool();
   showCityHall(false, "WeatherPage");
   gui->draw(*painter);
