@@ -31,6 +31,7 @@
 #include <stdio.h>                        // for stderr
 #include <functional>                     // for _Bind, bind, _2, function, _1
 #include <iomanip>                        // for operator<<, setprecision
+#include <map>
 #include <list>                           // for list, _List_iterator
 #include <memory>                         // for dynamic_pointer_cast, uniqu...
 #include <sstream>                        // for basic_stringstream, operator<<
@@ -298,6 +299,23 @@ ButtonPanel::setGame(Game *game) {
   this->game = game;
 }
 
+std::vector<const ConstructionGroup*>
+ButtonPanel::unlockedBuildings() const {
+  std::map<unsigned short, const ConstructionGroup*> groups;
+  for(const auto& [button, tool] : tools) {
+    const auto* group = tool->operation.constructionGroup;
+    if(!group) continue;
+    Message::ptr reason;
+    if(tool->operation.isAllowed(game->getWorld(), reason) ||
+       dynamic_message_cast<OutOfMoneyMessage>(reason))
+      groups.emplace(group->group, group);
+  }
+  std::vector<const ConstructionGroup*> result;
+  for(const auto& [id, group] : groups)
+    result.push_back(group);
+  return result;
+}
+
 void
 ButtonPanel::updateTech() {
   World& world = game->getWorld();
@@ -433,6 +451,8 @@ void ButtonPanel::toolButtonClicked(CheckButton* button, int mouseBtnNum) {
   }
 
   openMenu(NULL);
+  if(mouseBtnNum == SDL_BUTTON_LEFT && button->isEnabled())
+    game->getGameView().cancelCityPark();
   if(mouseBtnNum == SDL_BUTTON_LEFT && button->isEnabled() &&
      tool->operation.action == UserOperation::ACTION_BUILD && tool->operation.constructionGroup)
     game->offerMineralSurvey(tool->operation.constructionGroup->group);

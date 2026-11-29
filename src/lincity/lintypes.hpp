@@ -229,19 +229,7 @@ public:
     int tech;                   /* group tech */
     int range;                  /* range beyond size*/
 
-    static void addConstructionGroup(ConstructionGroup *constructionGroup)
-    {
-        if ( groupMap.count(constructionGroup->group) )
-        {
-            std::cout << "rejecting " << constructionGroup->name << " as "
-            << constructionGroup->group << " from ConstructionGroup::groupMap"
-            << std::endl;
-        }
-        else
-        {   groupMap[constructionGroup->group] = constructionGroup;}
-
-
-    }
+    static void addConstructionGroup(ConstructionGroup *constructionGroup);
 
     static void addResourceID(std::string resID, ConstructionGroup *constructionGroup)
     {

@@ -63,6 +63,7 @@ public:
     /// Start drawing a district zone: the next left-button drag on the map selects its rectangle.
     void beginDistrictZone(int type);
     void beginCityPark();
+    void cancelCityPark();
     bool inDistrictMode() const { return districtMode; }
     void setDirty() { Component::setDirty(); }
     void setMapDirty() { refreshMap = true; }
@@ -108,6 +109,9 @@ public:
     int remaining_images;
 
 private:
+#ifdef CE_UI_SCREENSHOTS
+    friend class Game;
+#endif
     struct StreetActor { MapPoint point, next, previous; float progress; bool car; unsigned int style, appearance; std::vector<MapPoint> route; size_t routeIndex=0; };
     std::vector<StreetActor> streetActors;
     std::unordered_multimap<int, size_t> streetActorsByTile;

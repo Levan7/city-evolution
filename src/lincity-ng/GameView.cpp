@@ -669,27 +669,33 @@ bool GameView::constrainViewportPosition(bool useScrollCorrection) {
 
 namespace {
 constexpr int ParkZone = -1;
-constexpr int MaxParkSide = 20;
+const char* parkPlacementProblem(const World& world, MapPoint a, MapPoint b) {
+  const MapPoint first(std::min(a.x,b.x), std::min(a.y,b.y));
+  const MapPoint last(std::max(a.x,b.x), std::max(a.y,b.y));
+  if(!world.map.is_visible(first) || !world.map.is_visible(last))
+    return N_("Keep the park inside the city map.");
+
+  const long long area = 1LL * (last.x-first.x+1) * (last.y-first.y+1);
+  Message::ptr reason;
+  if(!cityParkGroup.can_build(world, reason) ||
+     world.total_money < area * cityParkGroup.getCosts(world))
+    return N_("The treasury cannot cover this park. Try a smaller area.");
+
+  for(int y=first.y; y<=last.y; ++y)
+    for(int x=first.x; x<=last.x; ++x)
+      if(!cityParkGroup.can_build_here(world,{x,y},reason))
+        return N_("Parks need clear land. Buildings and water block placement.");
+  return nullptr;
+}
 
 void placeCityPark(World& world, MapPoint a, MapPoint b, GameView& view) {
+  if(const auto* problem = parkPlacementProblem(world, a, b)) {
+    view.printStatusMessage(_(problem));
+    return;
+  }
   const int left = std::min(a.x,b.x), top = std::min(a.y,b.y);
   const int right = std::max(a.x,b.x), bottom = std::max(a.y,b.y);
   const int width = right-left+1, height = bottom-top+1;
-  if(width < 3 || height < 3 || width > MaxParkSide || height > MaxParkSide) {
-    view.printStatusMessage("Choose a park between 3×3 and 20×20 tiles.");
-    return;
-  }
-  if(world.total_money < width * height * cityParkGroup.getCosts(world)) {
-    view.printStatusMessage("The treasury cannot cover this park. Try a smaller area.");
-    return;
-  }
-  Message::ptr reason;
-  for(int y=top; y<=bottom; ++y) for(int x=left; x<=right; ++x)
-    if(!cityParkGroup.can_build_here(world,{x,y},reason)) {
-      view.printStatusMessage("The park needs a rectangle of clear land. Existing buildings and water are preserved.");
-      return;
-    }
-
   const int centerX=(left+right)/2, centerY=(top+bottom)/2;
   for(int y=top; y<=bottom; ++y) for(int x=left; x<=right; ++x) {
     const MapPoint p(x,y);
@@ -706,10 +712,18 @@ void GameView::beginCityPark() {
   beginDistrictZone(ParkZone);
 }
 
+void GameView::cancelCityPark() {
+  if(districtMode && districtType == ParkZone) {
+    districtMode = false;
+    districtDrag = false;
+    setDirty();
+  }
+}
+
 void GameView::beginDistrictZone(int type) {
   districtMode = true; districtDrag = false; districtType = type;
   roadDragging = false; areaBulldoze = false; leftButtonDown = false;
-  printStatusMessage(type == ParkZone ? "Drag a 3×3 to 20×20 City Park. Esc cancels." : type == 0 ? std::string("Drag a rectangle on the map for the mayor's work zone. Esc cancels.")
+  printStatusMessage(type == ParkZone ? "Drag over clear land to build a City Park. Esc cancels." : type == 0 ? std::string("Drag a rectangle on the map for the mayor's work zone. Esc cancels.")
     : std::string("Drag a rectangle on the map for the new ") + CityEvolution::districtTypeName(type) + " district. It may cover existing buildings. Esc cancels.");
   setDirty();
 }
@@ -727,10 +741,13 @@ GameView::event(const Event& event) {
     if(event.type == Event::MOUSEMOTION && districtDrag) { districtEnd = getTile(event.mousepos); setDirty(); }
     if(event.type == Event::MOUSEBUTTONUP && event.mousebutton == SDL_BUTTON_LEFT && districtDrag) {
       districtEnd = getTile(event.mousepos);
-      districtDrag = false; districtMode = false;
+      districtDrag = false; districtMode = districtType == ParkZone;
       auto& world = getWorld();
       if(districtType == ParkZone) {
-        placeCityPark(world, districtStart, districtEnd, *this);
+        if(event.inside)
+          placeCityPark(world, districtStart, districtEnd, *this);
+        else
+          printStatusMessage(_("Release over the map to build the park."));
       } else if(districtType == 0) {
         game->mayorZoneDrawn(districtStart.x, districtStart.y, districtEnd.x, districtEnd.y);
       } else if(world.evolution.addDistrict(world, districtType, districtStart.x, districtStart.y, districtEnd.x, districtEnd.y, "")) {
@@ -1956,11 +1973,17 @@ void GameView::draw(Painter& painter)
         {
           auto& ev = getWorld().evolution;
           if(districtMode && districtDrag) {
+            const auto* problem = districtType == ParkZone
+              ? parkPlacementProblem(getWorld(), districtStart, districtEnd) : nullptr;
+            if(problem) {
+              printStatusMessage(_(problem));
+              return;
+            }
             printStatusMessage(std::string(districtType == ParkZone ? "City Park: " : districtType == 0 ? "Mayor's work zone: " : std::string("New ") + CityEvolution::districtTypeName(districtType) + " district: ")
               + std::to_string(std::abs(districtEnd.x - districtStart.x) + 1) + "x" + std::to_string(std::abs(districtEnd.y - districtStart.y) + 1)
               + " tiles. Release the mouse to create it.");
           } else if(districtMode) {
-            printStatusMessage(districtType == ParkZone ? "Drag a 3×3 to 20×20 City Park. Esc cancels." : districtType == 0 ? std::string("Drag a rectangle for the mayor's work zone. Esc cancels.")
+            printStatusMessage(districtType == ParkZone ? "Drag over clear land to build a City Park. Esc cancels." : districtType == 0 ? std::string("Drag a rectangle for the mayor's work zone. Esc cancels.")
               : std::string("Drag a rectangle for the new ") + CityEvolution::districtTypeName(districtType) + " district. Esc cancels.");
           } else if(getUserOperation()->action == UserOperation::ACTION_QUERY) {
             const int di = ev.districtAt(tileUnderMouse.x, tileUnderMouse.y);
@@ -1993,7 +2016,19 @@ void GameView::drawDistricts(Painter& painter) {
     int mx0, my0, mx1, my1; ev.mayorBounds(getWorld(), mx0, my0, mx1, my1);
     outline(mx0, my0, mx1 - 1, my1 - 1, Color(255, 70, 200, 150)); // the mayor's work area
   }
-  if(districtMode && districtDrag)
+  if(districtMode && districtType == ParkZone && (districtDrag || mouseInGameView)) {
+    const MapPoint a = districtDrag ? districtStart : tileUnderMouse;
+    const MapPoint b = districtDrag ? districtEnd : tileUnderMouse;
+    const int left = std::min(a.x,b.x), right = std::max(a.x,b.x);
+    const int top = std::min(a.y,b.y), bottom = std::max(a.y,b.y);
+    const auto corner = getScreenPoint({left,top}) - Vector2(0,tileHeight);
+    const Vector2 dx(tileWidth/2, tileHeight/2), dy(-tileWidth/2, tileHeight/2);
+    const auto east = dx * (right-left+1), south = dy * (bottom-top+1);
+    const Vector2 polygon[] = {corner, corner+east, corner+east+south, corner+south};
+    painter.setFillColor((districtDrag && !mouseInGameView) || parkPlacementProblem(getWorld(),a,b)
+      ? Color(255,65,65,135) : Color(55,235,100,135));
+    painter.fillPolygon(4,polygon);
+  } else if(districtMode && districtDrag)
     outline(std::min(districtStart.x, districtEnd.x), std::min(districtStart.y, districtEnd.y),
             std::max(districtStart.x, districtEnd.x), std::max(districtStart.y, districtEnd.y), Color(255, 255, 255, 200));
 }

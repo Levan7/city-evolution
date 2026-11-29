@@ -24,7 +24,7 @@
 #define __GAME_HPP__
 
 #include <SDL3/SDL.h>            // for SDL_Window
-#include <list>                  // for list
+#include <set>
 #include <memory>
 #include <functional>
 #include <filesystem>
@@ -129,7 +129,7 @@ private:
     void focusDistrict(int index);
     void finishNaming(bool save);
     void refreshHall();
-    std::list<ConstructionGroup *> inventions;
+    std::set<unsigned short> announcedBuildings;
 
     struct {
       Signal<> onAccept;

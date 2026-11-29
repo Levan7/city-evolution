@@ -44,8 +44,8 @@
 
 // cricket place:
 CricketConstructionGroup cricketConstructionGroup(
-    N_("Basketball Court"),
-    N_("Basketball Courts"),
+    N_("Sports Palace"),
+    N_("Sports Palaces"),
      FALSE,                     /* need credit? */
      GROUP_CRICKET,
      GROUP_CRICKET_SIZE,

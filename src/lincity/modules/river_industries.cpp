@@ -19,6 +19,8 @@
 #include "lincity/world.hpp"
 #include "lincity-ng/Mps.hpp"
 #include "util/xmlutil.hpp"
+#include "util/gettextutil.hpp"
+#include <fmt/format.h>
 
 namespace {
 struct Quantity {
@@ -177,7 +179,7 @@ bool hasStreet(const Construction& building, bool paved = false) {
 
 int dailyOutput(const World& world, const IndustrySpec& spec, Quantity item) {
   if(spec.group == GROUP_SOLAR_FARM) return item.amount * world.evolution.solarPercent() / 100;
-  if(spec.group == GROUP_FISHERY && regionalEvent(world.total_time) == 2)
+  if(spec.group == GROUP_FISHERY && regionalEvent(world, world.total_time) == 2)
     return item.amount * 3 / 4;
   return item.amount;
 }
@@ -321,14 +323,14 @@ void RiverIndustry::place(MapPoint position) {
 
 std::string RiverIndustry::status() const {
   if(constructionGroup->group == GROUP_GRID_BATTERY) {
-    if(operating) return "Discharging into the grid";
-    return reserve == batteryCapacity ? "Fully charged" : "Waiting for surplus grid power";
+    if(operating) return N_("Discharging into the grid");
+    return reserve == batteryCapacity ? N_("Fully charged") : N_("Waiting for surplus grid power");
   }
   int drivers = 0;
   const auto reason = operatingBlocker(drivers);
   if(!reason.empty()) return reason;
-  if(specFor(constructionGroup->group).interval > 1) return "Ready for the next batch";
-  return operating ? "Operating" : "Ready to operate";
+  if(specFor(constructionGroup->group).interval > 1) return N_("Ready for the next batch");
+  return operating ? N_("Operating") : N_("Ready to operate");
 }
 
 std::string RiverIndustry::operatingBlocker(int& drivers) const {
@@ -338,38 +340,38 @@ std::string RiverIndustry::operatingBlocker(int& drivers) const {
   const int day = world.total_time;
   for(int y = 0; y < spec.size; ++y)
     for(int x = 0; x < spec.size; ++x)
-      if(floodDisrupts(world, point.e(x).s(y))) return "Flooded site";
+      if(floodDisrupts(world, point.e(x).s(y))) return N_("Flooded site");
   if(isDepositIndustry(group) && !hasResourceDeposit(world, point, group))
-    return "No deposit at this site";
+    return N_("No deposit at this site");
   if(group == GROUP_FISHERY && !touchesNavigableWater(world, point, spec.size))
-    return "Needs a navigable shoreline";
+    return N_("Needs a navigable shoreline");
   if(!hasStreet(*this, group == GROUP_EV_CHARGERS))
-    return group == GROUP_EV_CHARGERS ? "Connect to a paved road" : "Connect to a road or rail";
-  if(group == GROUP_SOLAR_FARM && world.evolution.solarPercent() == 0) return "Waiting for sunlight";
+    return group == GROUP_EV_CHARGERS ? N_("Connect to a paved road") : N_("Connect to a road or rail");
+  if(group == GROUP_SOLAR_FARM && world.evolution.solarPercent() == 0) return N_("Waiting for sunlight");
   if(group == GROUP_FISHERY && world.map(point)->pollution > 350)
-    return "Shore too polluted for fishing";
+    return N_("Shore too polluted for fishing");
   if((group == GROUP_HOSPITAL || group == GROUP_UNIVERSITY_CAMPUS) && world.total_money < -1999999900)
-    return "City credit limit reached";
+    return N_("City credit limit reached");
   if(group == GROUP_HOSPITAL && !world.civic.funded(CivicServices::HEALTH, day, point.x + point.y))
-    return "Needs health funding";
+    return N_("Needs health funding");
   if(group == GROUP_UNIVERSITY_CAMPUS && !world.civic.funded(CivicServices::EDUCATION, day, point.x + point.y))
-    return "Needs education funding";
-  if(group == GROUP_HOTEL && !world.evolution.visitorDemand) return "Waiting for visitors";
+    return N_("Needs education funding");
+  if(group == GROUP_HOTEL && !world.evolution.visitorDemand) return N_("Waiting for visitors");
   if(group == GROUP_EV_CHARGERS) {
     drivers = nearbyDrivers(*this);
-    if(!drivers) return "No residents connected by nearby paved roads";
+    if(!drivers) return N_("No residents connected by nearby paved roads");
   }
   for(auto item : spec.inputs) {
     if(!item.amount) continue;
     int needed = item.amount;
-    if(item.commodity == STUFF_WATER && regionalEvent(day) == 1) needed += needed / 2;
-    if(commodityCount[item.commodity] < needed) return "Needs " + std::string(commodityName(item.commodity)) + " (" +
-      std::to_string(commodityCount[item.commodity]) + "/" + std::to_string(needed) + ")";
+    if(item.commodity == STUFF_WATER && regionalEvent(world, day) == 1) needed += needed / 2;
+    if(commodityCount[item.commodity] < needed) return fmt::format(_("Needs {} ({}/{})"), _(commodityName(item.commodity)),
+      commodityCount[item.commodity], needed);
   }
   for(auto item : spec.outputs) {
     if(item.commodity == STUFF_REFINERY_GAS) continue;
     if(item.amount && commodityCount[item.commodity] > rules[item.commodity].maxload - dailyOutput(world, spec, item))
-      return std::string(commodityName(item.commodity)) + " output needs storage space";
+      return fmt::format(_("{} output needs storage space"), _(commodityName(item.commodity)));
   }
   return {};
 }
@@ -392,7 +394,7 @@ void RiverIndustry::update() {
   if((day + point.x + point.y) % spec.interval != 0) return;
   for(auto item : spec.inputs) {
     if(!item.amount) continue;
-    if(item.commodity == STUFF_WATER && regionalEvent(day) == 1) item.amount += item.amount / 2;
+    if(item.commodity == STUFF_WATER && regionalEvent(world, day) == 1) item.amount += item.amount / 2;
     consumeStuff(item.commodity, item.amount);
   }
   for(auto item : spec.outputs)
@@ -428,17 +430,17 @@ void RiverIndustry::report(Mps& mps, bool production) const {
   mps.add_s(constructionGroup->name);
   if(constructionGroup->group == GROUP_GRID_BATTERY) {
     mps.add_s(status());
-    mps.add_sd("Stored high voltage", reserve);
-    mps.add_sd("Storage capacity", batteryCapacity);
-    mps.add_sd("Daily transfer limit", batteryRate);
-    mps.add_s("Charges after city demand");
-    mps.add_s("Discharges into local shortages");
+    mps.add_sd(N_("Stored high voltage"), reserve);
+    mps.add_sd(N_("Storage capacity"), batteryCapacity);
+    mps.add_sd(N_("Daily transfer limit"), batteryRate);
+    mps.add_s(N_("Charges after city demand"));
+    mps.add_s(N_("Discharges into local shortages"));
     return;
   }
   mps.add_s(status());
   if(isDepositIndustry(constructionGroup->group))
-    mps.add_s("Permanent deposit");
-  mps.add_sd("Batches last month", busy);
+    mps.add_s(N_("Permanent deposit"));
+  mps.add_sd(N_("Batches last month"), busy);
   list_commodities(mps, production);
 }
 

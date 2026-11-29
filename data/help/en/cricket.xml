@@ -1,14 +1,14 @@
 <?xml version="1.0"?>
 <!-- DO NOT CHANGE THIS FILE!! IT WAS GENERATED AUTOMATICALLY! (you must edit files in help_template directory) -->
 <Document style="helpdocument">
-	<p style="htitle">Basketball courts</p>
-	<p style="hp">Basketball courts provide sport and entertainment for your residents. They need goods and labor to work. They do not have to be connected to transport, though if not, they do have to be within range of a market that can supply the labor and goods. They also cost money to run.</p>
-	<p style="hp">When you build a basketball court, it does not start straight away. There is usually a three month wait before baskets are installed.</p>
-	<p style="hp">To see the range that your basketball courts cover, click on the sports button below the 'mini screen'. Areas that have cover are displayed as normal, areas not covered are just dark green.</p>
-	<p style="hp">Basketball courts increase the desirability of residential areas within their range.</p>
-	<p style="hp">Basketball courts go through an animation sequence every three month to show that they are working.</p>
+	<p style="htitle">Sports palaces</p>
+	<p style="hp">Sports palaces provide sport and entertainment for your residents. They need goods and labor to work. They do not have to be connected to transport, though if not, they do have to be within range of a market that can supply the labor and goods. They also cost money to run.</p>
+	<p style="hp">When you build a sports palace, it does not start straight away. There is usually a three month wait before baskets are installed.</p>
+	<p style="hp">To see the range that your sports palaces cover, click on the sports button below the 'mini screen'. Areas that have cover are displayed as normal, areas not covered are just dark green.</p>
+	<p style="hp">Sports palaces increase the desirability of residential areas within their range.</p>
+	<p style="hp">Sports palaces go through an animation sequence every three month to show that they are working.</p>
 
-  <p style="hp">This is a basketball court</p>
+  <p style="hp">This is a sports palace</p>
    <img src="images/help-art01/SportsCroud.png" halign="center"/>
 
   <p style="hp">and this its icon</p>

@@ -283,25 +283,25 @@ MainMenu::loadNewGameMenu() {
   //button->clicked.connect(std::bind(&MainMenu::selectLoadGameButtonClicked, this, _1, _2));
 
   button = getCheckButton(*newGameMenu, "RiverDelta");
-  button->setCaptionText(_("river delta"));
+  button->setCaptionText(_("River delta"));
   button->clicked.connect(std::bind(&MainMenu::doubleClick, this, _1,
     [this](){ newGameStartButtonClicked(nullptr); }));
   newGameSelection.registerButton(button);
 
   button = getCheckButton(*newGameMenu, "DesertArea");
-  button->setCaptionText(_("semi desert"));
+  button->setCaptionText(_("Semi-desert"));
   button->clicked.connect(std::bind(&MainMenu::doubleClick, this, _1,
     [this](){ newGameStartButtonClicked(nullptr); }));
   newGameSelection.registerButton(button);
 
   button = getCheckButton(*newGameMenu, "TemperateArea");
-  button->setCaptionText(_("temperate"));
+  button->setCaptionText(_("Temperate"));
   button->clicked.connect(std::bind(&MainMenu::doubleClick, this, _1,
     [this](){ newGameStartButtonClicked(nullptr); }));
   newGameSelection.registerButton(button);
 
   button = getCheckButton(*newGameMenu, "SwampArea");
-  button->setCaptionText(_("swamp"));
+  button->setCaptionText(_("Swamp"));
   button->clicked.connect(std::bind(&MainMenu::doubleClick, this, _1,
     [this](){ newGameStartButtonClicked(nullptr); }));
   newGameSelection.registerButton(button);
@@ -905,6 +905,7 @@ MainMenu::newGameStartButtonClicked(Button *) {
     }
     assert(world);
     if(world) {
+      world->evolution.regionalEventSeed = newWorldSeed ? newWorldSeed : 1;
       world->evolution.scenarioGoal = newWorldGoal;
       world->evolution.scenarioStart = world->total_time;
     }

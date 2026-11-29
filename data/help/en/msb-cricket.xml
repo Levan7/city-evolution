@@ -4,8 +4,8 @@
 	<p style="htitle">Sports overlay</p>
    <img src="images/gui/mapview/roundbuttons/round_sport.png" halign="center"/>
 	<p style="hp">Areas that have sport areas within range are shown as dark green.</p>
-	<p style="hp">Areas that are out of range of a basketball court are displayed as normal.</p>
-	<p style="hp">Remember, basketball courts take three months to become active.</p>
+	<p style="hp">Areas that are out of range of a sports palace are displayed as normal.</p>
+	<p style="hp">Remember, sports palaces take three months to become active.</p>
 	<p style="hp">Left click on the mini screen to reposition the main window. Toggle overlay mode by pressing 'v' or clicking on the large overlay button.</p>
 
   <p style="hsubtitle">See also:</p>

@@ -36,6 +36,7 @@
 #include <utility>                          // for move
 
 #include "Game.hpp"                         // for Game
+#include "gui/ScrollView.hpp"
 #include "Util.hpp"                         // for getParagraph
 #include "gui/ComponentFactory.hpp"         // for IMPLEMENT_COMPONENT_FACTORY
 #include "gui/ComponentLoader.hpp"          // for parseEmbeddedComponent
@@ -218,7 +219,10 @@ MpsMap::refresh() {
   for(int line = 0; line < 3; ++line)
     getParagraph(*this, "mps_status" + std::to_string(line))->setText("");
   clear();
-  if(!tile) return;
+  if(!tile) {
+    static_cast<ScrollView*>(findComponent("MpsScroll"))->refreshContent();
+    return;
+  }
   switch(page) {
   case Page::INVENTORY:
     refreshInvProd(false);
@@ -231,6 +235,7 @@ MpsMap::refresh() {
     break;
   }
   fillBlank();
+  static_cast<ScrollView*>(findComponent("MpsScroll"))->refreshContent();
 }
 
 void
@@ -456,6 +461,7 @@ MpsFinance::refresh() {
     break;
   }
   fillBlank();
+  static_cast<ScrollView*>(findComponent("MpsScroll"))->refreshContent();
 }
 
 void

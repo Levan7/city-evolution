@@ -1,6 +1,37 @@
 # Changelog
 
-## Unreleased
+## City Evolution — Preview 30
+
+### Building and city management
+
+- Paint City Parks by dragging over the map. The whole preview is green when the park can be built and red when a tile is occupied, underwater or outside the map, or when the project is over budget. A blocked drag builds nothing.
+- City Parks can be any rectangle that fits on the map and within the city budget. Single tiles and narrow strips are allowed. The tool stays active after each drag, and Escape or another tool exits placement.
+- Select Coal Mine in Mining to open the one-time coal survey. The existing minimap survey and its price also apply. A completed survey highlights deposits when you select Coal Mine.
+- The build menu refreshes every simulation day. Unlock notices follow the menu’s registered buildings and prerequisites, announce newly unlocked tools together, and suppress repeat notices for tools already available when the city opens.
+- Basketball Court is now Sports Palace in the build menu, building report, help and unlock notice.
+
+### Interface
+
+- Building and finance reports wrap and scroll. The Port report uses a shorter Trade History hint that fits below the high-voltage row.
+- Port trade settings have a scrollable commodity list, fixed column headings and fixed History and Apply controls.
+- Build drawer grids can scroll when their tools exceed the available space.
+- Landscape names use consistent capitalization. Regional industry reports expose more status strings for translation.
+
+### Simulation and builds
+
+- Heat waves, floods and outages use the generated city’s seed and keep the same schedule after saving and loading. Existing saves without an event seed retain their previous schedule.
+- Startup rejects out-of-range construction group IDs before they can reach the statistics tables.
+- The Preview 30 GitHub Actions workflow pins and verifies the two AppImage packaging tools. Linux UI screenshot regressions fail the build and retain screenshot artifacts for diagnosis.
+- Added coverage for coal survey confirmation, immediate build unlocks, valid and blocked park drags, Port report text, commodity scrolling and event seed persistence.
+
+## City Evolution — Preview 29.3
+
+- Replaced Gold Mine, Oil Well, Oil Refinery and Jewelry Shop sprites. Redrew the animated Local Windmill and lowered the Wood Farm shed and planting rows.
+- Moved the gold and oil survey offers to the Mining tools, showed orange gold and blue oil deposits, and blocked survey purchases without enough cash.
+- Checked regional industry blockers against current conditions when a player opens the building report. Reports show the immediate transport, input or operating shortage, including while paused.
+- Matched the Basketball Court menu label to the unlock notice and added Mining and Services screenshot coverage.
+
+## City Evolution — Preview 29.1–29.2
 
 - New installations start with a 100 × 100 map and a starter village selected. The Windows portable package inherits the same village and fullscreen defaults.
 - The Industry drawer shows the Oil Refinery and Jewelry Shop as usable tools inside its fifth row.

@@ -3,7 +3,6 @@
     <title>Coal Survey</title>
     <image>question.png</image>
     <bold>Send out Prospectors</bold>
-    <p>This will cost you 1 million once. After that it is free to call
-    again.</p>
+    <p>Buy a citywide coal deposit map for $1,000,000. Surveyed deposits are highlighted when you select Coal mine.</p>
     <p>Do coal survey?</p>
 </YesNoDialog>

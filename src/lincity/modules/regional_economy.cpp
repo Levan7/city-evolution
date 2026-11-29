@@ -7,23 +7,31 @@
 #include "city_business.hpp"
 #include "lincity/world.hpp"
 
-int regionalEvent(int day) {
+int regionalEvent(const World& world, int day) {
   const int month = day / NUMOF_DAYS_IN_MONTH;
   const int within = day % NUMOF_DAYS_IN_MONTH;
   if(month < 4 || within < 32 || within >= 50) return 0;
-  const uint32_t roll = (uint32_t(month) * 0x9e3779b9u) ^ (uint32_t(month / 9) * 0x85ebca6bu);
+  uint32_t roll = (uint32_t(month) * 0x9e3779b9u) ^ (uint32_t(month / 9) * 0x85ebca6bu);
+  if(const auto seed = world.evolution.regionalEventSeed) {
+    roll ^= seed;
+    roll ^= roll >> 16;
+    roll *= 0x7feb352du;
+    roll ^= roll >> 15;
+    roll *= 0x846ca68bu;
+    roll ^= roll >> 16;
+  }
   const unsigned code = (roll >> 24) % 19;
   return code < 3 ? int(code) + 1 : 0;
 }
 
 int gridTradePrice(const World& world) {
-  const int event = regionalEvent(world.total_time);
+  const int event = regionalEvent(world, world.total_time);
   if(event == 1 || event == 3) return 6;
   return world.evolution.solarPercent() >= 70 ? 1 : 2;
 }
 
 bool floodDisrupts(const World& world, MapPoint p) {
-  if(regionalEvent(world.total_time) != 2 || !world.map.is_visible(p) ||
+  if(regionalEvent(world, world.total_time) != 2 || !world.map.is_visible(p) ||
      world.map(p)->is_water()) return false;
   for(MapPoint near : {p.n(), p.e(), p.s(), p.w()})
     if(world.map.is_visible(near) && world.map(near)->is_river() &&
@@ -34,8 +42,8 @@ bool floodDisrupts(const World& world, MapPoint p) {
 void updateRegionalEconomy(World& world) {
   auto& state = world.evolution;
   const int day = world.total_time;
-  const int event = regionalEvent(day);
-  if(event && regionalEvent(day - 1) != event) {
+  const int event = regionalEvent(world, day);
+  if(event && regionalEvent(world, day - 1) != event) {
     static constexpr const char* messages[] = {
       "", "Heat wave. Buildings need more water and the grid is under load.",
       "River flooding. Low-lying waterfront roads and businesses may be interrupted.",

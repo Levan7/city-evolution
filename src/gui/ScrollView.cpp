@@ -60,7 +60,9 @@ ScrollView::~ScrollView()
 void
 ScrollView::parse(xmlpp::TextReader& reader) {
     while(reader.move_to_next_attribute()) {
-      if(parseAttribute(reader));
+      if(reader.get_name() == "min-content-height")
+        minimumContentHeight = xmlParse<float>(reader.get_value());
+      else if(parseAttribute(reader));
       else
         unexpectedXmlAttribute(reader);
     }
@@ -103,14 +105,15 @@ ScrollView::resize(float newwidth, float newheight)
 {
     if(newwidth < 1) newwidth = 1;
     if(newheight < 1) newheight = 1;
+    const float contentHeight = std::max(newheight, minimumContentHeight);
     float scrollBarWidth = scrollBar().getComponent()->getWidth();
     auto* component=contents().getComponent();
     float scrollarea=0;
     if(component) {
-      if(component->getFlags() & FLAG_RESIZABLE) component->resize(newwidth,newheight);
+      if(component->getFlags() & FLAG_RESIZABLE) component->resize(newwidth,contentHeight);
       bool overflow=component->getHeight()>newheight+.5f;
       if(overflow && (component->getFlags() & FLAG_RESIZABLE))
-        component->resize(std::max(1.f,newwidth-scrollBarWidth),newheight);
+        component->resize(std::max(1.f,newwidth-scrollBarWidth),contentHeight);
       scrollarea=std::max(0.f,component->getHeight()-newheight);
       scrollable=overflow;
       contents().setClipRect(Rect2D(0,0,overflow?std::max(1.f,newwidth-scrollBarWidth):newwidth,newheight));
@@ -162,6 +165,15 @@ ScrollView::event(const Event& event)
     }
 
     Component::event(event);
+}
+
+void
+ScrollView::refreshContent() {
+    const float position = -contents().getPos().y;
+    resize(width, height);
+    auto* bar = static_cast<ScrollBar*>(scrollBar().getComponent());
+    bar->setValue(std::clamp(position, 0.f, bar->getRangeMax()));
+    contents().setPos(Vector2(0, -bar->getValue()));
 }
 
 void

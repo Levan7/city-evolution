@@ -458,7 +458,7 @@ std::string Residence::foodSupplyAdvice() const {
 
 int Residence::powerNeeded() const {
   const int base = POWER_RES_OVERHEAD + POWER_USE_PER_PERSON * local_population;
-  return regionalEvent(world.total_time) == 1 ? base + base / 3 : base;
+  return regionalEvent(world, world.total_time) == 1 ? base + base / 3 : base;
 }
 
 void Residence::report(Mps& mps, bool production) const {

@@ -47,10 +47,12 @@ public:
 
     void resize(float width, float height);
     void event(const Event& event);
+    void refreshContent();
     void replaceContents(std::unique_ptr<Component>&& component);
 
 private:
     bool scrollable=false;
+    float minimumContentHeight = 0;
     void scrollBarChanged(ScrollBar* bar, float newvalue);
 
     Child& contents()

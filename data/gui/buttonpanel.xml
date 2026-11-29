@@ -314,7 +314,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="2" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="2" cols="3">
                         <rowsize row="1" fixed="80" />
                         <rowsize row="2" fixed="80" />
                         <cell row="1" col="1" halign="center" valign="center">
@@ -354,6 +355,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -379,7 +381,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="3" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="3" cols="3">
                         <rowsize row="1" fixed="80" />
                         <rowsize row="2" fixed="80" />
                         <rowsize row="3" fixed="80" />
@@ -507,6 +510,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -532,7 +536,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="4" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="4" cols="3">
                         <rowsize row="1" fixed="80" />
                         <rowsize row="2" fixed="80" />
                         <rowsize row="3" fixed="80" />
@@ -643,6 +648,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -668,7 +674,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="3" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="3" cols="3">
                         <rowsize row="1" fixed="80" />
                         <rowsize row="2" fixed="80" />
                         <rowsize row="3" fixed="80" />
@@ -723,7 +730,7 @@
                                     <Image src="images/tiles/lower-revamp10-sports-00.png" width="54" height="48" resizable="yes" />
                                   </cell>
                                   <cell row="2" col="1" halign="center" valign="center">
-                                    <Paragraph color="#edf0df" font-size="10" halign="center">Basketball Court</Paragraph>
+                                    <Paragraph color="#edf0df" font-size="10" halign="center">Sports Palace</Paragraph>
                                   </cell>
                                 </TableLayout>
                               </Panel>
@@ -792,6 +799,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -817,7 +825,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="1" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="1" cols="3">
                         <rowsize row="1" fixed="80" />
                         <cell row="1" col="1" halign="center" valign="center">
                           <CheckButton name="BPMTrackButton" width="88" height="76" auto-uncheck="false">
@@ -850,6 +859,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -875,7 +885,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="1" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="1" cols="3">
                         <rowsize row="1" fixed="80" />
                         <cell row="1" col="1" halign="center" valign="center">
                           <CheckButton name="BPMBusStopButton" width="88" height="76" auto-uncheck="false">
@@ -896,6 +907,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -921,7 +933,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="1" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="1" cols="3">
                         <rowsize row="1" fixed="80" />
                         <cell row="1" col="1" halign="center" valign="center">
                           <CheckButton name="BPMRailButton" width="88" height="76" auto-uncheck="false">
@@ -942,6 +955,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -967,7 +981,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="1" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="1" cols="3">
                         <rowsize row="1" fixed="80" />
                         <cell row="1" col="1" halign="center" valign="center">
                           <CheckButton name="BPMMetroTrackButton" width="88" height="76" auto-uncheck="false">
@@ -988,6 +1003,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -1013,7 +1029,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="1" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="1" cols="3">
                         <rowsize row="1" fixed="80" />
                         <cell row="1" col="1" halign="center" valign="center">
                           <CheckButton name="BPMElevatedTrackButton" width="88" height="76" auto-uncheck="false">
@@ -1034,6 +1051,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -1059,7 +1077,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="2" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="2" cols="3">
                         <rowsize row="1" fixed="80" />
                         <rowsize row="2" fixed="80" />
                         <cell row="1" col="1" halign="center" valign="center">
@@ -1107,6 +1126,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -1132,7 +1152,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="3" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="3" cols="3">
                         <rowsize row="1" fixed="80" />
                         <rowsize row="2" fixed="80" />
                         <rowsize row="3" fixed="80" />
@@ -1237,6 +1258,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -1259,10 +1281,11 @@
                       <Paragraph color="#eef1df" font-size="18">MINING</Paragraph>
                     </cell>
                     <cell row="2" col="2">
-                      <Paragraph color="#c3d0bc" font-size="13">Select Gold mine or Oil well to survey</Paragraph>
+                      <Paragraph color="#c3d0bc" font-size="13">Select a mine or well to survey deposits</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="2" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="2" cols="3">
                         <rowsize row="1" fixed="80" />
                         <rowsize row="2" fixed="80" />
                         <cell row="1" col="1" halign="center" valign="center">
@@ -1308,6 +1331,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -1333,7 +1357,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="5" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="5" cols="3">
                         <rowsize row="1" fixed="80" />
                         <rowsize row="2" fixed="80" />
                         <rowsize row="3" fixed="80" />
@@ -1527,6 +1552,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -1552,7 +1578,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="3" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="3" cols="3">
                         <rowsize row="1" fixed="80" />
                         <rowsize row="2" fixed="80" />
                         <rowsize row="3" fixed="80" />
@@ -1638,6 +1665,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>
@@ -1663,7 +1691,8 @@
                       <Paragraph color="#c3d0bc" font-size="13">Choose a building or route</Paragraph>
                     </cell>
                     <cell row="3" col="2">
-                      <TableLayout rows="3" cols="3">
+                      <DrawerGrid>
+<TableLayout rows="3" cols="3">
 <rowsize row="2" fixed="80"/>
                         <rowsize row="1" fixed="80" />
                         <rowsize row="3" fixed="80" />
@@ -1765,6 +1794,7 @@
                           </CheckButton>
                         </cell>
                       </TableLayout>
+</DrawerGrid>
                     </cell>
                   </TableLayout>
                 </Panel>

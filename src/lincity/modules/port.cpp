@@ -235,7 +235,7 @@ void Port::report(Mps& mps, bool production) const {
   mps.add_s(gross);
   for(auto item : {STUFF_LABOR, STUFF_FOOD, STUFF_COAL, STUFF_GOODS, STUFF_ORE, STUFF_STEEL, STUFF_HIVOLT})
     mps.add_sd(commodityName(item), production ? commodityProdPrev[item] : commodityCount[item]);
-  mps.add_s("Full cargo breakdown in Trade history");
+  mps.add_s(N_("See Trade History for all cargo."));
 }
 
 void Port::save(xmlTextWriterPtr xmlWriter) const {

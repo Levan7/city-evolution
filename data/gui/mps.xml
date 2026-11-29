@@ -8,50 +8,47 @@
         <rowsize row="1" fixed="8"/>
         <rowsize row="3" fixed="8"/>
         <cell row="2" col="2">
-            <TableLayout rows="16" cols="1">
-                <cell row="1" col="1" halign="center">
-                    <Paragraph name="mps_text0" style="mps_title"/>
-                </cell>
-                <cell row="2" col="1" halign="left">
-                    <Paragraph name="mps_text1" style="mps_text"/>
-                </cell>
-                <cell row="3" col="1" halign="left">
-                    <Paragraph name="mps_text2" style="mps_text"/>
-                </cell>
-                <cell row="4" col="1" halign="left">
-                    <Paragraph name="mps_text3" style="mps_text"/>
-                </cell>
-                <cell row="5" col="1" halign="left">
-                    <Paragraph name="mps_text4" style="mps_text"/>
-                </cell>
-                <cell row="6" col="1" halign="left">
-                    <Paragraph name="mps_text5" style="mps_text"/>
-                </cell>
-                <cell row="7" col="1" halign="left">
-                    <Paragraph name="mps_text6" style="mps_text"/>
-                </cell>
-                <cell row="8" col="1" halign="left">
-                    <Paragraph name="mps_text7" style="mps_text"/>
-                </cell>
-                <cell row="9" col="1" halign="left">
-                    <Paragraph name="mps_text8" style="mps_text"/>
-                </cell>
-                <cell row="10" col="1" halign="left">
-                    <Paragraph name="mps_text9" style="mps_text"/>
-                </cell>
-                <cell row="11" col="1" halign="left">
-                    <Paragraph name="mps_text10" style="mps_text"/>
-                </cell>
-                <cell row="12" col="1" halign="left">
-                    <Paragraph name="mps_text11" style="mps_text"/>
-                </cell>
-                <cell row="13" col="1" halign="left">
-                    <Paragraph name="mps_text12" style="mps_text"/>
-                </cell>
-                <cell row="14" col="1"><Paragraph name="mps_status0" font-size="11" color="#ffdc8c"/></cell>
-                <cell row="15" col="1"><Paragraph name="mps_status1" font-size="11" color="#ffdc8c"/></cell>
-                <cell row="16" col="1"><Paragraph name="mps_status2" font-size="11" color="#ffdc8c"/></cell>
-            </TableLayout>
+            <ScrollView name="MpsScroll">
+<scrollbar width="20">
+			<button1>
+				<image src="images/gui/buttons/round/button-round-20.png"/>
+				<image-hover src="images/gui/buttons/round/button-round-hover-20.png"/>
+				<image-clicked src="images/gui/buttons/round/button-round-checked-20.png"/>
+				<image-caption src="images/gui/scrollbar/arrow_up.png"/>
+			</button1>
+			<button2>
+				<image src="images/gui/buttons/round/button-round-20.png"/>
+				<image-hover src="images/gui/buttons/round/button-round-hover-20.png"/>
+				<image-clicked src="images/gui/buttons/round/button-round-checked-20.png"/>
+				<image-caption src="images/gui/scrollbar/arrow_down.png"/>
+			</button2>
+			<scroller>
+				<image src="images/gui/buttons/round/button-round-20.png"/>
+				<image-hover src="images/gui/buttons/round/button-round-hover-20.png"/>
+				<image-clicked src="images/gui/buttons/round/button-round-checked-20.png"/>
+			</scroller>
+		</scrollbar>
+<contents>
+<Document>
+<Paragraph name="mps_text0" style="mps_title"/>
+<Paragraph name="mps_text1" style="mps_text"/>
+<Paragraph name="mps_text2" style="mps_text"/>
+<Paragraph name="mps_text3" style="mps_text"/>
+<Paragraph name="mps_text4" style="mps_text"/>
+<Paragraph name="mps_text5" style="mps_text"/>
+<Paragraph name="mps_text6" style="mps_text"/>
+<Paragraph name="mps_text7" style="mps_text"/>
+<Paragraph name="mps_text8" style="mps_text"/>
+<Paragraph name="mps_text9" style="mps_text"/>
+<Paragraph name="mps_text10" style="mps_text"/>
+<Paragraph name="mps_text11" style="mps_text"/>
+<Paragraph name="mps_text12" style="mps_text"/>
+<Paragraph name="mps_status0" font-size="11" color="#ffdc8c"/>
+<Paragraph name="mps_status1" font-size="11" color="#ffdc8c"/>
+<Paragraph name="mps_status2" font-size="11" color="#ffdc8c"/>
+</Document>
+</contents>
+</ScrollView>
         </cell>
         <!-- <cell row="1" col= "3"/> -->
     </TableLayout>

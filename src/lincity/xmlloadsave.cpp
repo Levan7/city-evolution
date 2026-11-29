@@ -358,6 +358,7 @@ static void saveGlobals(xmlTextWriterPtr xmlWriter, const World& world) {
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_skyElapsed", f(world.evolution.skyElapsed));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_skyDuration", f(world.evolution.skyDuration));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_weather", f(world.evolution.weather));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_eventSeed", f(world.evolution.regionalEventSeed));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_scenarioGoal", f(world.evolution.scenarioGoal));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_scenarioStart", f(world.evolution.scenarioStart));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_achievements", f(world.evolution.achievementFlags));
@@ -766,6 +767,7 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
     else if(xml_tag == "evolution_skyElapsed") world.evolution.skyElapsed = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_skyDuration") world.evolution.skyDuration = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_weather") world.evolution.weather = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_eventSeed") world.evolution.regionalEventSeed = p<uint32_t>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_scenarioGoal") world.evolution.scenarioGoal = std::clamp(p<int>(xmlReader.read_inner_xml()),0,2);
     else if(xml_tag == "evolution_scenarioStart") world.evolution.scenarioStart = std::max(0,p<int>(xmlReader.read_inner_xml()));
     else if(xml_tag == "evolution_achievements") world.evolution.achievementFlags = p<int>(xmlReader.read_inner_xml()) & 7;

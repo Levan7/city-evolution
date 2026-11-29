@@ -240,9 +240,18 @@ void testRegionalEvents() {
   auto& house = static_cast<Residence&>(build(*world,GROUP_RESIDENCE_LL,{10,10}));
   house.local_population = 40;
   const int normalPower = house.powerNeeded();
+  auto other = new_barren_city(50);
+  world->evolution.regionalEventSeed = 12345;
+  other->evolution.regionalEventSeed = 67890;
+  bool different = false;
+  for(int month = 4; month < 100; ++month) {
+    const int day = month * NUMOF_DAYS_IN_MONTH + 32;
+    different |= regionalEvent(*world, day) != regionalEvent(*other, day);
+  }
+  check(different, "Regional events still follow the same calendar for different seeds");
   int days[4]{};
   for(int day=400; day<50000; ++day)
-    if(!days[regionalEvent(day)]) days[regionalEvent(day)] = day;
+    if(!days[regionalEvent(*world, day)]) days[regionalEvent(*world, day)] = day;
   check(days[1] && days[2] && days[3], "Some regional events never occur");
   world->total_time = days[1];
   check(house.powerNeeded() > normalPower && gridTradePrice(*world) == 6,
@@ -288,11 +297,14 @@ void testStorageAndSave(const std::filesystem::path& path) {
 
   world->evolution.scenarioGoal = 1;
   world->evolution.achievementFlags = 1;
+  world->evolution.regionalEventSeed = 0xfedcba98u;
   const int reserve = battery.reserve;
   world->save(path);
   auto loaded = World::load(path);
   const auto* restored = dynamic_cast<const RiverIndustry*>(loaded->map({15,10})->construction);
   check(restored && restored->reserve == reserve, "Stored electricity was lost in save");
+  check(loaded->evolution.regionalEventSeed == world->evolution.regionalEventSeed,
+    "Regional event seed was lost in save");
   check(loaded->evolution.scenarioGoal == 1 && loaded->evolution.achievementFlags == 1, "Challenge state was lost in save");
   std::filesystem::remove(path);
 }

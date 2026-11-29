@@ -255,8 +255,8 @@ PainterSDL::updateClipRect() {
       .w = (int)lround(cliprectStack.back().p2.x),
       .h = (int)lround(cliprectStack.back().p2.y),
     };
-    clip.w -= clip.x;
-    clip.h -= clip.y;
+    clip.w = std::max(0, clip.w - clip.x);
+    clip.h = std::max(0, clip.h - clip.y);
     HANDLE_ERR(SDL_SetRenderClipRect(renderer, &clip));
   }
 }

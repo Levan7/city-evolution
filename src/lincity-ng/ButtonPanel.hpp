@@ -34,6 +34,7 @@
 #include "lincity-ng/UserOperation.hpp"  // for UserOperation
 
 class CheckButton;
+class ConstructionGroup;
 class Game;
 namespace xmlpp {
 class TextReader;
@@ -50,6 +51,7 @@ public:
   virtual bool opaque(const Vector2& pos) const;
 
   void updateTech();
+  std::vector<const ConstructionGroup*> unlockedBuildings() const;
   void selectQueryTool();
   /// Deselect the current tool (used when another part of the game sets its own operation).
   void clearSelection();

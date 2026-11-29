@@ -1,14 +1,18 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<?xml-stylesheet href="dialogs.xsl" type="text/xsl"?><Dialog width="500" height="670">
+<?xml-stylesheet href="dialogs.xsl" type="text/xsl"?><Dialog width="500" height="608">
 	<title>Harbour Trade Settings</title>
 	<contents>
-		<TableLayout rows="16" cols="3">
-			<colsize col="1" relative="1.3"/>
-			<colsize col="2" relative="1"/>
-			<colsize col="3" relative="1"/>
-
-			<cell row="1" col="1" valign="center" halign="center">
-				<Paragraph style="messagebold" translatable="yes" halign="center">
+		<TableLayout rows="3" cols="2">
+      <colsize col="2" fixed="20"/>
+      <rowsize row="1" fixed="34"/>
+      <rowsize row="3" fixed="44"/>
+      <cell row="1" col="1">
+        <TableLayout rows="1" cols="3">
+          <colsize col="1" relative="1.3"/>
+      <colsize col="2" relative="1"/>
+      <colsize col="3" relative="1"/>
+<cell row="1" col="1" valign="center" halign="center">
+				<Paragraph style="messagebold" translatable="yes" halign="left">
 				Product</Paragraph>
 			</cell>
 			<cell row="1" col="2" halign="center" valign="center">
@@ -20,12 +24,42 @@
 				Export</Paragraph>
 			</cell>
 
-			<cell row="2" col="1" halign="center" valign="center">
+
+        </TableLayout>
+      </cell>
+      <cell row="2" col="1" colspan="2"><ScrollView name="PortTradeScroll" min-content-height="504">
+<scrollbar width="20">
+			<button1>
+				<image src="images/gui/buttons/round/button-round-20.png"/>
+				<image-hover src="images/gui/buttons/round/button-round-hover-20.png"/>
+				<image-clicked src="images/gui/buttons/round/button-round-checked-20.png"/>
+				<image-caption src="images/gui/scrollbar/arrow_up.png"/>
+			</button1>
+			<button2>
+				<image src="images/gui/buttons/round/button-round-20.png"/>
+				<image-hover src="images/gui/buttons/round/button-round-hover-20.png"/>
+				<image-clicked src="images/gui/buttons/round/button-round-checked-20.png"/>
+				<image-caption src="images/gui/scrollbar/arrow_down.png"/>
+			</button2>
+			<scroller>
+				<image src="images/gui/buttons/round/button-round-20.png"/>
+				<image-hover src="images/gui/buttons/round/button-round-hover-20.png"/>
+				<image-clicked src="images/gui/buttons/round/button-round-checked-20.png"/>
+			</scroller>
+		</scrollbar>
+<contents>
+<TableLayout rows="14" cols="3">
+
+			<colsize col="1" relative="1.3"/>
+			<colsize col="2" relative="1"/>
+			<colsize col="3" relative="1"/>
+
+			<cell row="1" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
 				Food</Paragraph>
 			</cell>
-			<cell row="2" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuyFood">
+			<cell row="1" col="2" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="BuyFood">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -34,10 +68,10 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="2" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellFood">
+			<cell row="1" col="3" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="SellFood">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -46,14 +80,14 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="3" col="1" halign="center" valign="center">
+			<cell row="2" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
 				Coal</Paragraph>
 			</cell>
-			<cell row="3" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuyCoal">
+			<cell row="2" col="2" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="BuyCoal">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -62,10 +96,10 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="3" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellCoal">
+			<cell row="2" col="3" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="SellCoal">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -74,14 +108,14 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="4" col="1" halign="center" valign="center">
+			<cell row="3" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
 				Ore</Paragraph>
 			</cell>
-			<cell row="4" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuyOre">
+			<cell row="3" col="2" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="BuyOre">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -90,10 +124,10 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="4" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellOre">
+			<cell row="3" col="3" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="SellOre">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -102,14 +136,14 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="5" col="1" halign="center" valign="center">
+			<cell row="4" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
 				Goods</Paragraph>
 			</cell>
-			<cell row="5" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuyGoods">
+			<cell row="4" col="2" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="BuyGoods">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -118,10 +152,10 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="5" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellGoods">
+			<cell row="4" col="3" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="SellGoods">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -130,14 +164,14 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="6" col="1" halign="center" valign="center">
+			<cell row="5" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
 				Steel</Paragraph>
 			</cell>
-			<cell row="6" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuySteel">
+			<cell row="5" col="2" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="BuySteel">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -146,10 +180,10 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="6" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellSteel">
+			<cell row="5" col="3" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="SellSteel">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -158,14 +192,14 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="7" col="1" halign="center" valign="center">
+			<cell row="6" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
 				Grid power</Paragraph>
 			</cell>
-			<cell row="7" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuyHi-Volt">
+			<cell row="6" col="2" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="BuyHi-Volt">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -174,10 +208,10 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="7" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellHi-Volt">
+			<cell row="6" col="3" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="SellHi-Volt">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -186,16 +220,16 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
 
 
-			<cell row="8" col="1" halign="center" valign="center">
+			<cell row="7" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
 				Timber</Paragraph>
 			</cell>
-			<cell row="8" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuyTimber">
+			<cell row="7" col="2" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="BuyTimber">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -204,10 +238,39 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
+			</cell>
+			<cell row="7" col="3" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="SellTimber">
+					<CheckButton name="green">
+						<image src="images/gui/checkbox/checkbox.png"/>
+						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
+					</CheckButton>
+					<CheckButton name="red">
+						<image src="images/gui/checkbox/checkbox_red.png"/>
+						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
+					</CheckButton>
+				</SwitchComponent></Panel>
+			</cell>
+
+			<cell row="8" col="1" halign="center" valign="center">
+				<Paragraph style="message" translatable="yes">
+				Grapes</Paragraph>
+			</cell>
+			<cell row="8" col="2" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="BuyGrapes">
+					<CheckButton name="green">
+						<image src="images/gui/checkbox/checkbox.png"/>
+						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
+					</CheckButton>
+					<CheckButton name="red">
+						<image src="images/gui/checkbox/checkbox_red.png"/>
+						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
+					</CheckButton>
+				</SwitchComponent></Panel>
 			</cell>
 			<cell row="8" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellTimber">
+				<Panel width="32" height="32"><SwitchComponent name="SellGrapes">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -216,15 +279,15 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
 
 			<cell row="9" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
-				Grapes</Paragraph>
+				Wine</Paragraph>
 			</cell>
 			<cell row="9" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuyGrapes">
+				<Panel width="32" height="32"><SwitchComponent name="BuyWine">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -233,10 +296,10 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
 			<cell row="9" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellGrapes">
+				<Panel width="32" height="32"><SwitchComponent name="SellWine">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -245,15 +308,15 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
 
 			<cell row="10" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
-				Wine</Paragraph>
+				Sparkling</Paragraph>
 			</cell>
 			<cell row="10" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuyWine">
+				<Panel width="32" height="32"><SwitchComponent name="BuySparkling">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -262,10 +325,10 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
 			<cell row="10" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellWine">
+				<Panel width="32" height="32"><SwitchComponent name="SellSparkling">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -274,15 +337,15 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
 
 			<cell row="11" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
-				Sparkling</Paragraph>
+				Spirits</Paragraph>
 			</cell>
 			<cell row="11" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuySparkling">
+				<Panel width="32" height="32"><SwitchComponent name="BuySpirits">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -291,10 +354,10 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
 			<cell row="11" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellSparkling">
+				<Panel width="32" height="32"><SwitchComponent name="SellSpirits">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -303,44 +366,15 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
 
 			<cell row="12" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
-				Spirits</Paragraph>
-			</cell>
-			<cell row="12" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuySpirits">
-					<CheckButton name="green">
-						<image src="images/gui/checkbox/checkbox.png"/>
-						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
-					</CheckButton>
-					<CheckButton name="red">
-						<image src="images/gui/checkbox/checkbox_red.png"/>
-						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
-					</CheckButton>
-				</SwitchComponent>
-			</cell>
-			<cell row="12" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellSpirits">
-					<CheckButton name="green">
-						<image src="images/gui/checkbox/checkbox.png"/>
-						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
-					</CheckButton>
-					<CheckButton name="red">
-						<image src="images/gui/checkbox/checkbox_red.png"/>
-						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
-					</CheckButton>
-				</SwitchComponent>
-			</cell>
-
-			<cell row="13" col="1" halign="center" valign="center">
-				<Paragraph style="message" translatable="yes">
 				Computers</Paragraph>
 			</cell>
-			<cell row="13" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuyComputers">
+			<cell row="12" col="2" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="BuyComputers">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -349,10 +383,10 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="13" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellComputers">
+			<cell row="12" col="3" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="SellComputers">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -361,14 +395,14 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="14" col="1" halign="center" valign="center">
+			<cell row="13" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
 				Gold</Paragraph>
 			</cell>
-			<cell row="14" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuyGold">
+			<cell row="13" col="2" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="BuyGold">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -377,10 +411,10 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="14" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellGold">
+			<cell row="13" col="3" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="SellGold">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -389,14 +423,14 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="15" col="1" halign="center" valign="center">
+			<cell row="14" col="1" halign="center" valign="center">
 				<Paragraph style="message" translatable="yes">
 				Crude oil</Paragraph>
 			</cell>
-			<cell row="15" col="2" halign="center" valign="center">
-				<SwitchComponent name="BuyCrude oil">
+			<cell row="14" col="2" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="BuyCrude oil">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -405,10 +439,10 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="15" col="3" halign="center" valign="center">
-				<SwitchComponent name="SellCrude oil">
+			<cell row="14" col="3" halign="center" valign="center">
+				<Panel width="32" height="32"><SwitchComponent name="SellCrude oil">
 					<CheckButton name="green">
 						<image src="images/gui/checkbox/checkbox.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_checked.png"/>
@@ -417,12 +451,20 @@
 						<image src="images/gui/checkbox/checkbox_red.png"/>
 						<image-checked src="images/gui/checkbox/checkbox_red_checked.png"/>
 					</CheckButton>
-				</SwitchComponent>
+				</SwitchComponent></Panel>
 			</cell>
-			<cell row="16" col="1" colspan="3" valign="center">
+			</TableLayout>
+</contents>
+</ScrollView></cell>
+      <cell row="3" col="1" colspan="2">
+        <TableLayout rows="1" cols="3">
+          <cell row="1" col="1" colspan="3" valign="center">
         <Paragraph font-size="15" color="#f2cc86" halign="center">Red means foreign trade is closed until next year. Select one direction per product.</Paragraph>
       </cell>
+
         </TableLayout>
+      </cell>
+    </TableLayout>
 	</contents>
 	<buttonbar>
 		<TableLayout rows="1" cols="3">

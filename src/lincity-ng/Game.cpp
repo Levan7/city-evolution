@@ -263,7 +263,7 @@ void Game::showCityHall(bool mayor, const char* page) {
       + " working | " + std::to_string(e.newJobs) + " jobs | " + std::to_string(e.amenities) + " amenities");
     const char* eventNames[] = {"No regional alert", "Heat wave", "River flooding", "Grid outage"};
     getParagraph(*w, "RegionalGoals")->setText(regionalGoals(*world));
-    getParagraph(*w, "ClockExplanation")->setText(std::string(eventNames[regionalEvent(world->total_time)]) +
+    getParagraph(*w, "ClockExplanation")->setText(std::string(eventNames[regionalEvent(*world, world->total_time)]) +
       ". Visitor demand " + std::to_string(e.visitorDemand) +
       ". Grid trade " + std::to_string(gridTradePrice(*world)) + "¢ per unit.");
     getParagraph(*w,"AtmosphereSummary")->setText("Spiritual wellbeing: "+std::to_string(e.spiritualCoverage)+"% homes | "+std::to_string(e.churchesWorking)+" churches open. Sunlight for solar: "+std::to_string(e.solarPercent())+"%.");
@@ -598,6 +598,7 @@ void
 Game::setWorld(std::unique_ptr<World>&& world) {
   this->world = std::move(world);
   gameview->resetAirportFlights();
+  gameview->cancelCityPark();
   autosavePlayTime = 0;
   this->world->transit.update(*this->world,false);
   // Old forced sky/weather modes reset whenever a city is entered.
@@ -612,74 +613,29 @@ Game::setWorld(std::unique_ptr<World>&& world) {
   gameview->show(this->world->map.recentPoint);
   getSound()->setTechLevel(this->world->tech_level);
 
-  inventions.assign({
-    &potteryConstructionGroup,       //  0.0
-    &monumentConstructionGroup,      //  0.0
-    &waterwellConstructionGroup,     //  0.0
-    &communeConstructionGroup,       //  0.0
-    &organic_farmConstructionGroup,  //  0.0
-    &trackConstructionGroup,         //  0.0
-    // &residenceLLConstructionGroup,   //  0.0
-    // &residenceMLConstructionGroup,   //  0.0
-    &residenceHLConstructionGroup,   //  0.0
-    &oremineConstructionGroup,       //  0.0
-    &tipConstructionGroup,           //  0.0
-    &marketConstructionGroup,        //  0.0
-    &schoolConstructionGroup,        //  0.1
-    &parklandConstructionGroup,      //  0.2
-    // &parkpondConstructionGroup       //  0.2
-    &blacksmithConstructionGroup,    //  0.3
-    &cricketConstructionGroup,       //  1.2
-    &fireStationConstructionGroup,   //  2.2
-    &millConstructionGroup,          //  2.5
-    &windmillConstructionGroup,      //  3.0
-    &portConstructionGroup,          //  3.5
-    &roadConstructionGroup,          //  5.0
-    &coalmineConstructionGroup,      //  8.5
-    &healthCentreConstructionGroup,  // 11.0
-    &universityConstructionGroup,    // 15.0
-    &industryLightConstructionGroup, // 16.0
-    &industryHeavyConstructionGroup, // 17.0
-    &railConstructionGroup,          // 18.0
-    &coal_powerConstructionGroup,    // 20.0
-    // &substationConstructionGroup,    // 20.0
-    // &powerlineConstructionGroup,     // 20.0
-    &recycleConstructionGroup,       // 23.2
-    // &residenceLHConstructionGroup,   // 30.0
-    // &residenceMHConstructionGroup,   // 30.0
-    &residenceHHConstructionGroup,   // 30.0
-    &windpowerConstructionGroup,     // 45.0
-    &solarPowerConstructionGroup,    // 50.0
-    &rocketPadConstructionGroup,     // 75.0
-  });
-  inventions.sort(
-    [](const ConstructionGroup *a, const ConstructionGroup *b)
-    { return a->tech < b->tech; }
-  );
-  while(!inventions.empty()
-    && inventions.front()->tech <= this->world->tech_level
-  )
-    inventions.pop_front();
+  announcedBuildings.clear();
+  for(const auto* group : buttonpanel->unlockedBuildings())
+    announcedBuildings.insert(group->group);
 }
 
 void
 Game::updateTech() {
-  while(!inventions.empty()
-    && inventions.front()->tech <= world->tech_level
-  ) {
-    const ConstructionGroup& cstGrp = *inventions.front();
-    DialogBuilder()
-      .titleText(_("New Invention!"))
-      .messageAddTextBold(fmt::format(_("{} Available"), _(cstGrp.name_plural)))
-      .messageAddText(fmt::format(_("You have reached the tech level which"
-          " enables you to build {}. See the help screen for more information"
-          " about this type of building."),
-        _(cstGrp.name_plural)))
-      .imageFile("images/gui/dialogs/invention.png")
-      .buttonSet(DialogBuilder::ButtonSet::OK)
-      .build();
-    inventions.pop_front();
-  }
+  buttonpanel->updateTech();
+  getSound()->setTechLevel(world->tech_level);
+  std::vector<const ConstructionGroup*> unlocked;
+  for(const auto* group : buttonpanel->unlockedBuildings())
+    if(announcedBuildings.insert(group->group).second)
+      unlocked.push_back(group);
+  if(unlocked.empty()) return;
+
+  DialogBuilder notice;
+  notice.titleText(_("New Buildings and Tools"))
+    .messageAddText(_("Available in the build menu:"));
+  for(const auto* group : unlocked)
+    notice.messageAddTextBold(group->getName());
+  notice.imageFile("images/gui/dialogs/invention.png")
+    .buttonSet(DialogBuilder::ButtonSet::OK)
+    .build();
 }
 
 UserOperation&
@@ -694,6 +650,7 @@ Game::getUserOperation() const {
 
 void
 Game::setUserOperation(const UserOperation& op) {
+  getGameView().cancelCityPark();
   userOperation = op;
   getGameView().setMapDirty();
 
@@ -705,6 +662,11 @@ Game::setUserOperation(const UserOperation& op) {
 
 bool
 Game::offerMineralSurvey(int group) {
+  if(group == GROUP_COALMINE) {
+    if(!world->coal_survey_done && !blockingDialogIsOpen && !mineralSurveyOpen)
+      new Dialog(*this, ASK_COAL_SURVEY);
+    return true;
+  }
   if(!isDepositIndustry(group) || depositSurveyDone(*world, group))
     return false;
   const auto* mine = ConstructionGroup::getConstructionGroup(group);
@@ -982,6 +944,20 @@ void Game::captureUi(const std::filesystem::path& directory) {
   auto* dialog = new Dialog(*this, EDIT_PORT, port);
   gui->draw(*painter);
   saveUiScreenshot(directory / "port-trade.png");
+  auto* tradeList = windowmanager->findComponent("PortTradeScroll");
+  auto* oilRow = tradeList->findComponent("SellCrude oil");
+  const auto beforeScroll = oilRow->relative2Global(Vector2(0,0));
+  const auto tradeCenter = tradeList->relative2Global(tradeList->getSize() / 2);
+  SDL_Event wheel{};
+  wheel.type = SDL_EVENT_MOUSE_WHEEL;
+  wheel.wheel.y = -20;
+  wheel.wheel.mouse_x = tradeCenter.x;
+  wheel.wheel.mouse_y = tradeCenter.y;
+  gui->event(Event(wheel));
+  if(oilRow->relative2Global(Vector2(0,0)).y >= beforeScroll.y)
+    throw std::runtime_error("Port trade list did not scroll");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "port-trade-bottom.png");
   dialog->closeDialog();
   showHelpWindow("wood-farm");
   gui->draw(*painter);
@@ -1029,6 +1005,71 @@ void Game::captureUi(const std::filesystem::path& directory) {
   if(!world->oilSurveyDone ||
      world->total_money != surveyBudget - depositSurveyCost(GROUP_GOLD_MINE) - depositSurveyCost(GROUP_OIL_WELL))
     throw std::runtime_error("Oil well selection should have a separate survey");
+  mining->clicked(mining, SDL_BUTTON_LEFT);
+  clickToolAt(173, 100, GROUP_COALMINE);
+  clickDialogButton("No");
+  if(world->coal_survey_done)
+    throw std::runtime_error("Declining the coal survey purchased it");
+  const auto coalBudget = world->total_money;
+  mining->clicked(mining, SDL_BUTTON_LEFT);
+  clickToolAt(173, 100, GROUP_COALMINE);
+  clickDialogButton("Yes");
+  if(!world->coal_survey_done || world->total_money != coalBudget - 1000000)
+    throw std::runtime_error("Coal mine selection did not buy the existing survey");
+
+  buttonpanel->selectQueryTool();
+  getMpsMap().setTile(world->map(port));
+  getMiniMap().switchView("MapMPS");
+  auto* cargoHint = getParagraph(getMpsMap(), "mps_text12");
+  if(cargoHint->getText().find("Trade History") == std::string::npos || cargoHint->getHeight() > 20)
+    throw std::runtime_error("Port cargo hint should fit one line");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "port-info.png");
+
+  announcedBuildings.erase(GROUP_COALMINE);
+  world->tech_level = coalmineConstructionGroup.tech - 1;
+  updateTech();
+  if(windowmanager->hasOpenWindows())
+    throw std::runtime_error("Coal mine was announced before its unlock");
+  ++world->tech_level;
+  updateTech();
+  if(!windowmanager->hasOpenWindows() || !announcedBuildings.count(GROUP_COALMINE))
+    throw std::runtime_error("Coal mine was not announced at its unlock");
+  clickDialogButton("ok-button");
+  updateTech();
+  if(windowmanager->hasOpenWindows())
+    throw std::runtime_error("An already announced building unlocked twice");
+  world->tech_level = MAX_TECH_LEVEL;
+
+  gameview->show({16,34});
+  for(int i = 0; i < 5; ++i)
+    gameview->zoomOut();
+  auto parkPointer = [this](Event::Type type, MapPoint tile) {
+    Event event(type);
+    event.inside = true;
+    event.mousebutton = SDL_BUTTON_LEFT;
+    event.mousepos = gameview->getScreenPoint(tile) - Vector2(0, gameview->tileHeight/2);
+    event.mousemove = Vector2(0,0);
+    gameview->event(event);
+  };
+  gameview->beginCityPark();
+  parkPointer(Event::MOUSEBUTTONDOWN, {10,34});
+  parkPointer(Event::MOUSEMOTION, {27,34});
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "park-blocked.png");
+  parkPointer(Event::MOUSEBUTTONUP, {27,34});
+  if(!world->map({10,34})->is_bare() || !world->map({27,34})->is_water())
+    throw std::runtime_error("A blocked park drag modified the map");
+  parkPointer(Event::MOUSEBUTTONDOWN, {3,35});
+  parkPointer(Event::MOUSEMOTION, {24,35});
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "park-valid.png");
+  parkPointer(Event::MOUSEBUTTONUP, {24,35});
+  if(world->map({3,35})->getGroup() != GROUP_CITY_PARK ||
+     world->map({24,35})->getGroup() != GROUP_CITY_PARK)
+    throw std::runtime_error("A valid City Park larger than 20 tiles did not build");
+  gameview->cancelCityPark();
+
 }
 #endif
 
@@ -1229,10 +1270,7 @@ Game::run() {
             }
             if(new_year) {
               new_year = false;
-              getButtonPanel().updateTech();
-              getSound()->setTechLevel(this->world->tech_level);
               getMpsFinance().refresh();
-              updateTech();
             }
             if(world->isUpdated(World::Updatable::MONEY)) {
               updateMoney();
@@ -1247,6 +1285,7 @@ Game::run() {
             // simulation timestep
             int previousElection = world->evolution.electionCount;
             world->do_time_step();
+            updateTech();
             if(world->evolution.electionCount != previousElection)
               getGameView().printStatusMessage("Election results are ready in City hall. You remain City Steward.");
 
@@ -1482,8 +1521,8 @@ Game::handleMessage(Message::ptr message_) {
       dynamic_message_cast<CannotBuildHereMessage>(message);
     Message::ptr reason_ = message->getReason();
     const int group = message->getGroup().group;
-    if(hereMessage && dynamic_message_cast<CityRequirementMessage>(reason_) &&
-       offerMineralSurvey(group))
+    if(hereMessage && isDepositIndustry(group) &&
+       dynamic_message_cast<CityRequirementMessage>(reason_) && offerMineralSurvey(group))
       return;
     DialogBuilder dialog;
     dialog

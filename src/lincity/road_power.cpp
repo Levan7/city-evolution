@@ -70,7 +70,7 @@ int demand(const Construction& building, Commodity voltage) {
       return home->local_population > 0 ? home->powerNeeded() - home->commodityCount[voltage] : 0;
   const auto& rule = building.constructionGroup->commodityRuleCount[voltage];
   int daily = building.commodityMaxCons[voltage] / NUMOF_DAYS_IN_MONTH;
-  if(regionalEvent(building.world.total_time) == 1) daily += daily / 3;
+  if(regionalEvent(building.world, building.world.total_time) == 1) daily += daily / 3;
   return std::min(rule.maxload, std::max(20, daily * 2)) - building.commodityCount[voltage];
 }
 }
@@ -83,7 +83,7 @@ void distributeRoadPower(World& world) {
   world.poweredOverheadLines.clear();
   std::vector<Construction*> sources, consumers, substations, exportPorts;
   std::vector<RiverIndustry*> batteries;
-  const bool outage = regionalEvent(world.total_time) == 3;
+  const bool outage = regionalEvent(world, world.total_time) == 3;
   const int powerPrice = gridTradePrice(world);
   for(auto* building : world.map.constructions) {
     if(building->isDead() || building->flags & FLAG_EVACUATE) continue;

@@ -16,7 +16,7 @@ std::vector<MapPoint> shorelineWater(const World& world, MapPoint origin, int si
 std::vector<MapPoint> waterRoute(const World& world, MapPoint start, MapPoint goal, int maxDistance);
 void updateRegionalEconomy(World& world);
 bool floodDisrupts(const World& world, MapPoint point);
-int regionalEvent(int day);
+int regionalEvent(const World& world, int day);
 int gridTradePrice(const World& world);
 std::string regionalGoals(const World& world);
 

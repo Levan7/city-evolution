@@ -671,7 +671,7 @@ const CommodityRule& Construction::localTradeRule(Commodity stuff) const {
     const int group = constructionGroup->group;
     static const CommodityRule disconnected{};
     if((flags & FLAG_IS_TRANSPORT) && floodDisrupts(world, point)) return disconnected;
-    if(stuff == STUFF_HIVOLT && regionalEvent(world.total_time) == 3 &&
+    if(stuff == STUFF_HIVOLT && regionalEvent(world, world.total_time) == 3 &&
        (group == GROUP_COAL_POWER || group == GROUP_NUCLEAR_POWER || group == GROUP_WASTE_ENERGY))
       return disconnected;
     if(constructionGroup->group == GROUP_MARKET)
@@ -952,6 +952,17 @@ ConstructionGroup::placeItem(World& world, MapPoint point) {
   }
 #endif
   tmpConstr->place(point);
+}
+
+void
+ConstructionGroup::addConstructionGroup(ConstructionGroup* constructionGroup) {
+  const auto group = constructionGroup->group;
+  if(group >= NUM_OF_GROUPS)
+    throw std::out_of_range("Construction group " + std::to_string(group) +
+      " exceeds NUM_OF_GROUPS");
+  if(!groupMap.emplace(group, constructionGroup).second)
+    std::cout << "rejecting " << constructionGroup->name << " as " << group
+              << " from ConstructionGroup::groupMap" << std::endl;
 }
 
 std::string
