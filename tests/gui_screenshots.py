@@ -68,7 +68,7 @@ def main():
             dimensions = f"{width}x{height}"
             output = args.output.resolve() / dimensions
             output.mkdir(parents=True, exist_ok=True)
-            env = dict(os.environ, SDL_VIDEO_DRIVER="offscreen", SDL_RENDER_DRIVER="software",
+            env = dict(os.environ, LC_ALL="C", SDL_VIDEO_DRIVER="offscreen", SDL_RENDER_DRIVER="software",
                        SDL_AUDIO_DRIVER="dummy", CE_UI_SCREENSHOT_DIR=str(output))
             with (output / "launch.log").open("w") as log:
                 subprocess.run([

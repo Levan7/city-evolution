@@ -1,5 +1,9 @@
 # Changelog
 
+## City Evolution — Preview 30.1
+
+- Match the Linux screenshot baselines to the release build's pinned FreeType renderer. The screenshot check still fails on visual regressions.
+
 ## City Evolution — Preview 30
 
 ### Building and city management
