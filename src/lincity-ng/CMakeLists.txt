@@ -5,6 +5,7 @@ add_executable(lincity-ng
   Config.hpp
   CrashLog.cpp
   CrashLog.hpp
+  StartupLog.hpp
   Dialog.cpp
   Dialog.hpp
   EconomyGraph.cpp

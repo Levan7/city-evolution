@@ -1,5 +1,12 @@
 # Changelog
 
+## City Evolution — Preview 31
+
+- Show the main menu while sound effects decode in the background. The game thread applies decoded sounds before playback and releases them after the loader stops.
+- Decode and upload each distinct map sprite once, then share it across tile animations that use the same file. Keep texture uploads on the game thread and spread them across frames, prioritizing visible map tiles.
+- Begin decoding map sprites after the title screen is first displayed. Keep the menu visible until the first city view is ready, then finish uploading other sprites in the background.
+- Report elapsed startup times for audio, the first menu frame, city loading and generation, the first city frame, and tile loading.
+
 ## City Evolution — Preview 30.1
 
 - Match the Linux screenshot baselines to the release build's pinned FreeType renderer. The screenshot check still fails on visual regressions.

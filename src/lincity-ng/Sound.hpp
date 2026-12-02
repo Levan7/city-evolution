@@ -28,11 +28,13 @@
 #include <SDL3_mixer/SDL_mixer.h>   // for MIX_Audio
 #include <filesystem>
 #include <atomic>
+#include <memory>
 #include <map>           // for multimap
 #include <string>        // for basic_string, string, operator<
 #include <vector>        // for vector
 
 class MapTile;
+class ResourceGroup;
 
 //TODO make use for these:
 enum MusicState {
@@ -84,6 +86,7 @@ public:
 private:
     static int soundThread(void* ptr);
     void loadWaves();
+    void publishEffects();
     std::string getIdName(const std::string& filename);
 
     typedef std::multimap<std::string,MIX_Audio*> chunks_t;
@@ -91,7 +94,17 @@ private:
     bool audioOpen=false;
     bool mixerInitialized=false, audioInitialized=false;
     std::atomic<bool> musicAdvanceRequested{false};
-    SDL_Thread* loaderThread=nullptr;
+    SDL_Thread* loaderThread = nullptr;
+    std::atomic<bool> stopEffects{false}, effectsReady{false};
+    bool effectsPublished = false;
+    struct LoadedEffect {
+      std::string name;
+      std::vector<std::string> groups;
+      std::unique_ptr<MIX_Audio, decltype(&MIX_DestroyAudio)> audio;
+    };
+    std::filesystem::path effectsDirectory;
+    std::vector<LoadedEffect> effects;
+    std::vector<ResourceGroup*> publishedSoundGroups;
     MIX_Audio* currentMusic=nullptr;
     int totalTracks=-1;
     std::vector<song> playlist;

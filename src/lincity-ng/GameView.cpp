@@ -51,6 +51,7 @@
 #include <iostream>                       // for operator<<, basic_ostream
 #include <iterator>                       // for advance
 #include <list>                           // for _List_iterator, list, opera...
+#include <unordered_set>
 #include <map>                            // for map, operator!=
 #include <sstream>                        // for basic_stringstream
 #include <stdexcept>                      // for runtime_error
@@ -58,6 +59,7 @@
 #include <vector>                         // for vector
 #include <fmt/std.h> // IWYU pragma: keep
 
+#include "StartupLog.hpp"
 #include "Config.hpp"                     // for getConfig, Config
 #include "Dialog.hpp"                     // for blockingDialogIsOpen
 #include "Game.hpp"                       // for Game
@@ -132,28 +134,45 @@ void drawLampGlow(Painter& painter, Vector2 center, Vector2 radius, Color color)
 } // namespace
 
 GameView::GameView() {
-    loaderThread = 0;
     keyScrollState = SCROLL_NONE;
     mouseScrollState = SCROLL_NONE;
-    remaining_images = 0;
-    textures_ready = false;
 }
 
 GameView::~GameView() {
-    stopThread = true;
-    if(loaderThread) SDL_WaitThread( loaderThread, NULL );
+  for(auto* resource : publishedTileGroups) {
+    resource->graphicsInfoVector.clear();
+    resource->images_loaded = false;
+  }
 }
 
-//Static function to use with SDL_CreateThread
-int GameView::gameViewThread( void* data )
-{
-    GameView* gv = (GameView*) data;
-    gv->preReadImages();
-    gv->textures_ready = true;
-    //keep thread alive as long as there are SDL_Surfaces
-    while(!gv->stopThread && gv->remaining_images!=0)
-    {   SDL_Delay(100);}
-    return 0;
+TileImageLoader::TileImageLoader(std::filesystem::path directory)
+  : tileDirectory(std::move(directory)) {
+  startuplog::mark("tile image loading started");
+  thread = SDL_CreateThread(run, "TileLoader", this);
+  if(!thread)
+    run(this);
+}
+
+TileImageLoader::~TileImageLoader() {
+  stopLoadingTiles.store(true, std::memory_order_relaxed);
+  if(thread)
+    SDL_WaitThread(thread, nullptr);
+}
+
+int TileImageLoader::run(void* data) {
+  auto& loader = *static_cast<TileImageLoader*>(data);
+  try {
+    loader.readTileImages();
+  } catch(...) {
+    loader.tileLoadError = std::current_exception();
+  }
+  loader.tileImagesReady.store(true, std::memory_order_release);
+  return 0;
+}
+
+void GameView::useTilePreload(std::unique_ptr<TileImageLoader> loader) {
+  if(!tileLoader && !tileImagesPublished)
+    tileLoader = std::move(loader);
 }
 
 void
@@ -167,12 +186,15 @@ GameView::parse(xmlpp::TextReader& reader) {
   }
   reader.move_to_element();
 
-  blankGraphicsInfo.texture = readTexture( "blank.png" );
-  blankGraphicsInfo.x = blankGraphicsInfo.texture->getWidth() / 2;
-  blankGraphicsInfo.y = blankGraphicsInfo.texture->getHeight();
-
-  stopThread = false;
-  loaderThread = SDL_CreateThread( gameViewThread, "Loader", this );
+  const auto tileDirectory = getConfig()->appDataDir.get() / "images" / "tiles";
+  blankGraphicsInfo.sprite = std::make_shared<TileSprite>();
+  auto& blank = *blankGraphicsInfo.sprite;
+  blank.image.reset(IMG_Load((tileDirectory / "blank.png").string().c_str()));
+  if(!blank.image)
+    throw std::runtime_error(fmt::format("could not load blank tile: {}", SDL_GetError()));
+  blankGraphicsInfo.x = blank.image->w / 2;
+  blankGraphicsInfo.y = blank.image->h;
+  uploadTileSprite(blank);
 
   //GameView is resizable
   setFlags(FLAG_RESIZABLE);
@@ -400,176 +422,81 @@ void GameView::show( MapPoint map , bool redraw /* = true */ )
     }
 }
 
-/*
- * Loads Texture from filename, Returns Pointer to Texture
- * or Null if no file found. NOT THREADSAFE
- */
-
-Texture* GameView::readTexture(const std::filesystem::path& filename) {
-  Texture* currentTexture;
-  try {
-    currentTexture = texture_manager->load(
-      std::filesystem::path("images") / "tiles" / filename);
-  } catch(std::exception& err) {
-    std::cerr << filename << " GameView::readTexture# missing: "
-      << err.what() << "\n";
-    return 0;
-  }
-  return currentTexture;
-}
-
-/*
- * Loads Image from filename, Returns Pointer to Image
- * or Null if no file found. IS THREADSAFE
- */
-SDL_Surface* GameView::readImage(const std::filesystem::path& filename) {
-  SDL_Surface* currentImage = IMG_Load((getConfig()->appDataDir.get() / "images" /
-    "tiles" / filename).string().c_str());
-  if( !currentImage ) {
-    std::cerr << "GameView::readImage# Could not load image " << filename << "\n";
-  }
-  return currentImage;
-}
-
-/**
- * preload all images and with X and Y offsets.
- * from data/images/tiles/images.xml
- *
- *images and offsets are appended to ConstructionGroup::graphicVectorInfo see lintypes.h
- *the resourceID strings are hard coded in all_modules.cpp and match the names of the sounds
- *
- * some images contain the x-Coordinate of the
- * middle of the Building in Case the Image is asymetric,
- * eg. a high tower with a long shadow to the right
- *
- *  Some of the Image to Texture Conversion seems not to be threadsave
- *  in OpenGL, so load just Images and convert them to Textures on
- *  demand in the main Tread.
-**/
-
-void
-GameView::preReadImages(void) {
-  // TODO: Improve the format of images.xml so it doesn't rely on the order of
-  //       elements.
-
-  std::filesystem::path fullpath = getConfig()->appDataDir.get() /
-    "images" / "tiles" / "images.xml";
-  xmlpp::TextReader reader(fullpath.string());
-  if(!reader.read())
-    throw std::runtime_error(fmt::format("file is empty: {}", fullpath));
-  while(reader.get_node_type() != xmlpp::TextReader::NodeType::Element) {
-    if(!reader.next())
-      throw std::runtime_error(
-        fmt::format("file doesn't contain XML data: {}", fullpath));
-  }
-
-  ResourceGroup *resourceGroup = 0;
-  int resourceID_level = 0;
-  std::string key;
-
-  if(!reader.is_empty_element())
-  while(reader.read()) {
-    if(reader.get_node_type() != xmlpp::TextReader::NodeType::Element) {
+void TileImageLoader::readTileImages() {
+  xmlpp::TextReader reader((tileDirectory / "images.xml").string());
+  std::unordered_map<std::string, std::shared_ptr<TileSprite>> sprites;
+  std::vector<GraphicsInfo>* frames = nullptr;
+  std::string group;
+  std::size_t frameCount = 0;
+  while(!stopLoadingTiles.load(std::memory_order_relaxed) && reader.read()) {
+    const auto type = reader.get_node_type();
+    const auto element = reader.get_name();
+    if(element == "group" && (type == xmlpp::TextReader::NodeType::Element ||
+                               type == xmlpp::TextReader::NodeType::EndElement))
+      frames = nullptr;
+    if(type != xmlpp::TextReader::NodeType::Element)
       continue;
-    }
-    const xmlpp::ustring element = reader.get_name();
-
     if(element == "resourceID") {
-      std::string name;
-
-      while(reader.move_to_next_attribute()) {
-        xmlpp::ustring aname = reader.get_name();
-        xmlpp::ustring value = reader.get_value();
-        if(aname == "name")
-          name = xmlParse<std::string>(value);
-        else
-          unexpectedXmlAttribute(reader);
-      }
-      reader.move_to_element();
-
-      if(name.empty())
+      group = reader.get_attribute("name");
+      if(group.empty())
         missingXmlAttribute(reader, "name");
-
-      if(resourceGroup)
-        resourceGroup->images_loaded = true;
-
-      if(ResourceGroup::resMap.count(name)) {
-        resourceGroup = ResourceGroup::resMap[name];
-        resourceID_level = reader.get_depth();
-        if(resourceGroup->images_loaded) {
-          fmt::println(stderr,
-            "warning: duplicate resourceID in images.xml: {}", name);
-          assert(false);
-        }
+      frames = &decodedTileGroups[group];
+    } else if(element == "image" && frames) {
+      const std::string file = reader.get_attribute("file");
+      if(file.empty())
+        missingXmlAttribute(reader, "file");
+      auto [entry, inserted] = sprites.try_emplace(file);
+      if(inserted) {
+        entry->second = std::make_shared<TileSprite>();
+        entry->second->image.reset(IMG_Load((tileDirectory / file).string().c_str()));
+        if(!entry->second->image)
+          fmt::println(stderr, "warning: failed to load tile image {:?}: {}", file, SDL_GetError());
       }
-      else {
-        fmt::println(stderr,
-          "warning: unknown resourceID in images.xml: {}", name);
-        resourceGroup = 0;
-        resourceID_level = 0;
-      }
-    }
-    //check if we are still inside context of last resorceID
-    if(reader.get_depth() < resourceID_level-1) {
-      resourceGroup->images_loaded = true;
-      resourceGroup = 0;
-      resourceID_level = 0;
-    }
-    if(element == "image") {
-      int xmlX = 64;
-      int xmlY = 32;
-      bool hasX = false, hasY = false;
 
-      while(reader.move_to_next_attribute()) {
-        xmlpp::ustring name = reader.get_name();
-        xmlpp::ustring value = reader.get_value();
-        if(name == "file")
-          key = xmlParse<std::string>(value);
-        else if(name == "x") {
-          xmlX = xmlParse<int>(value);
-          hasX = true;
-        }
-        else if(name == "y") {
-          xmlY = xmlParse<int>(value);
-          hasY = true;
-        }
-        else
-          unexpectedXmlAttribute(reader);
-      }
-      reader.move_to_element();
-
-      if(resourceID_level && resourceGroup) {
-        resourceGroup->growGraphicsInfoVector();
-        GraphicsInfo *graphicsInfo = &(resourceGroup->graphicsInfoVector.back());
-        graphicsInfo->nightKey = resourceGroup->resourceID + ":" + std::to_string(resourceGroup->graphicsInfoVector.size()-1);
-        graphicsInfo->image = readImage( key );
-        if(!graphicsInfo->image) {
-          fmt::println(stderr, "error: failed to read image {}", key);
-        }
-        assert(hasX && hasY);
-        if(!hasX) xmlX = int(graphicsInfo->image->w/2);
-        if(!hasY) xmlY = int(graphicsInfo->image->h);
-        graphicsInfo->x = xmlX;
-        graphicsInfo->y = xmlY;
-        ++remaining_images;
-      }
-      key.clear();
+      auto sprite = entry->second;
+      const auto x = reader.get_attribute("x");
+      const auto y = reader.get_attribute("y");
+      auto& frame = frames->emplace_back();
+      frame.x = x.empty() ? (sprite->image ? sprite->image->w / 2 : 64) : xmlParse<int>(x);
+      frame.y = y.empty() ? (sprite->image ? sprite->image->h : 32) : xmlParse<int>(y);
+      frame.nightKey = group + ":" + std::to_string(frames->size() - 1);
+      frame.sprite = std::move(sprite);
+      ++frameCount;
     }
   }
-
-  while(reader.next()) {
-    if(reader.get_node_type() != xmlpp::TextReader::NodeType::Element)
-      continue;
-    unexpectedXmlElement(reader);
-  }
-
-  if(resourceGroup)
-  {
-      resourceGroup->images_loaded = true;
-      resourceGroup = 0;
-  }
+  if(!stopLoadingTiles.load(std::memory_order_relaxed))
+    startuplog::mark(fmt::format("tile images decoded ({} files for {} frames)", sprites.size(), frameCount));
 }
 
+void GameView::publishTileImages() {
+  if(tileImagesPublished) return;
+  if(!tileLoader)
+    tileLoader = std::make_unique<TileImageLoader>(getConfig()->appDataDir.get() / "images" / "tiles");
+  if(!tileLoader->tileImagesReady.load(std::memory_order_acquire)) return;
+
+  if(tileLoader->tileLoadError)
+    std::rethrow_exception(tileLoader->tileLoadError);
+  auto& decodedTileGroups = tileLoader->decodedTileGroups;
+  publishedTileGroups.reserve(decodedTileGroups.size());
+  std::unordered_set<TileSprite*> queued;
+  for(auto& [id, frames] : decodedTileGroups) {
+    const auto group = ResourceGroup::resMap.find(id);
+    if(group == ResourceGroup::resMap.end()) {
+      fmt::println(stderr, "warning: unknown resourceID in images.xml: {}", id);
+      continue;
+    }
+    auto* resource = group->second;
+    resource->graphicsInfoVector = std::move(frames);
+    resource->images_loaded = true;
+    publishedTileGroups.push_back(resource);
+    for(const auto& frame : resource->graphicsInfoVector)
+      if(frame.sprite->image && queued.insert(frame.sprite.get()).second)
+        tileUploadQueue.push_back(frame.sprite.get());
+  }
+  tileLoader.reset();
+  tileImagesPublished = true;
+  refreshMap = true;
+}
 
 /*
  * Scroll the map.
@@ -1273,49 +1200,54 @@ MapPoint GameView::realTile(MapPoint point) {
     return point;
 }
 
-void GameView::fetchTextures() {
-  std::map<std::string, ResourceGroup*>::iterator it;
-  for(it= ResourceGroup::resMap.begin(); it != ResourceGroup::resMap.end(); ++it) {
-    for(size_t i = 0; i < it->second->graphicsInfoVector.size(); ++i) {
-      auto& gfx = it->second->graphicsInfoVector[i];
-      if(!gfx.texture && gfx.image) {
-        gfx.texture = texture_manager->create(gfx.image);
-        if(gfx.texture) { //Image was erased by texture_manager->create.
-          gfx.texture->setScaleMode(Texture::ScaleMode::NEAREST);
-          gfx.image = 0;
-        }
-        --remaining_images;
-      }
-    }
-  }
+bool GameView::loadingTileTextures() const {
+  return !tileImagesPublished || nextTileUpload < tileUploadQueue.size();
 }
 
+bool GameView::tileUploadBudgetAvailable() const {
+  return tileUploadsLeft > 0 && tileUploadBudgetNS > 0;
+}
 
+void GameView::uploadTileSprite(TileSprite& sprite) {
+  const auto start = SDL_GetTicksNS();
+  sprite.texture.reset(texture_manager->create(sprite.image.get()));
+  sprite.texture->setScaleMode(Texture::ScaleMode::NEAREST);
+  sprite.image.reset();
+  tileUploadBudgetNS -= std::min(tileUploadBudgetNS, SDL_GetTicksNS() - start);
+  if(tileUploadsLeft) --tileUploadsLeft;
+}
+
+void GameView::uploadTileTextures() {
+  if(nextTileUpload == tileUploadQueue.size())
+    return;
+  while(nextTileUpload < tileUploadQueue.size()) {
+    auto& sprite = *tileUploadQueue[nextTileUpload];
+    if(sprite.image) {
+      if(!tileUploadBudgetAvailable()) return;
+      uploadTileSprite(sprite);
+    }
+    ++nextTileUpload;
+  }
+  startuplog::mark("tile textures created");
+}
 
 void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo *graphicsInfo, unsigned char opacity)
 {
     Rect2D tilerect( 0, 0, tileWidth, tileHeight );
     Vector2 tileOnScreenPoint = getScreenPoint( tile );
-    // Test if we have to convert Preloaded Image to Texture
-    if( !graphicsInfo->texture ) //&& !economyGraph_open
-    {
-        if(graphicsInfo->image)
-        {
-            graphicsInfo->texture = texture_manager->create( graphicsInfo->image );
-            if(graphicsInfo->texture) { //Image was erased by texture_manager->create.
-              graphicsInfo->texture->setScaleMode(Texture::ScaleMode::NEAREST);
-              graphicsInfo->image = 0;
-            }
-            --remaining_images;
-        }
-    }
-    if (graphicsInfo->texture)
+    auto& sprite = *graphicsInfo->sprite;
+    if(sprite.image && tileUploadBudgetAvailable())
+        uploadTileSprite(sprite);
+    if(sprite.image)
+        visibleTileFrameReady = false;
+    const auto& texture = sprite.texture;
+    if(texture)
     {
         tileOnScreenPoint.x -= graphicsInfo->x * zoom;
         tileOnScreenPoint.y -= graphicsInfo->y * zoom;
         tilerect.move( tileOnScreenPoint );
-        tilerect.setSize(graphicsInfo->texture->getWidth() * zoom,
-            graphicsInfo->texture->getHeight() * zoom);
+        tilerect.setSize(texture->getWidth() * zoom,
+            texture->getHeight() * zoom);
         // Light sprites in the map render pass instead of painting a veil over
         // the completed scene. Terrain, powered buildings and UI stay distinct.
         const auto& e = getWorld().evolution;
@@ -1327,11 +1259,11 @@ void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo 
             ? static_cast<const Residence*>(c)->hasElectricity() : c->commodityCount[STUFF_LOVOLT] > 0;
         }
         const int cloud = e.currentWeather() ? 10 : 0;
-        setNightTint(*graphicsInfo->texture, dark, cloud, powered);
-        if(opacity != 255) graphicsInfo->texture->setOpacity(opacity);
-        painter.drawStretchTexture(graphicsInfo->texture, tilerect);
-        if(opacity != 255) graphicsInfo->texture->setOpacity(255);
-        graphicsInfo->texture->setLighting(255,255,255);
+        setNightTint(*texture, dark, cloud, powered);
+        if(opacity != 255) texture->setOpacity(opacity);
+        painter.drawStretchTexture(texture.get(), tilerect);
+        if(opacity != 255) texture->setOpacity(255);
+        texture->setLighting(255,255,255);
         bool occupied=true;
         if(inCity(tile)) { auto* c=getWorld().map(tile)->reportingConstruction; if(c){int group=c->constructionGroup->group;if(GROUP_IS_RESIDENCE(group))occupied=static_cast<Residence*>(c)->local_population>0;else if(group==GROUP_HEALTH)occupied=static_cast<HealthCentre*>(c)->active;else if(group==GROUP_FIRESTATION)occupied=static_cast<FireStation*>(c)->active;else if(group==GROUP_POLICE)occupied=getWorld().civic.stationReady(*c,CivicServices::POLICE);} }
         drawNightLayers(painter,graphicsInfo->nightKey,tilerect,occupied,powered);
@@ -1526,7 +1458,7 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
                             {
                                 drawTexture(painter, lowerRightTile, graphicsInfo);
                                 const auto* building = getWorld().map(upperLeft)->reportingConstruction;
-                                if(!hideHigh && building && graphicsInfo->texture
+                                if(!hideHigh && building && graphicsInfo->sprite->texture
                                    && frit == building->frameIt) {
                                     const auto origin = getScreenPoint(lowerRightTile)
                                       - Vector2(graphicsInfo->x, graphicsInfo->y)*zoom;
@@ -1688,6 +1620,12 @@ void GameView::markTile(Painter& painter, MapPoint point) {
  */
 void GameView::draw(Painter& painter)
 {
+    publishTileImages();
+    tileUploadsLeft = 24;
+    tileUploadBudgetNS = 6'000'000;
+    if(loadingTileTextures() || !visibleTileFrameReady)
+      refreshMap = true;
+    visibleTileFrameReady = tileImagesPublished;
     updateStreetActors();
     int frame=getWorld().evolution.visualTime/80;
     if(!getWorld().transit.routes.empty()&&frame!=lastTransitFrame){refreshMap=true;lastTransitFrame=frame;}
@@ -1991,6 +1929,7 @@ void GameView::draw(Painter& painter)
           }
         }
     }
+    uploadTileTextures();
 }
 
 // Colored outlines of every district, plus the rectangle being dragged.
@@ -2502,15 +2441,6 @@ void GameView::planAirportFlights() {
   for(size_t i = 0; i < airports.size(); ++i)
     airportFlights.push_back({airports[i], airports[(i+1) % airports.size()], int(i % 5) * 400});
 }
-
-#ifdef CE_UI_SCREENSHOTS
-void GameView::finishTextureLoadForSnapshot() {
-  stopThread = true;
-  if(loaderThread) SDL_WaitThread(loaderThread, nullptr);
-  loaderThread = nullptr;
-  fetchTextures();
-}
-#endif
 
 void GameView::drawRiverTraffic(Painter& painter) {
   const auto& world = getWorld();

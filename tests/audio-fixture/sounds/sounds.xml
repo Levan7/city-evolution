@@ -1,1 +1,12 @@
-<resources><sound file="Click.wav"/></resources>
+<resources>
+  <sound file="Click.wav"/>
+  <group>
+    <resourceID name="Green"/>
+    <resourceID name="Tree"/>
+    <sound file="Click.wav"/>
+  </group>
+  <group>
+    <resourceID name="Water"/>
+    <sound file="Click.wav"/>
+  </group>
+</resources>

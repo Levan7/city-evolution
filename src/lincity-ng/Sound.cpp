@@ -43,6 +43,7 @@
 #include <vector>                         // for vector
 #include <fmt/std.h> // IWYU pragma: keep
 
+#include "StartupLog.hpp"
 #include "Config.hpp"                     // for getConfig, Config
 #include "lincity/lin-city.hpp"           // for MAX_TECH_LEVEL
 #include "lincity/lintypes.hpp"           // for Construction
@@ -58,106 +59,69 @@ Sound *getSound()
 }
 
 int
-Sound::soundThread(void* ptr)
-{
-    Sound* sound = (Sound*) ptr;
-    sound->loadWaves();
-    return 0;
+Sound::soundThread(void* ptr) {
+  auto& sound = *static_cast<Sound*>(ptr);
+  try {
+    sound.loadWaves();
+  } catch(const std::exception& ex) {
+    std::cerr << "Some effects unavailable: " << ex.what() << '\n';
+  }
+  if(!sound.stopEffects.load(std::memory_order_relaxed))
+    startuplog::mark("sound effects decoded (" + std::to_string(sound.effects.size()) + " files)");
+  sound.effectsReady.store(true, std::memory_order_release);
+  return 0;
 }
 
 void
 Sound::loadWaves() {
-  // TODO: improve the format of sounds.xml
-
-  std::filesystem::path directory = getConfig()->appDataDir.get() / "sounds";
-  std::filesystem::path xmlfile = directory / "sounds.xml";
-  xmlpp::TextReader reader(xmlfile.string());
-  if(!reader.read())
-    throw std::runtime_error(fmt::format("file is empty: {}", xmlfile));
-  while(reader.get_node_type() != xmlpp::TextReader::NodeType::Element) {
-    if(!reader.next())
-      throw std::runtime_error(
-        fmt::format("file doesn't contain XML data: {}", xmlfile));
-  }
-
-  std::filesystem::path filename;
-  std::filesystem::path fullname;
-  std::vector<ResourceGroup*> resGrpVec;
-  resGrpVec.clear();
-  int resourceID_level = 0;
-  std::filesystem::path key;
-  MIX_Audio *chunk;
-
-  if(!reader.is_empty_element())
-  while(reader.read()) {
-    if(reader.get_node_type() != xmlpp::TextReader::NodeType::Element) {
+  xmlpp::TextReader reader((effectsDirectory / "sounds.xml").string());
+  std::vector<std::string> groups;
+  while(!stopEffects.load(std::memory_order_relaxed) && reader.read()) {
+    const auto type = reader.get_node_type();
+    const auto element = reader.get_name();
+    if(element == "group" && (type == xmlpp::TextReader::NodeType::Element ||
+                               type == xmlpp::TextReader::NodeType::EndElement))
+      groups.clear();
+    if(type != xmlpp::TextReader::NodeType::Element)
       continue;
-    }
-    xmlpp::ustring element = reader.get_name();
     if(element == "resourceID") {
-      std::string resName;
-
-      while(reader.move_to_next_attribute()) {
-        xmlpp::ustring name = reader.get_name();
-        xmlpp::ustring value = reader.get_value();
-        if(name == "name")
-          resName = xmlParse<std::string>(value);
-        else
-          unexpectedXmlAttribute(reader);
-      }
-      reader.move_to_element();
-
-      if(ResourceGroup::resMap.count(resName))
-      {
-        resGrpVec.push_back(ResourceGroup::resMap[resName]);
-        resourceID_level = reader.get_depth();
-        if(resGrpVec.back()->sounds_loaded) //could crash if game is already running
-          fmt::println(stderr,
-            "warning: duplicate resourceID in sounds.xml: {:?}", resName);
-      }
+      groups.emplace_back(reader.get_attribute("name"));
+    } else if(element == "sound") {
+      const std::filesystem::path file = xmlParse<std::filesystem::path>(reader.get_attribute("file"));
+      const auto path = (effectsDirectory / file).string();
+      LoadedEffect effect{getIdName(file.string()), groups,
+        {MIX_LoadAudio(mixer, path.c_str(), true), &MIX_DestroyAudio}};
+      if(effect.audio)
+        effects.push_back(std::move(effect));
       else
-        fmt::println(stderr,
-          "warning: unknown resourceID in sounds.xml: {:?}", resName);
-    }
-    if(reader.get_depth() < resourceID_level-1) {
-      for(size_t i=0; i< resGrpVec.size(); ++i)
-        resGrpVec[i]->sounds_loaded = true;
-      resGrpVec.clear();
-      resourceID_level = 0;
-    }
-    if(element == "sound") {
-      while(reader.move_to_next_attribute()) {
-        xmlpp::ustring name = reader.get_name();
-        xmlpp::ustring value = reader.get_value();
-        if(name == "file")
-          key = xmlParse<std::filesystem::path>(value);
-        else
-          unexpectedXmlAttribute(reader);
-      }
-      reader.move_to_element();
-
-      fullname = directory / key;
-      chunk = MIX_LoadAudio(mixer, fullname.string().c_str(), true);
-      if(!chunk) {
-        fmt::println(stderr, "warning: filed to load sound {:?}: {}",
-          key, SDL_GetError());
-      }
-      if (resourceID_level && resGrpVec.size()) {
-        for(size_t i=0; i< resGrpVec.size(); ++i)
-          resGrpVec[i]->chunks.push_back(chunk);
-      }
-      else {
-        std::string idName = getIdName(key.string());
-        waves.insert(std::pair<std::string,MIX_Audio*>(idName, chunk));
-      }
-      key.clear();
+        fmt::println(stderr, "warning: failed to load sound {:?}: {}", file, SDL_GetError());
     }
   }
+}
 
-  if(resGrpVec.size()) {
-    for(size_t i=0; i< resGrpVec.size(); ++i)
-      resGrpVec[i]->sounds_loaded = true;
-    resGrpVec.clear();
+void
+Sound::publishEffects() {
+  if(effectsPublished || !effectsReady.load(std::memory_order_acquire))
+    return;
+  effectsPublished = true;
+  if(loaderThread) {
+    SDL_WaitThread(loaderThread, nullptr);
+    loaderThread = nullptr;
+  }
+  for(const auto& effect : effects) {
+    bool assigned = false;
+    for(const auto& name : effect.groups) {
+      const auto group = ResourceGroup::resMap.find(name);
+      if(group == ResourceGroup::resMap.end()) continue;
+      auto* resource = group->second;
+      if(!resource->sounds_loaded)
+        publishedSoundGroups.push_back(resource);
+      resource->chunks.push_back(effect.audio.get());
+      resource->sounds_loaded = true;
+      assigned = true;
+    }
+    if(!assigned)
+      waves.emplace(effect.name, effect.audio.get());
   }
 }
 
@@ -247,6 +211,7 @@ Sound::Sound() {
   assert(soundPtr==nullptr);soundPtr=this;
   try { loadMusicTheme();totalTracks=int(playlist.size())-1;if(!playlist.empty())currentTrack=playlist.front(); }
   catch(const std::exception& ex){std::cerr<<"Music theme unavailable: "<<ex.what()<<'\n';}
+  startuplog::mark("audio device initialization");
   if(!SDL_InitSubSystem(SDL_INIT_AUDIO)){std::cerr<<"Audio unavailable: "<<SDL_GetError()<<'\n';return;}
   audioInitialized=true;
   if(!MIX_Init()){std::cerr<<"Mixer unavailable: "<<SDL_GetError()<<'\n';return;}
@@ -256,21 +221,31 @@ Sound::Sound() {
   if(!musicTrack||!soundTrack){std::cerr<<"Couldn't create audio tracks: "<<SDL_GetError()<<'\n';return;}
   audioOpen=true;
   setMusicVolume(getConfig()->musicVolume.get());setSoundVolume(getConfig()->soundVolume.get());
-  // Load on the owning thread: previously the loader mutated waves while playback read it.
-  try { loadWaves(); }catch(const std::exception& ex){std::cerr<<"Some effects unavailable: "<<ex.what()<<'\n';}
-  std::cerr<<"[audio] driver "<<SDL_GetCurrentAudioDriver()<<"; music/effect tracks ready\n";
+  startuplog::mark("audio device open");
+  effectsDirectory = getConfig()->appDataDir.get() / "sounds";
+  loaderThread = SDL_CreateThread(soundThread, "SoundLoader", this);
+  if(!loaderThread)
+    soundThread(this);
+  std::cerr << "[audio] driver " << SDL_GetCurrentAudioDriver() << "; music/effect tracks ready\n";
   playMusic();
+  startuplog::mark("initial music setup finished");
 }
 
 Sound::~Sound() {
   audioOpen=false;
-  if(loaderThread)SDL_WaitThread(loaderThread,nullptr);
+  stopEffects.store(true, std::memory_order_relaxed);
+  if(loaderThread) SDL_WaitThread(loaderThread, nullptr);
   if(musicTrack){MIX_SetTrackStoppedCallback(musicTrack,nullptr,nullptr);MIX_StopTrack(musicTrack,0);MIX_SetTrackAudio(musicTrack,nullptr);}
   if(soundTrack){MIX_StopTrack(soundTrack,0);MIX_SetTrackAudio(soundTrack,nullptr);}
   if(mixer)MIX_DestroyMixer(mixer);
   mixer=nullptr;musicTrack=nullptr;soundTrack=nullptr;rainTrack=nullptr;
   if(currentMusic)MIX_DestroyAudio(currentMusic);
-  for(auto& item:waves)MIX_DestroyAudio(item.second);
+  for(auto* group : publishedSoundGroups) {
+    group->chunks.clear();
+    group->sounds_loaded = false;
+  }
+  waves.clear();
+  effects.clear();
   if(mixerInitialized)MIX_Quit();
   if(audioInitialized)SDL_QuitSubSystem(SDL_INIT_AUDIO);
   if(soundPtr==this)soundPtr=nullptr;
@@ -292,6 +267,8 @@ Sound::playSound(const std::string& name, float gain) {
     return;
   }
 
+  publishEffects();
+  if(!effectsPublished) return;
   chunks_t::size_type count = waves.count( name );
   if(count == 0) {
     std::cout << "Couldn't find audio file '" << name << "'" << std::endl;
@@ -311,6 +288,7 @@ Sound::playSound(const std::string& name, float gain) {
 
 void
 Sound::playSound(const MapTile& tile) {
+  publishEffects();
   if(tile.reportingConstruction &&
      tile.reportingConstruction->constructionGroup->group == GROUP_CHURCH) {
     const auto tick = SDL_GetTicks();
@@ -332,6 +310,7 @@ Sound::playSound(const MapTile& tile) {
 
 void Sound::setRainAmbience(float intensity) {
   if(!audioOpen) return;
+  publishEffects();
   const auto now = SDL_GetTicks();
   const float step = lastRainUpdate ? std::min<Uint64>(now - lastRainUpdate, 100) / 600.f : 0.f;
   lastRainUpdate = now;
@@ -394,6 +373,7 @@ Sound::musicHalted(void *userdata, MIX_Track *) {
 }
 
 void Sound::update() {
+  publishEffects();
   if(musicAdvanceRequested.exchange(false)&&audioOpen&&getConfig()->musicEnabled.get())changeTrack(NEXT_OR_FIRST_TRACK);
 }
 

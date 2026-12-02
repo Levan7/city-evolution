@@ -24,7 +24,10 @@
 #define __GAMEVIEW_HPP__
 
 #include <SDL3/SDL.h>             // for Uint32, SDL_Surface, SDL_Thread
+#include <atomic>
+#include <exception>
 #include <filesystem>             // for path
+#include <map>
 #include <memory>                 // for unique_ptr
 #include <vector>
 #include <unordered_map>
@@ -46,6 +49,26 @@ namespace xmlpp {
 class TextReader;
 }  // namespace xmlpp
 
+// Decodes SDL surfaces in the background without touching live game resources.
+class TileImageLoader {
+public:
+    explicit TileImageLoader(std::filesystem::path directory);
+    ~TileImageLoader();
+    TileImageLoader(const TileImageLoader&) = delete;
+    TileImageLoader& operator=(const TileImageLoader&) = delete;
+
+private:
+    friend class GameView;
+    static int run(void* data);
+    void readTileImages();
+
+    const std::filesystem::path tileDirectory;
+    SDL_Thread* thread = nullptr;
+    std::atomic<bool> stopLoadingTiles{false}, tileImagesReady{false};
+    std::exception_ptr tileLoadError;
+    std::map<std::string, std::vector<GraphicsInfo>> decodedTileGroups;
+};
+
 class GameView : public Component
 {
 public:
@@ -55,9 +78,6 @@ public:
     void parse(xmlpp::TextReader& reader);
 
     void draw(Painter& painter);
-#ifdef CE_UI_SCREENSHOTS
-    void finishTextureLoadForSnapshot();
-#endif
     void resize(float width, float height );
     void event(const Event& event);
     /// Start drawing a district zone: the next left-button drag on the map selects its rectangle.
@@ -95,8 +115,9 @@ public:
 
     void printStatusMessage( std::string message );
 
-    void fetchTextures(void);
-    //convert all remaining images in ConstructionGroup::reourceMap to textures
+    bool loadingTileTextures() const;
+    bool visibleTilesReady() const { return visibleTileFrameReady; }
+    void useTilePreload(std::unique_ptr<TileImageLoader> loader);
 
     //check if tile is in city
     bool inCity( MapPoint tile );
@@ -104,9 +125,6 @@ public:
     void setGame(Game *game);
     void resetAirportFlights();
 
-    bool textures_ready;
-    //bool economyGraph_open;
-    int remaining_images;
 
 private:
 #ifdef CE_UI_SCREENSHOTS
@@ -154,16 +172,14 @@ private:
     void drawOverlay(Painter& painter, const MapPoint &point);
     void fillDiamond( Painter& painter, const Rect2D& rect );
     void drawDiamond( Painter& painter, const Rect2D& rect );
-    static int gameViewThread(void* data);
     void viewportUpdated();
     void setZoom(float newzoom);
     void zoomMouse(float factor, Vector2 mousepos);
     bool constrainViewportPosition(bool useScrollCorrection);
-    SDL_Surface* readImage(const std::filesystem::path& filename);
-    void preReadImages(void);
-    Texture* readTexture(const std::filesystem::path& filename);
-    //void loadTextures();
-    //void preReadCityTexture(int textureType, const std::string& filename);
+    void publishTileImages();
+    void uploadTileTextures();
+    void uploadTileSprite(TileSprite& sprite);
+    bool tileUploadBudgetAvailable() const;
 
     float tileWidth, tileHeight, zoom;
 
@@ -200,10 +216,14 @@ private:
 
     GraphicsInfo blankGraphicsInfo;
 
-    //SDL_mutex* mTextures;
-    //SDL_mutex* mThreadRunning;
-    SDL_Thread* loaderThread;
-    bool stopThread;
+    std::unique_ptr<TileImageLoader> tileLoader;
+    bool tileImagesPublished = false;
+    bool visibleTileFrameReady = false;
+    std::vector<ResourceGroup*> publishedTileGroups;
+    std::vector<TileSprite*> tileUploadQueue;
+    std::size_t nextTileUpload = 0;
+    Uint64 tileUploadBudgetNS = 0;
+    unsigned int tileUploadsLeft = 0;
 
     MapPoint tileUnderMouse;
     bool mouseInGameView;

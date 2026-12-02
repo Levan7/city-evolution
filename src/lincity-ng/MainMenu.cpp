@@ -22,6 +22,7 @@
 ** ---------------------------------------------------------------------- */
 
 #include "MainMenu.hpp"
+#include "StartupLog.hpp"                        // for startuplog::mark
 #include <string_view>
 
 #include <SDL3/SDL.h>                   // for SDL_EventType, Uint32, SDL_Ge...
@@ -44,6 +45,7 @@
 #include <string>
 
 #include "Config.hpp"                   // for getConfig, Config
+#include "GameView.hpp"
 #include "Game.hpp"                     // for Game
 #include "MainLincity.hpp"              // for loadCityNG, saveCityNG
 #include "Sound.hpp"                    // for getSound, Sound, MusicTransport
@@ -79,21 +81,17 @@ MainMenu::MainMenu(SDL_Window* _window)
     : window(_window)
 {
     newWorldSeed = std::random_device{}();
-    std::fprintf(stderr, "[startup] parsing main menu\n");
-    std::fflush(stderr);
+    startuplog::mark("parsing main menu");
     loadMainMenu();
-    std::fprintf(stderr, "[startup] main menu parsed\n");
-    std::fflush(stderr);
+    startuplog::mark("main menu parsed");
     loadNewGameMenu();
-    std::fprintf(stderr, "[startup] new-world controls ready\n");
-    std::fflush(stderr);
+    startuplog::mark("new-world controls ready");
     loadLoadGameMenu();
     loadSaveGameMenu();
     loadCreditsMenu();
     loadOptionsMenu();
     switchMenu(mainMenu);
-    std::fprintf(stderr, "[startup] menus ready\n");
-    std::fflush(stderr);
+    startuplog::mark("menus ready");
 }
 
 MainMenu::~MainMenu()
@@ -769,6 +767,7 @@ MainMenu::optionsButtonClicked(Button* ) {
 
 void
 MainMenu::continueButtonClicked(Button* ) {
+  startuplog::mark("Continue selected");
   getSound()->playSound( "Click" );
   state = State::GAME;
 
@@ -781,6 +780,7 @@ MainMenu::continueButtonClicked(Button* ) {
       std::filesystem::last_write_time(autosave) > std::filesystem::last_write_time(file)))
       file = autosave;
     if(std::filesystem::exists(file)) {
+      startuplog::mark("loading saved city");
       world = loadCityNG(file);
       const auto resume = autosave.parent_path() / "9_currentGameNG.scn.gz";
       if(!world && file == autosave && std::filesystem::exists(resume))
@@ -792,11 +792,12 @@ MainMenu::continueButtonClicked(Button* ) {
       city.without_trees = getConfig()->startWithoutTrees.get();
 
       //by default create a new City
+      startuplog::mark("generating starter city");
       world = new_city(&city, getConfig()->worldSize.get());
     }
 
     if(world) {
-      game.reset(new Game(window));
+      ensureGame();
       game->setWorld(std::move(world));
     }
     else {
@@ -869,6 +870,7 @@ MainMenu::newGameStartButtonClicked(Button *) {
   CheckButton *sel = newGameSelection.getSelection();
   if(!sel) return;
 
+  startuplog::mark("new city selected");
   getSound()->playSound("Click");
 
   std::unique_ptr<World> world;
@@ -885,6 +887,7 @@ MainMenu::newGameStartButtonClicked(Button *) {
     getConfig()->startWithVillage.config = settings.with_village;
     getConfig()->startWithoutTrees.config = settings.without_trees;
     getConfig()->save();
+    startuplog::mark("generating selected landscape");
     std::srand(newWorldSeed);
     if(bName == "RandomLandscape") {
       using Generator = std::unique_ptr<World>(*)(city_settings*, int);
@@ -911,12 +914,13 @@ MainMenu::newGameStartButtonClicked(Button *) {
     }
   }
   else {
+    startuplog::mark("loading scenario");
     world = loadCityNG(fileIt->second);
   }
 
+  startuplog::mark("new world preparation finished");
   if(world) {
-    if(!game)
-      game.reset(new Game(window));
+    ensureGame();
     game->setWorld(std::move(world));
     state = State::GAME;
   }
@@ -946,8 +950,10 @@ MainMenu::loadGameLoadButtonClicked(Button *) {
   auto fileIt = loadFiles.find(sel);
   if(fileIt == loadFiles.end()) return; // empty slot selected
   getSound()->playSound("Click");
+  startuplog::mark("loading selected saved city");
   if(std::unique_ptr<World> world = loadCityNG(fileIt->second)) {
-    if(!game) game.reset(new Game(window));
+    startuplog::mark("selected saved city loaded");
+    ensureGame();
     game->setWorld(std::move(world));
     state = State::GAME;
   }
@@ -1117,9 +1123,16 @@ MainMenu::run() {
         if(menu->needsRedraw()) {
             menu->draw(*painter);
             painter->updateScreen();
+            static bool firstFrame = true;
+            if(firstFrame) {
+              firstFrame = false;
+              startuplog::mark("main menu on screen");
+              startTilePreload();
+            }
         }
 
         if(state == State::GAME) {
+          startuplog::mark("starting game");
           launchGame();
         }
     }
@@ -1142,11 +1155,23 @@ void MainMenu::captureUi(const std::filesystem::path& directory) {
   fixture->total_money = 5000000;
   fixture->tech_level = MAX_TECH_LEVEL;
   fixture->evolution.scenarioGoal = 1;
-  Game testGame(window);
-  testGame.setWorld(std::move(fixture));
-  testGame.captureUi(directory);
+  ensureGame();
+  game->setWorld(std::move(fixture));
+  game->captureUi(directory);
 }
 #endif
+
+void MainMenu::startTilePreload() {
+  if(!game && !tilePreload)
+    tilePreload = std::make_unique<TileImageLoader>(getConfig()->appDataDir.get() / "images" / "tiles");
+}
+
+void MainMenu::ensureGame() {
+  if(game) return;
+  startTilePreload();
+  game = std::make_unique<Game>(window);
+  game->getGameView().useTilePreload(std::move(tilePreload));
+}
 
 void
 MainMenu::launchGame() {

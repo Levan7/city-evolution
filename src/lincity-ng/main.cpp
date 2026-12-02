@@ -45,6 +45,7 @@
 
 #include "Config.hpp"                            // for getConfig, Config
 #include "CrashLog.hpp"                          // for crashlog::install
+#include "StartupLog.hpp"                        // for startuplog::mark
 #include "lincity/messages.hpp"                  // for Message::Exception
 #include "MainLincity.hpp"                       // for initLincity
 #include "MainMenu.hpp"                          // for MainMenu
@@ -294,8 +295,7 @@ static bool describeGameException(std::string& out) {
 }
 
 static int runGame(int argc, char** argv) {
-  std::fprintf(stderr, "[startup] XML parser initialization\n");
-  std::fflush(stderr);
+  startuplog::mark("XML parser initialization");
   // initialize XML parser early because it is needed for parsing the config
   LIBXML_TEST_VERSION;
 #if LIBXML_VERSION < 21400
@@ -306,12 +306,10 @@ static int runGame(int argc, char** argv) {
     return verifyWorldGeneration(std::filesystem::path(argv[2]));
 
   // parse config and command line
-  std::fprintf(stderr, "[startup] reading configuration\n");
-  std::fflush(stderr);
+  startuplog::mark("reading configuration");
   configPtr = new Config();
   getConfig()->init(argc, argv);
-  std::fprintf(stderr, "[startup] configuration loaded\n");
-  std::fflush(stderr);
+  startuplog::mark("configuration loaded");
   // Also keep crash reports next to the saves, in case stderr is not captured.
   crashlog::setLogFile(getConfig()->userDataDir.get() / "crash.log");
 
@@ -340,8 +338,7 @@ static int runGame(int argc, char** argv) {
   fmt::println(stderr, _("starting {} ..."), PRETTY_NAME_VERSION);
 
   // initialize resources
-  std::fprintf(stderr, "[startup] SDL and font initialization\n");
-  std::fflush(stderr);
+  startuplog::mark("SDL and font initialization");
   constexpr Uint32 sdlSubsystems =
     SDL_INIT_VIDEO |
     SDL_INIT_EVENTS;
@@ -354,14 +351,11 @@ static int runGame(int argc, char** argv) {
   SDL_SetHint(SDL_HINT_APP_NAME, PRETTY_NAME);
   SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
   initVideo(getConfig()->videoX.get(), getConfig()->videoY.get());
-  std::fprintf(stderr, "[startup] video ready\n");
-  std::fflush(stderr);
+  startuplog::mark("video ready");
   initLincity();
-  std::fprintf(stderr, "[startup] game modules ready\n");
-  std::fflush(stderr);
+  startuplog::mark("game modules ready");
   std::unique_ptr<Sound> sound(new Sound());
-  std::fprintf(stderr, "[startup] sound ready; loading menus\n");
-  std::fflush(stderr);
+  startuplog::mark("sound ready; loading menus");
 
   // enter main loop
   mainLoop();
@@ -387,6 +381,7 @@ static int runGame(int argc, char** argv) {
 
 int
 main(int argc, char** argv) {
+  startuplog::start();
   crashlog::install(PRETTY_NAME_VERSION, &describeGameException);
   try {
     return runGame(argc, argv);

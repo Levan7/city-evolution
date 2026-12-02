@@ -13,7 +13,7 @@ and passenger transport.
 ## What City Evolution adds to LinCity-NG
 
 City Evolution builds on the original C++ simulation. The table describes the
-cumulative changes through Preview 30. The changelog records the detailed
+cumulative changes through Preview 31. The changelog records the detailed
 changes and fixes by version.
 
 | Area | Changes |
@@ -27,7 +27,7 @@ changes and fixes by version.
 | Power and buildings | Roads and tracks carry local low-voltage power from staffed generation or substations to occupied homes, with distance losses and supply warnings. City Parks can be drawn at different sizes to reduce nearby pollution. New building choices include a church, warehouses, cafés, food halls, technology campuses, police stations, three apartment towers, three office towers, a football stadium, computer and car factories, and a nuclear power station. |
 | Public services and health | Set education, healthcare, fire and police funding in 5% steps from 0% to 200%. Fire engines, ambulances and police crews route to actual incidents. Pollution illness and optional seasonal flu affect households, with recovery and temporary immunity in the flu simulation. The game also includes a rare hidden event. |
 | Art, animation and sound | New and revised buildings, thumbnails and illustrated Help, more varied housing and stock details, animated pedestrians and route-following traffic. Horses and carriages give way to motor vehicles as technology advances. Buildings retain their production and construction stages. Day and night lighting, weather, street lamps, storm ambience and a church bell add visible and audible changes. |
-| Interface and desktop support | Reworked main menu, construction drawers, speed controls, city management windows and minimap. Management windows pause the simulation. Name manual saves or recover the latest autosave, taken every 30 minutes of active play. The minimap supports scroll zoom and click navigation, with improved overlays and statistics. The portable Windows launcher and Linux AppImage bundle the game runtime. The Linux build supports Wayland and X11, automatic UI scaling and desktop audio fallback. |
+| Interface and desktop support | Reworked main menu, construction drawers, speed controls, city management windows and minimap. Management windows pause the simulation. Name manual saves or recover the latest autosave, taken every 30 minutes of active play. The minimap supports scroll zoom and click navigation, with improved overlays and statistics. The portable Windows launcher and Linux AppImage bundle the game runtime. The Linux build supports Wayland and X11, automatic UI scaling and desktop audio fallback. A background loader prepares sound effects and map sprites for a faster startup. |
 
 Full release history is in [CHANGELOG.md](CHANGELOG.md). Press **F1** in the
 game for illustrated Help.

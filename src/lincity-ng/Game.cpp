@@ -23,6 +23,7 @@
 
 #include <numeric>
 #include "Game.hpp"
+#include "StartupLog.hpp"
 #include "lincity/modules/civic_buildings.hpp"
 
 #include <SDL3/SDL.h>                       // for SDL_KeyCode, Uint32, SDL_...
@@ -82,6 +83,7 @@ using namespace std::placeholders;
 
 Game::Game(SDL_Window *window) : window(window) {
   loadGui();
+  startuplog::mark("city interface ready");
 }
 
 Game::~Game() = default;
@@ -616,6 +618,7 @@ Game::setWorld(std::unique_ptr<World>&& world) {
   announcedBuildings.clear();
   for(const auto* group : buttonpanel->unlockedBuildings())
     announcedBuildings.insert(group->group);
+  startuplog::mark("city setup finished");
 }
 
 void
@@ -899,8 +902,21 @@ void Game::captureUi(const std::filesystem::path& directory) {
   world->buildConstruction(portConstructionGroup, port);
   world->buildConstruction(*ConstructionGroup::getConstructionGroup(GROUP_FISHERY), {28,23});
   world->map.connect_transport(20,20,33,31);
-  gameview->finishTextureLoadForSnapshot();
   gameview->show({25,25});
+  const auto timeout = SDL_GetTicks() + 15000;
+  bool firstFrameReady = false;
+  while(!firstFrameReady || gameview->loadingTileTextures()) {
+    if(SDL_GetTicks() >= timeout)
+      throw std::runtime_error("Tile loader did not finish during the screenshot test");
+    gameview->setDirty();
+    gui->draw(*painter);
+    if(gameview->visibleTilesReady()) {
+      painter->updateScreen();
+      firstFrameReady = true;
+    }
+    SDL_Delay(1);
+  }
+  gameview->setMapDirty();
   getMpsMap().query(world->map({28,23}));
   world->setUpdated(World::Updatable::MONEY);
   getCheckButton(*gui, "BPFarmButton")->clicked(getCheckButton(*gui, "BPFarmButton"), SDL_BUTTON_LEFT);
@@ -1104,6 +1120,7 @@ Game::run() {
     Uint64 lastPlayTick = SDL_GetTicks();
 
     running = true;
+    bool firstCityFrame = true;
     while(true) {
         getSound()->update();
         next_task = std::min({next_execute, next_animate, next_gui, next_fps});
@@ -1224,7 +1241,7 @@ Game::run() {
         }
 
         const Uint64 now = SDL_GetTicks();
-        const bool playing = simDelay != SIM_DELAY_PAUSE && !blockingDialogIsOpen &&
+        const bool playing = !firstCityFrame && simDelay != SIM_DELAY_PAUSE && !blockingDialogIsOpen &&
           !windowmanager->hasOpenWindows();
         if(playing && next_execute != Uint32(~0)) autosavePlayTime += now - lastPlayTick;
         lastPlayTick = now;
@@ -1277,11 +1294,14 @@ Game::run() {
               world->clearUpdated(World::Updatable::MONEY);
             }
 
+            if(firstCityFrame || gameview->loadingTileTextures())
+              gameview->setDirty();
+
             // reschedule
             next_gui = tick + 1000/30; // 30 FPS
             prev_gui = tick;
         }
-        if(tick >= next_execute && simDelay != SIM_DELAY_PAUSE && !blockingDialogIsOpen && !windowmanager->hasOpenWindows()) { // execute
+        if(!firstCityFrame && tick >= next_execute && simDelay != SIM_DELAY_PAUSE && !blockingDialogIsOpen && !windowmanager->hasOpenWindows()) { // execute
             // simulation timestep
             int previousElection = world->evolution.electionCount;
             world->do_time_step();
@@ -1304,7 +1324,7 @@ Game::run() {
             next_execute = tick + simDelay;
             prev_execute = tick;
         }
-        if(tick >= next_animate) { // game animation
+        if(!firstCityFrame && tick >= next_animate) { // game animation
           // animate
           world->evolution.advance(std::min<Uint32>(250, tick - prev_animate));
           const int flash = world->evolution.lightningFlash();
@@ -1316,10 +1336,6 @@ Game::run() {
             world->do_animate(tick);
             next_building_animation = tick + ANIMATE_DELAY;
           }
-          // TODO: see if texture fetching can be done in initialization
-          //fetch remaining textures in order loader thread can exit
-          if(getGameView().textures_ready && getGameView().remaining_images)
-            getGameView().fetchTextures();
           getGameView().setDirty();
           getGameView().setMapDirty();
 
@@ -1343,11 +1359,18 @@ Game::run() {
 
         if(desktop->needsRedraw()) { // redraw
           desktop->draw(*painter);
-          painter->updateScreen();
+          // Keep the menu visible until the city viewport can be drawn.
+          if(!firstCityFrame || gameview->visibleTilesReady()) {
+            painter->updateScreen();
+            if(firstCityFrame) {
+              firstCityFrame = false;
+              startuplog::mark("first city frame presented");
+            }
+          }
         }
 
         // this is kind of janky, but it works for now
-        if( simDelay == SIM_DELAY_PAUSE || blockingDialogIsOpen || windowmanager->hasOpenWindows() ) {
+        if( firstCityFrame || simDelay == SIM_DELAY_PAUSE || blockingDialogIsOpen || windowmanager->hasOpenWindows() ) {
           // deschedule execute and animate
           next_execute = ~0;
           next_animate = ~0;

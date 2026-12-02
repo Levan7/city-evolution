@@ -39,6 +39,7 @@ class Desktop;
 class Game;
 class Paragraph;
 class SwitchComponent;
+class TileImageLoader;
 
 class MainMenu
 {
@@ -89,6 +90,9 @@ private:
     void creditsBackButtonClicked(Button* );
 
     std::unique_ptr<Game> game;
+    std::unique_ptr<TileImageLoader> tilePreload;
+    void startTilePreload();
+    void ensureGame();
     void launchGame();
 
     SDL_Window* window;

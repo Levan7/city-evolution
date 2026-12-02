@@ -24,6 +24,7 @@
 
 #include <iostream>
 #include <map>
+#include <memory>
 #include <SDL3_mixer/SDL_mixer.h>  // for MIX_Audio
 #include <SDL3/SDL.h>       // for SDL_Surface
 #include <string>           // for string
@@ -31,20 +32,15 @@
 
 #include "gui/Texture.hpp"  // for Texture
 
-class GraphicsInfo
-{
-    public:
-    GraphicsInfo(void){
-        texture = (Texture*)'\0';
-        image = (SDL_Surface*)'\0';
-        x = 0;
-        y = 0;
-    }
+struct TileSprite {
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> image{nullptr, SDL_DestroySurface};
+    std::unique_ptr<Texture> texture;
+};
 
+struct GraphicsInfo {
     std::string nightKey;
-    Texture* texture;
-    SDL_Surface* image;
-    int x, y;
+    std::shared_ptr<TileSprite> sprite;
+    int x = 0, y = 0;
 };
 
 //all instances are added to resMap
@@ -67,15 +63,6 @@ public:
     }
     ~ResourceGroup()
     {
-        std::vector<GraphicsInfo>::iterator it;
-        for(it = graphicsInfoVector.begin(); it != graphicsInfoVector.end(); ++it)
-        {
-            if(it->texture)
-            {
-                delete it->texture;
-                it->texture = 0;
-            }
-        }
         if ( resMap.count(resourceID))
         {
             resMap.erase(resourceID);
@@ -90,8 +77,6 @@ public:
     bool is_vehicle; //vehicles are always rendered on upper left tile
     std::vector<MIX_Audio *> chunks;
     std::vector<GraphicsInfo> graphicsInfoVector;
-    void growGraphicsInfoVector(void)
-    {   graphicsInfoVector.resize(graphicsInfoVector.size() + 1);}
     static std::map<std::string, ResourceGroup*> resMap;
 };
 
