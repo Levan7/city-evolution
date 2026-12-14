@@ -146,6 +146,8 @@ struct CityEvolution {
   int weather = 0;
   int weatherElapsed = 0;
   int weatherDuration = 24000;
+  static constexpr int maxWeatherDuration = 480000;
+  bool holidaySnow = false; // Local calendar, never stored in a save.
   int snowCover = 0; // 0..12000, rises while snowing and melts after the storm
   bool quickSeasons = false;
   int quickSeasonClock = 0;
@@ -177,8 +179,11 @@ struct CityEvolution {
   std::vector<unsigned char> land;
   int landSide = 0, season = 0, lastPopulation = -1;
   int autonomyMonth = -1, lastEdition = -1;
+  static constexpr bool holidaySnowDate(int month, int day) {
+    return (month == 11 && day >= 15) || month == 12;
+  }
   static constexpr bool holiday(int month, int day) {
-    return (month == 11 && day >= 15) || month == 12 || (month == 1 && day == 1);
+    return holidaySnowDate(month, day) || (month == 1 && day == 1);
   }
   static int seasonAt(int days);
   static const char* seasonName(int index);
@@ -209,23 +214,25 @@ struct CityEvolution {
     const int outdoorSeason = displaySeason();
     weatherElapsed += milliseconds;
     if(weatherSeason != outdoorSeason || weatherElapsed >= weatherDuration) {
-      const bool firstWinter = outdoorSeason == 0 && weatherSeason != 0;
       weatherSeason = outdoorSeason;
       weatherElapsed = 0;
       const int roll = random()%100;
       static constexpr int clear[] = {20, 34, 65, 35}, cloud[] = {39, 57, 84, 63};
-      weather = firstWinter ? 4 : roll < clear[outdoorSeason] ? 0 :
+      weather = roll < clear[outdoorSeason] ? 0 :
         roll < cloud[outdoorSeason] ? 1 : outdoorSeason == 0 ? 4 :
         roll < (outdoorSeason == 3 ? 88 : 94) ? 2 : 3;
-      weatherDuration = 75000 + random()%75001;
+      const int minimum = weather == 4 ? 300000 : 180000;
+      weatherDuration = minimum + random()%180001;
     }
     // Maintain visible cover through a short break in winter snowfall.
     const int weatherNow = currentWeather();
     const int target = weatherNow == 4 ? 12000 : outdoorSeason == 0 && weatherMode == 0 ?
       std::min(snowCover,4800) : 0;
     if(snowCover < target) snowCover = std::min(target,snowCover + milliseconds);
-    if(snowCover > target)
-      snowCover = std::max(target,snowCover - milliseconds/(outdoorSeason == 0 ? 6 : 2));
+    if(snowCover > target && milliseconds > 0) {
+      const int melt = std::max(1, milliseconds / (outdoorSeason == 0 ? 16 : 8));
+      snowCover = std::max(target, snowCover - melt);
+    }
   }
   int darkness() const {
     if(skyMode == 1) return 0;
@@ -235,7 +242,10 @@ struct CityEvolution {
     int fade = std::clamp(skyElapsed * 1000 / std::max(1, skyDuration), 0, 1000);
     return skyPhase == 1 ? fade : 1000 - fade;
   }
-  int currentWeather() const { return weatherMode ? weatherMode - 1 : weather; }
+  int currentWeather() const {
+    if(weatherMode) return weatherMode - 1;
+    return holidaySnow ? 4 : weather;
+  }
   int lightningFlash() const {
     return currentWeather() == 3 && visualTime % 19000 < 180 ? visualTime / 19000 : -1;
   }

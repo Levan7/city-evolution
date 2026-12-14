@@ -313,7 +313,7 @@ World::load(const std::filesystem::path& filename) {
   e.skyPhase = std::clamp(e.skyPhase,0,3);
   e.weather = std::clamp(e.weather,0,4);
   e.skyDuration = std::clamp(e.skyDuration,45000,960000);
-  e.weatherDuration = std::clamp(e.weatherDuration,24000,150000);
+  e.weatherDuration = std::clamp(e.weatherDuration,24000,CityEvolution::maxWeatherDuration);
   e.snowCover = std::clamp(e.snowCover,0,12000);
   e.weatherSeason = std::clamp(e.weatherSeason,-1,3);
   e.quickSeasonClock = std::clamp(e.quickSeasonClock,0,479999);

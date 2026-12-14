@@ -783,6 +783,12 @@ Game::setWorld(std::unique_ptr<World>&& world) {
   autosavePlayTime = 0;
   this->world->transit.update(*this->world,false);
   this->world->evolution.skyMode = 0;
+  if(this->world->evolution.weatherSeason == -1) {
+    const auto seed = static_cast<unsigned>(SDL_GetPerformanceCounter());
+    if(seed) this->world->evolution.randomState = seed;
+  }
+  gameview->calendarCheck = 0;
+  gameview->holidayClock(0);
 
   for(auto w : {&warnBullWater, &warnBullShanty, &warnBullMonument})
     w->onAccept.clear();
@@ -1067,6 +1073,10 @@ Game::getButtonPanel() const {
 
 #ifdef CE_UI_SCREENSHOTS
 void Game::captureUi(const std::filesystem::path& directory) {
+  // The capture sequence sets up its own weather and holiday scenes.
+  world->evolution.holidaySnow = false;
+  gameview->festive = false;
+  gameview->setMapDirty();
   const auto ui = resizeUserInterface();
   gui->resize(ui.width, ui.height);
   DialogBuilder::setDefaultWindowManager(windowmanager);
@@ -1330,7 +1340,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
   ConstructionGroup* layouts[] = {&dachaGroup,&villaGroup,&luxuryHomeGroup,&residentialTowerGroup,&cinemaGroup};
   world->total_money=3000000;
   for(int i=0;i<5;++i) world->buildConstruction(*layouts[i],{7+i*4,19});
-  for(int x=7;x<=24;++x) world->buildConstruction(roadConstructionGroup,{x,22});
+  for(int x=7;x<=26;++x) world->buildConstruction(roadConstructionGroup,{x,22});
   for(int y=23;y<28;++y) for(int x=12;x<17;++x) {
     const MapPoint tile(x,y);
     world->buildConstruction(cityParkGroup,tile);
@@ -1602,8 +1612,8 @@ Game::run() {
         if(!firstCityFrame && tick >= next_animate) { // game animation
           // animate
           const int elapsed=std::min<Uint32>(250, tick - prev_animate);
-          world->evolution.advance(elapsed);
           getGameView().holidayClock(elapsed);
+          world->evolution.advance(elapsed);
           const int flash = world->evolution.lightningFlash();
           if(flash >= 0 && flash != lastThunder) {
             lastThunder = flash;

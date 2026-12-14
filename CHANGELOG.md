@@ -2,6 +2,12 @@
 
 ## City Evolution — Preview 33
 
+### Hotfix 3
+
+- Automatic weather brings snowfall from November 15 through December 31 on the computer's local calendar. Outside that period, opening weather varies with the season. City Outlook still offers manual Snow and Clear.
+- Give weather events more time and let settled snow melt more slowly. Keep roads and markings easier to see and extend rooftop snow to more buildings.
+- Add roadside snowmen to developed neighborhoods when enough snow has settled, and reduce the size of street-side Christmas trees.
+
 ### Hotfix 2
 
 - Snow settles on ground, streets and buildings and melts after storms. Winter opens with snowfall, and City Outlook offers manual snow and a quick visual season cycle.

@@ -443,7 +443,12 @@ SnowMaterial snowMaterial(const std::string& group) {
      group=="Health" || group=="CityMuseum" || group=="CityHotel" ||
      group=="GeorgianChurch" || group=="FireStation" || group=="PoliceStation" ||
      group=="LumberSawmill" || group=="WoodFarm" || group=="Airport" ||
-     group=="EvolutionWarehouse" || group=="LargeWarehouse" || group=="IndustryLight")
+     group=="EvolutionWarehouse" || group=="LargeWarehouse" || group=="ResidentialTower" ||
+     group.rfind("Industry",0)==0 || group=="ComputerFactory" || group=="CarFactory" ||
+     group=="OilRefinery" || group=="JewelryShop" || group=="Harbor" || group=="Mill" ||
+     group=="RegionalHospital" || group=="UniversityCampus" || group=="ConventionCenter" ||
+     group=="DeliveryHub" || group=="DataCenter" || group=="CityWinery" ||
+     group=="SparklingCellar" || group=="CityDistillery")
     return SnowMaterial::Roof;
   return SnowMaterial::None;
 }
@@ -470,7 +475,7 @@ SDL_Surface* makeSnowLayer(SDL_Surface* source,SnowMaterial material) {
         case SnowMaterial::Paving: {
           // Uneven shoulders and lighter ploughed surface. Keep the dark road readable.
           const float across=std::abs(float(x)/mask->w-.5f);
-          alpha=60+int(260*across)+texture+(h<.21f || h>.78f ? 42 : 0);
+          alpha=24+int(90*across)+texture+(h<.21f || h>.78f ? 24 : 0);
           break;
         }
         case SnowMaterial::Roof: {
@@ -1655,7 +1660,8 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
         if(mapOverlay != overlayOnly && (cstgrp->group == GROUP_ROAD || cstgrp->group == GROUP_TRACK
           || cstgrp->group == GROUP_ROAD_BRIDGE || cstgrp->group == GROUP_TRACK_BRIDGE))
         {
-          if(!analysisLayer && (festive || getWorld().evolution.darkness()>50))
+          if(!analysisLayer && (festive || getWorld().evolution.snowCover>=6000 ||
+             getWorld().evolution.darkness()>50))
             drawStreetLamps(painter,tile);
           drawStreetActors(painter,tile);
         }
@@ -2575,7 +2581,8 @@ void GameView::drawStreetLamps(Painter& painter,MapPoint tile) {
  const bool streetTree=festive && decor<3;
  const bool festoon=festive && (tile.x+tile.y)%3==0;
  const bool regularLamp=night>.05f && (tile.x+tile.y)%3==0;
- if(!streetTree && !festoon && !regularLamp) return;
+ const bool snowman=w.evolution.snowCover>=6000 && decor>=3 && decor<7;
+ if(!streetTree && !festoon && !regularLamp && !snowman) return;
  auto visible=getScreenPoint(tile);if(visible.x<0||visible.y<0||visible.x>getWidth()||visible.y>getHeight())return;
  bool settled=false;
  for(int dy=-3;dy<=3 && !settled;++dy) for(int dx=-3;dx<=3;++dx) {
@@ -2615,10 +2622,29 @@ void GameView::drawStreetLamps(Painter& painter,MapPoint tile) {
  if(streetTree) {
    const auto foot=base+Vector2(9,6)*zoom;
    const auto* tree=texture_manager->load("images/holiday/christmas-tree.png");
-   const float height=66*zoom;
+   const float height=46*zoom;
    const float halfWidth=height*tree->getWidth()/tree->getHeight()*.5f;
    drawLampGlow(painter,foot,Vector2(26,11)*zoom,Color(255,199,112,int(31*night)));
    painter.drawStretchTexture(tree,Rect2D(foot.x-halfWidth,foot.y-height,foot.x+halfWidth,foot.y));
+ }
+ if(snowman) {
+   const auto foot=base+Vector2(9,6)*zoom;
+   const auto spot=[&](float x,float y,float rx,float ry,Color color) {
+     const auto shade=static_cast<Uint8>(night*65);
+     color.r=std::max(0,int(color.r)-shade);
+     color.g=std::max(0,int(color.g)-shade);
+     color.b=std::max(0,int(color.b)-shade);
+     drawLampGlow(painter,foot+Vector2(x,y)*zoom,Vector2(rx,ry)*zoom,color);
+   };
+   spot(2,0,9,3,Color(39,60,74,95));
+   spot(0,-6,7,6,Color(211,226,237));
+   spot(0,-14,5,5,Color(229,239,244));
+   spot(0,-17,5,1.4f,Color(162,50,54));
+   spot(0,-21,4,4,Color(238,247,250));
+   spot(-1,-22,.75f,.75f,Color(43,51,58));
+   spot(2,-22,.75f,.75f,Color(43,51,58));
+   spot(3,-20,1.8f,.8f,Color(214,122,51));
+   spot(0,-26,4,1.5f,Color(54,62,66));
  }
 }
 
@@ -2872,7 +2898,10 @@ void GameView::holidayClock(int elapsed) {
     calendarCheck=30000;
     const auto now=std::time(nullptr);
     const auto* local=std::localtime(&now);
+    const bool wasFestive=festive;
     festive=local && CityEvolution::holiday(local->tm_mon+1,local->tm_mday);
+    getWorld().evolution.holidaySnow=local && CityEvolution::holidaySnowDate(local->tm_mon+1,local->tm_mday);
+    if(festive!=wasFestive) { setMapDirty(); setDirty(); }
     if(!festive) { flightTime=-1; santaWait=0; return; }
     if(!holidaySeed) holidaySeed=static_cast<unsigned>(now)^static_cast<unsigned>(SDL_GetTicks());
     if(!santaWait) santaWait=480000+holidaySeed%420001;
