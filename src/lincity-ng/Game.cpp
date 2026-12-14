@@ -1307,6 +1307,10 @@ void Game::captureUi(const std::filesystem::path& directory) {
   gameview->setDirty();
   gui->draw(*painter);
   saveUiScreenshot(directory / "holiday-park.png");
+  gameview->flightTime=9400;
+  gameview->setDirty();
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "holiday-sleigh.png");
 }
 #endif
 

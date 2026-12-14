@@ -17,10 +17,10 @@
     <tool name="BPMIvoryButton" grpid="64" help="ivory-homes" />
     <tool name="BPMBrickButton" grpid="65" help="brick-homes" />
     <tool name="BPMSandButton" grpid="66" help="sand-homes" />
-    <tool name="BuildDacha" grpid="101" help="residential" />
-    <tool name="BuildVilla" grpid="102" help="residential" />
-    <tool name="BuildLuxuryHome" grpid="103" help="residential" />
-    <tool name="BuildResidentialTower" grpid="104" help="residential" />
+    <tool name="BuildDacha" grpid="101" help="dacha" />
+    <tool name="BuildVilla" grpid="102" help="villa" />
+    <tool name="BuildLuxuryHome" grpid="103" help="luxury-apartments" />
+    <tool name="BuildResidentialTower" grpid="104" help="residential-skyscraper" />
   </menu>
   <menu button-name="BPFarmButton" drawer-name="BPFarmButtonDrawer" default="BPMMarketButton">
     <tool name="BPMMarketButton" grpid="06" help="market" />

@@ -264,6 +264,21 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
  want(mayorServices && approval < 55 && goods > pop && homes >= 8 && !count[GROUP_FOODHALL],
    foodHallConstructionGroup, "provide a neighborhood amenity while approval is low");
  const bool crowded = capacity > 0 && pop*100/capacity > 65;
+ const bool wantsHousing=farms && markets && occupied>0 && !strained &&
+   !unpowered && unfed*3<=occupied && employed*3>=occupied*2 && (crowded || w.people_pool>35);
+ const bool hasRedevelopment = std::any_of(districts.begin(),districts.end(),[&](const District& d) {
+   return d.type==DIST_GENTRIFY && d.x0<x1 && d.x1>=x0 && d.y0<y1 && d.y1>=y0;
+ });
+ if(wantsHousing && hasRedevelopment && count[GROUP_HEALTH]) {
+   regional(pop>=1400 && available>175000, GROUP_RESIDENTIAL_TOWER,
+     "meet high housing demand in a serviced redevelopment zone with transit");
+   regional(pop>=650 && available>95000, GROUP_LUXURY_HOME,
+     "add dense housing in an accessible redevelopment zone");
+   regional(pop>=200 && available>55000 && mayorParks, GROUP_VILLA,
+     "add low-density housing on a prime redevelopment site");
+ }
+ regional(wantsHousing && stable && homes>=4 && available>34000, GROUP_DACHA,
+   "add garden housing to a growing neighborhood");
  const bool growingNeighborhood = pop >= 120 && homes < std::min(8,1+pop/30) && unfed*3 <= homes;
  want(farms && markets && unfed*3<=occupied && employed*3>=occupied*2 && (crowded || growingNeighborhood ||
    (pop>150 && homes<8 && w.people_pool>20)), starterHome,
@@ -321,6 +336,9 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
    GROUP_HOSPITAL, "expand funded health coverage");
  regional(supplyReady && gridReady && mayorServices && count[GROUP_UNIVERSITY] && pop >= 900,
    GROUP_UNIVERSITY_CAMPUS, "expand funded research and skilled training");
+ regional(supplyReady && gridReady && goods>=std::max(350,pop) && available>=45000 &&
+   (visitorDemand>0 || (pop>=450 && (count[GROUP_CITY_PARK] || count[GROUP_CAFE]))),
+   GROUP_CINEMA, "open a staffed attraction in a supplied neighborhood");
  regional(supplyReady && gridReady && goods >= pop && count[GROUP_AIRPORT], GROUP_MUSEUM, "add an attraction near the aviation economy");
  regional(supplyReady && gridReady && visitorDemand > 0, GROUP_HOTEL, "serve existing visitor demand");
  regional(supplyReady && gridReady && goods >= pop && count[GROUP_HOTEL] && visitorDemand >= 5,
@@ -361,8 +379,21 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
   for(int y=y0;y+g.size<=y1;++y)for(int x=x0;x+g.size<=x1;++x){
    const int distance = std::abs(x-target.x)+std::abs(y-target.y);
    if(distance*2 > bestScore) continue;
-   MapPoint p(x,y);bool clear=true;int dry=0, roadReserve=0;
-   for(int j=0;j<g.size&&clear;++j)for(int i=0;i<g.size;++i){auto*t=w.map(p.e(i).s(j));if(!t->is_bare()||t->reportingConstruction){clear=false;break;}dry+=!(t->flags&FLAG_HAS_UNDERGROUND_WATER);roadReserve+=corridor(x+i,y+j);}
+   const MapPoint p(x,y);
+   if(g.group==GROUP_DACHA && (valueAt(p)<60 || w.map(p)->pollution>=100)) continue;
+   if(g.group>=GROUP_VILLA && g.group<=GROUP_RESIDENTIAL_TOWER) {
+     const int minimum=g.group==GROUP_RESIDENTIAL_TOWER ? 85 : g.group==GROUP_LUXURY_HOME ? 78 : 75;
+     if(valueAt(p)<minimum || w.map(p)->pollution>=100 || !isDistrict(p,DIST_GENTRIFY)) continue;
+     if(g.group!=GROUP_VILLA && !std::any_of(existing.begin(),existing.end(),[&](const Construction* c) {
+       const auto* stop=dynamic_cast<const TransitFacility*>(c);
+       return stop && stop->active && std::abs(x-stop->point.x)+std::abs(y-stop->point.y)<=8;
+     })) continue;
+   }
+   bool clear=true;int dry=0, roadReserve=0;
+   for(int j=0;j<g.size&&clear;++j)for(int i=0;i<g.size;++i){auto*t=w.map(p.e(i).s(j));if(!t->is_bare()||t->reportingConstruction||isDistrict(p.e(i).s(j),DIST_HERITAGE) ||
+      (g.group>=GROUP_VILLA && g.group<=GROUP_RESIDENTIAL_TOWER && !isDistrict(p.e(i).s(j),DIST_GENTRIFY))) {
+       clear=false;break;
+     }dry+=!(t->flags&FLAG_HAS_UNDERGROUND_WATER);roadReserve+=corridor(x+i,y+j);}
    if(!clear||(g.group==GROUP_WATERWELL&&dry)||!g.can_build_here(w,p,message))continue;
    int id=ring(p,g.size);if(id<0)continue;auto route=path(id);if(!route.empty()&&(!allowRoad||int(route.size())>mayorRoadTilesPerMonth()-mayorRoadsMonth))continue;
    if(std::any_of(route.begin(),route.end(),[&](MapPoint tile) {
@@ -378,7 +409,7 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
   }
   if(best.x<0){if(blocked.empty())blocked=g.name+" needs a buildable site with an affordable access route";continue;}
   // Preflight the entire road project. No player building is demolished or replaced.
-  bool valid=true;for(auto p:bestRoute)valid&=road.can_build_here(w,p,message);if(!valid)continue;
+  bool valid=true;for(auto p:bestRoute)valid&=!isDistrict(p,DIST_HERITAGE) && road.can_build_here(w,p,message);if(!valid)continue;
   int before=w.total_money;
   try {
     for(auto p : bestRoute) w.buildConstruction(road,p);

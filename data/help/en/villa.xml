@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<Document style="helpdocument">
+  <p style="htitle">Villa</p>
+  <img src="images/tiles/villa.png" halign="center"/>
+  <p style="hp">Build from Homes at 14% technology for $16,500. The building occupies three by three tiles and starts with room for 90 residents.</p>
+  <p style="hp">Connect the building to local supply and employment. Residents need food and water. Electricity and nearby services help it develop.</p>
+  <p style="hp">A low-density home suited to attractive sites near parks and reliable services. The full-autonomy Mayor considers villas in designated gentrification zones.</p>
+  <li><a href="residential">Residential development</a></li>
+</Document>

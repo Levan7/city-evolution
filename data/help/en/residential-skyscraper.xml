@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<Document style="helpdocument">
+  <p style="htitle">Residential skyscraper</p>
+  <img src="images/tiles/residentialtower.png" halign="center"/>
+  <p style="hp">Build from Homes at 62% technology for $79,000. The building occupies three by three tiles and starts with room for 680 residents.</p>
+  <p style="hp">Connect the building to local supply and employment. Residents need food and water. Electricity and nearby services help it develop.</p>
+  <p style="hp">A high-capacity residential tower for dense districts. Supply it with substantial food, water and power, and plan transit before adding more towers. The full-autonomy Mayor considers it when housing demand and infrastructure can support it.</p>
+  <li><a href="residential">Residential development</a></li>
+</Document>

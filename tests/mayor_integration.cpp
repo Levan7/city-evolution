@@ -124,6 +124,52 @@ int main(int argc,char**argv) {
       require(ce.cityName=="თბილისი  Test","city name cleaned");
       auto cf=std::filesystem::path(argc>1?std::string(argv[1])+".city.scn.gz":"city-check.scn.gz");cw->save(cf);auto cl=World::load(cf);std::filesystem::remove(cf);
       require(cl->evolution.cityName=="თბილისი  Test","city name not persisted"); }
+    {
+      auto town=new_barren_city(50);
+      town->total_money=800000;
+      town->tech_level=MAX_TECH_LEVEL;
+      for(int x=3;x<=29;++x) town->buildConstruction(roadConstructionGroup,{x,13});
+      for(int i=0;i<4;++i) {
+        const MapPoint site(5+i*4,10);
+        town->buildConstruction(residenceLLConstructionGroup,site);
+        auto& home=static_cast<Residence&>(*town->map(site)->construction);
+        home.local_population=42;
+        for(auto item : {STUFF_FOOD,STUFF_WATER,STUFF_LOVOLT,STUFF_GOODS})
+          home.commodityCount[item]=500;
+        home.update();
+        home.flags|=FLAG_FED|FLAG_EMPLOYED;
+        require(home.hasElectricity(),"Housing planner fixture was unpowered");
+      }
+      town->buildConstruction(marketConstructionGroup,{6,14});
+      auto* market=town->map({6,14})->construction;
+      for(auto item : {STUFF_FOOD,STUFF_LABOR,STUFF_GOODS})
+        market->commodityCount[item]=2000;
+      for(int x : {5,10}) {
+        town->buildConstruction(organic_farmConstructionGroup,{x,19});
+        town->buildConstruction(communeConstructionGroup,{x,25});
+      }
+      town->map({20,18})->flags|=FLAG_HAS_UNDERGROUND_WATER;
+      town->buildConstruction(waterwellConstructionGroup,{20,18});
+      town->buildConstruction(potteryConstructionGroup,{20,15});
+      town->buildConstruction(churchConstructionGroup,{24,19});
+      town->buildConstruction(schoolConstructionGroup,{23,16});
+      town->buildConstruction(cityParkGroup,{17,14});
+      town->people_pool=0;
+      auto& planner=town->evolution;
+      planner.assessLand(*town);
+      planner.fullAutonomy=true;
+      planner.mayorMode=2;
+      planner.mayorRoads=true;
+      bool road=false;
+      std::string report;
+      for(int review=0;review<16 && !town->stats.groupCount[GROUP_DACHA];++review) {
+        planner.mayorRoadsMonth=0;
+        if(!planner.autonomousStep(*town,true,false,road,report)) break;
+      }
+      if(town->stats.groupCount[GROUP_DACHA]!=1) std::cerr<<report<<'\n';
+      require(town->stats.groupCount[GROUP_DACHA]==1,
+        "Mayor did not consider a dacha in a supplied and crowded neighborhood");
+    }
     std::cout<<"PASS mayor mandate: on/off, area, pace, road building, city name\n";
   }
   auto file=std::filesystem::path(argc>1?argv[1]:"mayor-check.scn.gz");w->save(file);auto copy=World::load(file);

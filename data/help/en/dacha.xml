@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<Document style="helpdocument">
+  <p style="htitle">Dacha</p>
+  <img src="images/tiles/dacha.png" halign="center"/>
+  <p style="hp">Build from Homes at 4% technology for $4,000. The building occupies three by three tiles and starts with room for 70 residents.</p>
+  <p style="hp">Connect the building to local supply and employment. Residents need food and water. Electricity and nearby services help it develop.</p>
+  <p style="hp">A garden home for a quiet neighborhood. The full-autonomy Mayor can place a dacha when a growing settlement has enough food, employment and cash.</p>
+  <li><a href="residential">Residential development</a></li>
+</Document>

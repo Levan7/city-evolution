@@ -19,8 +19,12 @@
         <cell row="2" col="3">
             <TableLayout rows="1" cols="3">
                 <cell row="1" col="1">
-                    <CheckButton name="MusicVolumeMinus">
-                        <text style="button">-</text>
+                    <CheckButton name="MusicVolumeMinus" width="56" height="56" auto-check="false" auto-uncheck="false">
+                        <image src="images/evolution/options-round-normal.png"/>
+                        <image-hover src="images/evolution/options-round-hover.png"/>
+                        <image-clicked src="images/evolution/options-round-pressed.png"/>
+                        <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">−</text-caption>
+                        <tooltip>Lower music volume</tooltip>
                     </CheckButton>
                 </cell>
                 <cell row="1" col="2">
@@ -30,8 +34,12 @@
                     </CheckButton>
                 </cell>
                 <cell row="1" col="3">
-                    <CheckButton name="MusicVolumePlus">
-                        <text style="button">+</text>
+                    <CheckButton name="MusicVolumePlus" width="56" height="56" auto-check="false" auto-uncheck="false">
+                        <image src="images/evolution/options-round-normal.png"/>
+                        <image-hover src="images/evolution/options-round-hover.png"/>
+                        <image-clicked src="images/evolution/options-round-pressed.png"/>
+                        <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">+</text-caption>
+                        <tooltip>Raise music volume</tooltip>
                     </CheckButton>
                 </cell>
             </TableLayout>
@@ -39,20 +47,28 @@
         <!-- Switch Track -->
         <cell row="3" col="2" valign="center" halign="center" colspan="2">
             <TableLayout rows="1" cols="3">
-            <colsize col="1" relative="1"/>
+            <colsize col="1" fixed="70"/>
             <colsize col="2" relative="15"/>
-            <colsize col="3" relative="1"/>
+            <colsize col="3" fixed="70"/>
                 <cell row="1" col="1" halign="right">
-                    <CheckButton name="TrackPrev">
-                        <text style="button">&lt; </text>
+                    <CheckButton name="TrackPrev" width="56" height="56" auto-check="false" auto-uncheck="false">
+                        <image src="images/evolution/options-round-normal.png"/>
+                        <image-hover src="images/evolution/options-round-hover.png"/>
+                        <image-clicked src="images/evolution/options-round-pressed.png"/>
+                        <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">‹</text-caption>
+                        <tooltip>Previous track</tooltip>
                     </CheckButton>
                 </cell>
                 <cell row="1" col="2" halign="center">
                     <Paragraph name="musicParagraph" color="#edf0df">02 - Robert van Herk - City Blues.ogg playing</Paragraph>
                 </cell>
                 <cell row="1" col="3" halign="left">
-                    <CheckButton name="TrackNext">
-                        <text style="button">&gt;  </text>
+                    <CheckButton name="TrackNext" width="56" height="56" auto-check="false" auto-uncheck="false">
+                        <image src="images/evolution/options-round-normal.png"/>
+                        <image-hover src="images/evolution/options-round-hover.png"/>
+                        <image-clicked src="images/evolution/options-round-pressed.png"/>
+                        <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">›</text-caption>
+                        <tooltip>Next track</tooltip>
                     </CheckButton>
                 </cell>
             </TableLayout>
@@ -64,8 +80,12 @@
         <cell row="4" col="3">
             <TableLayout rows="1" cols="3">
                 <cell row="1" col="1">
-                    <CheckButton name="FXVolumeMinus">
-                        <text style="button">-</text>
+                    <CheckButton name="FXVolumeMinus" width="56" height="56" auto-check="false" auto-uncheck="false">
+                        <image src="images/evolution/options-round-normal.png"/>
+                        <image-hover src="images/evolution/options-round-hover.png"/>
+                        <image-clicked src="images/evolution/options-round-pressed.png"/>
+                        <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">−</text-caption>
+                        <tooltip>Lower sound effects volume</tooltip>
                     </CheckButton>
                 </cell>
                 <cell row="1" col="2">
@@ -75,8 +95,12 @@
                     </CheckButton>
                 </cell>
                 <cell row="1" col="3">
-                    <CheckButton name="FXVolumePlus">
-                        <text style="button">+</text>
+                    <CheckButton name="FXVolumePlus" width="56" height="56" auto-check="false" auto-uncheck="false">
+                        <image src="images/evolution/options-round-normal.png"/>
+                        <image-hover src="images/evolution/options-round-hover.png"/>
+                        <image-clicked src="images/evolution/options-round-pressed.png"/>
+                        <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">+</text-caption>
+                        <tooltip>Raise sound effects volume</tooltip>
                     </CheckButton>
                 </cell>
             </TableLayout>
@@ -88,20 +112,28 @@
         </cell>
         <cell row="5" col="3" valign="center" halign="center">
             <TableLayout rows="1" cols="3">
-                <colsize col="1" relative="2"/>
+                <colsize col="1" fixed="70"/>
                 <colsize col="2" relative="10"/>
-                <colsize col="3" relative="2"/>
+                <colsize col="3" fixed="70"/>
                 <cell row="1" col="1" halign="right">
-                    <CheckButton name="ResolutionPrev">
-                        <text style="button">&lt; </text>
+                    <CheckButton name="ResolutionPrev" width="56" height="56" auto-check="false" auto-uncheck="false">
+                        <image src="images/evolution/options-round-normal.png"/>
+                        <image-hover src="images/evolution/options-round-hover.png"/>
+                        <image-clicked src="images/evolution/options-round-pressed.png"/>
+                        <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">‹</text-caption>
+                        <tooltip>Previous resolution</tooltip>
                     </CheckButton>
                 </cell>
                 <cell row="1" col="2" halign="center">
                     <Paragraph name="resolutionParagraph" color="#edf0df">1024x768</Paragraph>
                 </cell>
                 <cell row="1" col="3" halign="left">
-                    <CheckButton name="ResolutionNext">
-                        <text style="button">&gt;  </text>
+                    <CheckButton name="ResolutionNext" width="56" height="56" auto-check="false" auto-uncheck="false">
+                        <image src="images/evolution/options-round-normal.png"/>
+                        <image-hover src="images/evolution/options-round-hover.png"/>
+                        <image-clicked src="images/evolution/options-round-pressed.png"/>
+                        <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">›</text-caption>
+                        <tooltip>Next resolution</tooltip>
                     </CheckButton>
                 </cell>
             </TableLayout>
@@ -112,20 +144,28 @@
         </cell>
         <cell row="6" col="3" valign="center" halign="center">
             <TableLayout rows="1" cols="3">
-                <colsize col="1" relative="2"/>
+                <colsize col="1" fixed="70"/>
                 <colsize col="2" relative="10"/>
-                <colsize col="3" relative="2"/>
+                <colsize col="3" fixed="70"/>
                 <cell row="1" col="1" halign="right">
-                    <CheckButton name="WorldLenPrev">
-                        <text style="button">&lt; </text>
+                    <CheckButton name="WorldLenPrev" width="56" height="56" auto-check="false" auto-uncheck="false">
+                        <image src="images/evolution/options-round-normal.png"/>
+                        <image-hover src="images/evolution/options-round-hover.png"/>
+                        <image-clicked src="images/evolution/options-round-pressed.png"/>
+                        <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">‹</text-caption>
+                        <tooltip>Smaller map</tooltip>
                     </CheckButton>
                 </cell>
                 <cell row="1" col="2" halign="center">
                     <Paragraph name="WorldLenParagraph" color="#edf0df">100</Paragraph>
                 </cell>
                 <cell row="1" col="3" halign="left">
-                    <CheckButton name="WorldLenNext">
-                        <text style="button">&gt;  </text>
+                    <CheckButton name="WorldLenNext" width="56" height="56" auto-check="false" auto-uncheck="false">
+                        <image src="images/evolution/options-round-normal.png"/>
+                        <image-hover src="images/evolution/options-round-hover.png"/>
+                        <image-clicked src="images/evolution/options-round-pressed.png"/>
+                        <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">›</text-caption>
+                        <tooltip>Larger map</tooltip>
                     </CheckButton>
                 </cell>
             </TableLayout>
@@ -148,20 +188,28 @@
         </cell>
         <cell row="8" col="3" valign="center" halign="center">
             <TableLayout rows="1" cols="3">
-                <colsize col="1" relative="2"/>
+                <colsize col="1" fixed="70"/>
                 <colsize col="2" relative="10"/>
-                <colsize col="3" relative="2"/>
+                <colsize col="3" fixed="70"/>
                 <cell row="1" col="1" halign="right">
-                    <CheckButton name="LanguagePrev">
-                        <text style="button">&lt; </text>
+                    <CheckButton name="LanguagePrev" width="56" height="56" auto-check="false" auto-uncheck="false">
+                        <image src="images/evolution/options-round-normal.png"/>
+                        <image-hover src="images/evolution/options-round-hover.png"/>
+                        <image-clicked src="images/evolution/options-round-pressed.png"/>
+                        <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">‹</text-caption>
+                        <tooltip>Previous language</tooltip>
                     </CheckButton>
                 </cell>
                 <cell row="1" col="2" halign="center">
                     <Paragraph name="languageParagraph" color="#edf0df"/>
                 </cell>
                 <cell row="1" col="3" halign="left">
-                    <CheckButton name="LanguageNext">
-                        <text style="button">&gt;  </text>
+                    <CheckButton name="LanguageNext" width="56" height="56" auto-check="false" auto-uncheck="false">
+                        <image src="images/evolution/options-round-normal.png"/>
+                        <image-hover src="images/evolution/options-round-hover.png"/>
+                        <image-clicked src="images/evolution/options-round-pressed.png"/>
+                        <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">›</text-caption>
+                        <tooltip>Next language</tooltip>
                     </CheckButton>
                 </cell>
             </TableLayout>

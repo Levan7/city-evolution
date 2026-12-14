@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<Document style="helpdocument">
+  <p style="htitle">Luxury apartments</p>
+  <img src="images/tiles/luxuryhome.png" halign="center"/>
+  <p style="hp">Build from Homes at 35% technology for $38,000. The building occupies three by three tiles and starts with room for 355 residents.</p>
+  <p style="hp">Connect the building to local supply and employment. Residents need food and water. Electricity and nearby services help it develop.</p>
+  <p style="hp">A dense apartment block that puts more demand on nearby utilities. The full-autonomy Mayor looks for a valuable site in a gentrification zone with an operating transit stop nearby.</p>
+  <li><a href="residential">Residential development</a></li>
+</Document>

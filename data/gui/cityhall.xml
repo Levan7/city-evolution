@@ -54,7 +54,7 @@
         <Button name="WeatherTab" width="150" height="36">
           <image src="images/readable/plate-160-normal.png" />
           <image-hover src="images/readable/plate-160-hover.png" />
-          <text-caption color="#ffffff" font-size="18" halign="center" font-weight="bold">Sky &amp; Goals</text-caption>
+          <text-caption color="#ffffff" font-size="18" halign="center" font-weight="bold">City Outlook</text-caption>
         </Button>
       </cell>
       <cell row="4" col="4" colspan="1" halign="center" valign="center">

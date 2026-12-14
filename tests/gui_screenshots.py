@@ -17,6 +17,7 @@ PORTABLE_SETTINGS = Path(__file__).resolve().parents[1] / "contrib/windows/defau
 def regions(width, height):
     x, y = width // 2, height // 2
     return {
+        "options": (0, 0, width, height),
         "new-world": (0, 0, width, height),
         "food-drawer": (0, 0, 432, 386),
         "industry-drawer": (0, 0, 432, 466),

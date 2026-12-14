@@ -2,6 +2,13 @@
 
 ## City Evolution — Preview 33
 
+### Hotfix 1
+
+- Enlarge the Options arrows and volume controls with visible circular button faces and hover and press feedback.
+- Remove seasonal ground flecks on undeveloped land. Add hand-painted holiday sprites for the City Park tree and Santa's sleigh, and tune street, park and residential lighting.
+- Rename the City Hall tab to City Outlook. Add individual in-game guide pages for all four new homes and index the cinema help.
+- Give the full-autonomy Mayor site and demand checks for the new homes and the cinema. Higher-end housing requires a designated redevelopment area. The Mayor leaves historic districts out of these new projects.
+
 - Open Property and redevelopment from Sky & Goals to compare estimated lot prices and draw gentrification or historic districts. Development is automatic. Higher neighborhood appeal influences migration. Congestion and inactive transit reduce appeal.
 - Designated gentrification areas improve faster. Qualifying idle factories can be converted to cafés, food halls or hotels with approval. Historic districts hold building levels and enhance the value of local landmarks.
 - Added buildable dachas, villas, luxury apartments and residential towers, with distinct artwork and automatic changes in appearance for qualifying homes in redevelopment areas.

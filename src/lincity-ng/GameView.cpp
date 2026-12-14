@@ -2484,7 +2484,7 @@ void GameView::drawStreetLamps(Painter& painter,MapPoint tile) {
  if(!settled)return;
  auto base=getScreenPoint(tile)+Vector2(tileWidth*.25f,-tileHeight*.55f);
  auto lamp=base-Vector2(0,28*zoom);
- drawLampGlow(painter, base, Vector2(38, 17) * zoom, Color(255, 190, 85, int(night * 28)));
+ drawLampGlow(painter, base, Vector2(44, 19) * zoom, Color(255, 190, 85, int(night * 36)));
  drawLampGlow(painter, lamp, Vector2(12, 12) * zoom, Color(255, 210, 120, int(night * 36)));
  painter.setLineColor(Color(100,90,68,255));painter.drawLine(base,lamp);
  painter.setFillColor(Color(255,232,167,int(250*night)));painter.fillRectangle(Rect2D(lamp.x-2*zoom,lamp.y-2*zoom,lamp.x+2*zoom,lamp.y+3*zoom));
@@ -2758,13 +2758,11 @@ void GameView::holidayClock(int elapsed) {
 }
 
 void GameView::drawSeason(Painter& painter,MapPoint origin,MapPoint front,int group) {
-  const bool tree=group==GROUP_TREE || group==GROUP_TREE2 || group==GROUP_TREE3;
-  const bool park=group==GROUP_CITY_PARK || group==GROUP_PARKLAND;
   const bool home=GROUP_IS_RESIDENCE(group);
   const auto* parkTile=group==GROUP_CITY_PARK
     ? static_cast<const Parkland*>(getWorld().map(origin)->reportingConstruction) : nullptr;
   const bool building=CityEvolution::develops(group);
-  if(!tree && !park && !building) return;
+  if(!parkTile && !building) return;
   const auto& e=getWorld().evolution;
   const int seed=origin.x*37+origin.y*19;
   const auto base=getScreenPoint(front);
@@ -2773,16 +2771,6 @@ void GameView::drawSeason(Painter& painter,MapPoint origin,MapPoint front,int gr
     painter.fillRectangle(Rect2D(base.x+x*zoom,base.y+y*zoom,
       base.x+(x+w)*zoom,base.y+(y+h)*zoom));
   };
-  if((tree || park) && e.season!=2 && zoom>=.45f && seed%3!=0) {
-    const Color leaves[]={Color(242,250,255,195),Color(255,202,205,178),
-                          Color(0,0,0,0),Color(235,128,42,204)};
-    for(int i=0;i<8;++i) {
-      const float dx=(seed+i*13)%27-13;
-      const float dy=(seed*3+i*11)%16;
-      box(dx,-34+dy,3,2,leaves[e.season]);
-      if(e.season!=1) box(dx-1,-33+dy,5,2,leaves[e.season]);
-    }
-  }
   auto* c=getWorld().map(origin)->reportingConstruction;
   if(building && c && c->development) {
     // One landscaped frontage per level. Preserve the original footprint.
@@ -2804,6 +2792,16 @@ void GameView::drawSeason(Painter& painter,MapPoint origin,MapPoint front,int gr
       box(-22,-37,2,3,Color(55,47,38));
       box(-4,-37,2,3,Color(55,47,38));
     }
+    if(e.darkness()>50 && tileStyle<4 && seed%3==0) {
+      const auto lamp=base-Vector2(28,57)*zoom;
+      const auto foot=base-Vector2(28,28)*zoom;
+      const float night=e.darkness()/1000.f;
+      drawLampGlow(painter,foot,Vector2(30,13)*zoom,Color(255,183,91,int(22*night)));
+      drawLampGlow(painter,lamp,Vector2(13,13)*zoom,Color(255,212,135,int(36*night)));
+      painter.setLineColor(Color(61,53,46));
+      painter.drawLine(lamp,foot);
+      box(-30,-59,4,4,Color(255,229,175));
+    }
     if(e.pedestrians && tileStyle<4 && seed%3==0) {
       const int beat=(e.visualTime/40+seed*13)%160;
       const bool forward=beat<80;
@@ -2820,64 +2818,42 @@ void GameView::drawSeason(Painter& painter,MapPoint origin,MapPoint front,int gr
   if(!festive) return;
   const Color lights[]={Color(255,73,62),Color(255,223,108),Color(52,242,168),Color(142,212,255)};
   if(parkTile && parkTile->tileStyle()==4) {
-    const auto centre=base-Vector2(0,tileHeight*.5f);
-    painter.setFillColor(Color(114,74,39));
-    painter.fillRectangle(Rect2D(centre.x-3*zoom,centre.y-8*zoom,centre.x+3*zoom,centre.y+3*zoom));
-    for(int row=3;row>=0;--row) {
-      const float y=(-78+row*14)*zoom, width=(15+row*6)*zoom;
-      const Vector2 foliage[]={centre+Vector2(0,y),centre+Vector2(width,y+28*zoom),
-        centre+Vector2(0,y+34*zoom),centre+Vector2(-width,y+28*zoom)};
-      painter.setFillColor(row%2?Color(25,107,69):Color(30,125,77));
-      painter.fillPolygon(4,foliage);
-    }
-    for(int j=0;j<24;++j) {
-      const int row=j/6;
-      box((j%6-2.5f)*(3+row*1.7f),-90+row*15+(j%3)*3,3,3,lights[j%4]);
-    }
-    box(-2,-116,4,12,lights[1]);
-    box(-6,-112,12,4,lights[1]);
+    const auto centre=base-Vector2(0,tileHeight*.42f);
+    const auto* tree=texture_manager->load("images/holiday/christmas-tree.png");
+    const float height=144*zoom;
+    const float width=height*tree->getWidth()/tree->getHeight();
+    const float night=e.darkness()/1000.f;
+    drawLampGlow(painter,centre,Vector2(62,23)*zoom,Color(255,189,89,int(44*night)));
+    drawLampGlow(painter,centre-Vector2(0,height*.92f),Vector2(28,29)*zoom,
+      Color(255,211,113,int(29*night)));
+    painter.drawStretchTexture(tree,Rect2D(centre.x-width*.5f,centre.y-height,
+      centre.x+width*.5f,centre.y));
   } else if(home) {
+    const float night=e.darkness()/1000.f;
+    drawLampGlow(painter, base-Vector2(0,39)*zoom, Vector2(46,14)*zoom,
+      Color(255,187,93,int(26*night)));
     for(int i=-6;i<=6;++i) {
       const float y=-42-std::abs(i)*2.4f;
       box(i*6-3,y,6,1,Color(45,82,51));
       box(i*6-2,y-2,5,5,Color(255,213,98,58));
-      box(i*6-1,y,3,3,lights[(seed+i+8)%4]);
+      const auto light=lights[(seed+i+8)%4];
+      drawLampGlow(painter,base+Vector2(i*6,y)*zoom,Vector2(5,5)*zoom,
+        Color(light.r,light.g,light.b,int(25*night)));
+      box(i*6-1,y,3,3,light);
     }
   }
 }
 
 void GameView::drawSleigh(Painter& painter) {
   const float t=flightTime/16500.f;
-  const float scale=std::clamp(getWidth()/760.f,1.5f,3.f);
-  const float x=t*(getWidth()+125*scale)-120*scale;
-  const float y=getHeight()*(.18f+(holidaySeed%21)*.01f-.10f*std::sin(t*3.14159f))
-                +5*std::sin(t*38);
-  auto box=[&](float a,float b,float w,float h,Color color) {
-    painter.setFillColor(color);
-    painter.fillRectangle(Rect2D(x+a*scale,y+b*scale,x+(a+w)*scale,y+(b+h)*scale));
-  };
-  const Color gold(255,205,84), red{195,36,42}, white{255,248,228}, brown(119,66,40);
-  for(int i=0;i<14;++i) box(-i*2,14+std::sin(t*48+i)*2,1,1,Color(255,225,145,240-i*16));
-  // Curved runners, sack, fur trim, face, beard and floppy hat.
-  box(1,16,25,1,gold); box(26,14,2,2,gold);
-  box(6,13,2,3,gold); box(20,13,2,3,gold);
-  box(1,4,9,7,brown); box(3,2,4,3,gold);
-  box(9,5,8,7,red); box(10,0,6,6,white); box(12,0,5,3,Color(248,176,119));
-  box(15,1,1,1,brown); box(15,3,3,3,white); box(12,5,4,2,white);
-  box(9,-2,8,2,white); box(9,-4,7,2,red); box(7,-5,6,2,red); box(6,-4,2,2,white);
-  box(0,8,24,2,gold); box(2,10,21,4,red); box(5,14,15,1,gold);
-  box(0,6,3,3,red); box(23,6,3,5,red); box(22,5,4,1,gold);
-  for(int k=0;k<3;++k) {
-    const float a=31+19*k, b=8-3*k+std::sin(t*95+k)*1.6f;
-    const int stride=std::sin(t*95+k)>0?1:-1;
-    box(a-9,b+2,20,1,gold);
-    box(a,b,11,4,brown); box(a+8,b-4,3,7,brown); box(a+9,b-5,6,3,brown);
-    box(a+12,b-5,1,1,white); box(a+15,b-4,2,2,k==2?red:brown);
-    box(a+9,b-9,1,5,gold); box(a+6,b-7,4,1,gold); box(a+6,b-9,1,3,gold);
-    box(a+8,b-1,4,1,red); box(a-1,b-1,2,2,white);
-    for(int j:{1,8}) {
-      box(a+j,b+3,2,3,brown);
-      box(a+j+(j==1?-stride:stride)*2,b+5,3,1,brown);
-    }
-  }
+  const auto* sleigh=texture_manager->load("images/holiday/santa-flight.png");
+  const float width=std::clamp(getWidth()*.24f,250.f,475.f);
+  const float height=width*sleigh->getHeight()/sleigh->getWidth();
+  const float x=t*(getWidth()+width)-width;
+  const float y=getHeight()*(.20f+(holidaySeed%11)*.01f-.10f*std::sin(t*3.14159f))
+                +6*std::sin(t*25);
+  const float night=getWorld().evolution.darkness()/1000.f;
+  drawLampGlow(painter,Vector2(x+width*.25f,y+height*.64f),Vector2(width*.28f,height*.6f),
+    Color(255,185,89,int(29*night)));
+  painter.drawStretchTexture(sleigh,Rect2D(x,y,x+width,y+height));
 }
