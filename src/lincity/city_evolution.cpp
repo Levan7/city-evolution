@@ -58,6 +58,8 @@ void CityEvolution::updateWorkforce(World& world) {
 
 void CityEvolution::updateCity(World& world) {
   if(world.total_time % NUMOF_DAYS_IN_MONTH) return;
+  season=seasonAt(world.total_time);
+  if(lastEdition!=world.total_time/NUMOF_DAYS_IN_MONTH) developCity(world);
   homes = poweredHomes = amenities = operatingBusinesses = newJobs = 0;
   int fed = 0, employed = 0, pollution = 0, spiritualHomes=0;
   churchesWorking=0;
@@ -68,18 +70,20 @@ void CityEvolution::updateCity(World& world) {
       if(churchServes(world,c->point))++spiritualHomes;
       fed += bool(c->flags & FLAG_FED);
       employed += bool(c->flags & FLAG_EMPLOYED);
-      poweredHomes += bool(c->flags & FLAG_HAD_POWER);
+      poweredHomes += static_cast<const Residence*>(c)->hasElectricity();
       pollution += world.map(c->point)->pollution;
     }
     if(g==GROUP_CHURCH&&static_cast<GeorgianChurch*>(c)->active)++churchesWorking;
-    if(g >= GROUP_FISHERY && g != GROUP_DELIVERY_HUB && g != GROUP_GRID_BATTERY &&
-       static_cast<const RiverIndustry*>(c)->busy > 0) {
+    if(auto* plant=dynamic_cast<const RiverIndustry*>(c); plant && g!=GROUP_GRID_BATTERY && plant->busy>0) {
       ++operatingBusinesses;
       newJobs += c->commodityMaxCons[STUFF_LABOR] / NUMOF_DAYS_IN_MONTH;
       if(g == GROUP_MUSEUM || g == GROUP_CONVENTION_CENTER) ++amenities;
     }
-    if(g >= GROUP_WAREHOUSE && g <= GROUP_FOODHALL) {
-      auto* b = static_cast<CityBusiness*>(c);
+    if(g>=67 && g<=69 && c->commodityProdPrev[STUFF_GOODS]>0) {
+      ++operatingBusinesses;
+      newJobs+=dailyNeed(*c,STUFF_LABOR);
+    }
+    if(auto* b=dynamic_cast<const CityBusiness*>(c); b && g>=GROUP_WAREHOUSE && g<=GROUP_FOODHALL) {
       if(b->busy > 0) {
         ++operatingBusinesses;
         newJobs += g == GROUP_TECH_CAMPUS ? 8 : g == GROUP_CAFE ? 4 : g == GROUP_FOODHALL ? 8 : 0;
@@ -98,6 +102,7 @@ void CityEvolution::updateCity(World& world) {
   approval = std::clamp((approval*2 + target)/3, 5, 95);
   updatePlan(world);
   runMayor(world);
+  publish(world);
   // Old cities schedule a fresh term from their first assessment.
   if(nextElection <= 0) nextElection = world.total_time + 4*NUMOF_DAYS_IN_YEAR;
   if(world.total_time >= nextElection) {
@@ -174,6 +179,7 @@ int CityEvolution::mayorStep(World& w, bool allowBuilding, bool allowRoad, bool&
   Construction* isolated=nullptr;
   for(auto* c:w.map.constructions) {
     auto p=c->point;if(p.x<x0||p.y<y0||p.x>=x1||p.y>=y1)continue;
+    if(c->isDead() || (c->flags & FLAG_EVACUATE)) continue;
     int g=c->constructionGroup->group;
     if(GROUP_IS_RESIDENCE(g)) { ++housing; anchor=p;auto* r=static_cast<Residence*>(c);pop+=r->local_population;capacity+=r->max_population;food+=c->commodityCount[STUFF_FOOD];goods+=c->commodityCount[STUFF_GOODS]; }
     farms+=g==GROUP_ORGANIC_FARM;markets+=g==GROUP_MARKET;factories+=g==GROUP_INDUSTRY_L;police+=g==GROUP_POLICE;
@@ -182,23 +188,28 @@ int CityEvolution::mayorStep(World& w, bool allowBuilding, bool allowRoad, bool&
     if(!c->constructionGroup->commodityRuleCount[STUFF_LABOR].maxload)continue;
     bool connected=false;
     for(auto* n:c->neighbors)connected|=bool(n->flags & FLAG_IS_TRANSPORT);
-    if(!connected&&!GROUP_IS_RESIDENCE(g))isolated=c;
+    if(!connected && !(c->flags & FLAG_IS_TRANSPORT) && !GROUP_IS_RESIDENCE(g)) isolated=c;
   }
   ConstructionGroup* group=nullptr;std::string reason,planWait;
   if(planState==PLAN_ACTIVE && !planNextBuild(w,group,reason)) planWait=reason;
-  if(group) {}
-  else if(mayorRoads && isolated) {
+  if(group && (w.tech_level<group->tech || group->getCosts(w)>planBudgetYear-mayorSpent)) {
+    planWait=group->name+" needs technology or remaining plan funds";
+    group=nullptr;
+  }
+  const bool planned=group!=nullptr;
+  if(!group && mayorRoads && isolated) {
     group=w.tech_level>=roadConstructionGroup.tech ? static_cast<ConstructionGroup*>(&roadConstructionGroup) : &trackConstructionGroup;
     anchor=isolated->point; reason="connect isolated "+isolated->constructionGroup->name;
-  } else if(housing && mayorServices && wells<std::max(1,housing/8)) {group=&waterwellConstructionGroup;reason="water provision";}
-  else if(housing>=4 && mayorServices && schools<std::max(1,housing/8)) {group=&schoolConstructionGroup;reason="education capacity";}
-  else if(housing>=16 && mayorServices && !health) {group=&healthCentreConstructionGroup;reason="health coverage";}
-  else if(housing>=8 && mayorServices && !police && w.civic.crime>30) {group=&policeGroup;reason="police response capacity";}
-  else if(housing>=24 && mayorServices && !fire) {group=&fireStationConstructionGroup;reason="fire protection";}
-  else if(housing>=4 && mayorParks && parks<std::max(1,housing/8)) {group=&parklandConstructionGroup;reason="green space near housing";}
+  } else if(planned) { /* Keep the approved project. */ }
+  else if(housing && mayorServices && wells<std::max(1,housing/8)) {group=&waterwellConstructionGroup;reason="water provision";}
   else if(pop>=100 && housing>=4 && mayorServices && !markets) {group=&marketConstructionGroup;reason="food and goods distribution";}
+  else if(housing>=4 && mayorServices && w.tech_level>=schoolConstructionGroup.tech && schools<std::max(1,housing/8)) {group=&schoolConstructionGroup;reason="education capacity";}
+  else if(housing>=16 && mayorServices && w.tech_level>=healthCentreConstructionGroup.tech && !health) {group=&healthCentreConstructionGroup;reason="health coverage";}
+  else if(housing>=8 && mayorServices && !police && w.civic.crime>30) {group=&policeGroup;reason="police response capacity";}
+  else if(housing>=24 && mayorServices && w.tech_level>=fireStationConstructionGroup.tech && !fire) {group=&fireStationConstructionGroup;reason="fire protection";}
+  else if(housing>=4 && mayorParks && w.tech_level>=parklandConstructionGroup.tech && parks<std::max(1,housing/8)) {group=&parklandConstructionGroup;reason="green space near housing";}
   else if(housing>=4 && mayorServices && farms<std::max(1,pop/500) && food<pop*2) {group=&organic_farmConstructionGroup;reason="food supply";}
-  else if(markets && farms && mayorServices && factories<std::max(1,pop/1000) && goods<pop/2 && engCoverage>=500) {group=&industryLightConstructionGroup;reason="jobs and goods supply";}
+  else if(markets && farms && mayorServices && w.tech_level>=industryLightConstructionGroup.tech && factories<std::max(1,pop/1000) && goods<pop/2 && engCoverage>=500) {group=&industryLightConstructionGroup;reason="jobs and goods supply";}
   else if(capacity>0 && pop*100/capacity>=85 && w.people_pool>100 && mayorServices) {group=&residenceLLConstructionGroup;reason="housing shortage";}
   if(!group) {mayorReport=planWait.empty() ? "Nothing needs building here right now. I check again each month." : "Nothing to build today. I am following the plan: "+planWait+".";return 0;}
   mayorReport="I suggest "+group->name+" for "+reason+". It needs road access and supplies.";
@@ -242,7 +253,7 @@ int CityEvolution::mayorStep(World& w, bool allowBuilding, bool allowRoad, bool&
   try {
     w.buildConstruction(*group,best);
     mayorSpent+=std::max(0,before-w.total_money);++mayorProjects;
-    if(planState==PLAN_ACTIVE) planSpent+=std::max(0,before-w.total_money);
+    if(planned) planSpent+=std::max(0,before-w.total_money);
     mayorReport="Built "+group->name+" at "+std::to_string(best.x)+","+std::to_string(best.y)+" for $"+std::to_string(cost)+".";
     builtRoad=isRoad;
     if(!isRoad) headline("Mayor: "+mayorReport);
@@ -256,7 +267,12 @@ int CityEvolution::mayorStep(World& w, bool allowBuilding, bool allowRoad, bool&
 void CityEvolution::runMayor(World& w) {
   const int year=w.total_time/NUMOF_DAYS_IN_YEAR;
   if(mayorYear!=year) { mayorYear=year; mayorSpent=0; }
-  mayorBuiltMonth=mayorRoadsMonth=0;
+  const int month=w.total_time/NUMOF_DAYS_IN_MONTH;
+  if(!fullAutonomy || autonomyMonth!=month) {
+    mayorBuiltMonth=mayorRoadsMonth=0;
+    autonomyMonth=month;
+  }
+  const int buildingsBefore=mayorBuiltMonth, roadsBefore=mayorRoadsMonth;
   const int maxBuildings=mayorBuildingsPerMonth(), maxRoads=mayorRoadTilesPerMonth(), spentBefore=mayorSpent;
   std::string last;
   // He keeps working this month until his building and road allowance, his budget or his ideas run out.
@@ -267,8 +283,8 @@ void CityEvolution::runMayor(World& w) {
     if(result!=1) break;
     if(road) ++mayorRoadsMonth; else ++mayorBuiltMonth;
   }
-  if(mayorBuiltMonth+mayorRoadsMonth>0)
-    mayorReport="This month I built "+std::to_string(mayorBuiltMonth)+" building(s) and "+std::to_string(mayorRoadsMonth)+" road tile(s) for $"
+  if(mayorBuiltMonth+mayorRoadsMonth>buildingsBefore+roadsBefore)
+    mayorReport="I built "+std::to_string(mayorBuiltMonth-buildingsBefore)+" building(s) and "+std::to_string(mayorRoadsMonth-roadsBefore)+" road tile(s) for $"
       +std::to_string(mayorSpent-spentBefore)+". Then: "+last;
   else mayorReport=last;
 }
@@ -318,31 +334,46 @@ std::vector<Advice> CityEvolution::advise(World& w) const {
   auto add = [&](int sev, const std::string& title, const std::string& text) { out.push_back({sev, title, text}); };
   auto num = [](int v) { return std::to_string(v); };
   const int unis = w.stats.groupCount[GROUP_UNIVERSITY], schools = w.stats.groupCount[GROUP_SCHOOL];
-  int darkHomes = 0, jammed = 0, housingCapacity = 0, housed = 0; std::string jamWhere;
-  std::vector<MapPoint> goodsShort, laborShort;
+  int occupiedHomes = 0, darkHomes = 0, jammed = 0, housingCapacity = 0, housed = 0; std::string jamWhere;
+  std::vector<MapPoint> goodsShort, laborShort, dark, hungry, thirsty, blocked, detached;
+  std::string firstBlock;
   int producers = 0;
   long long distributionGoods = 0;
   for(const Construction* c : w.map.constructions) {
     const int g = c->constructionGroup->group;
-    if(c->isDead()) continue;
-    if(g == GROUP_MARKET || isWarehouseGroup(g) || g == GROUP_PORT)
+    if(c->isDead() || (c->flags & (FLAG_EVACUATE|FLAG_IS_TRANSPORT))) continue;
+    if((g == GROUP_MARKET || isWarehouseGroup(g) || g == GROUP_PORT)
+       && c->localTradeRule(STUFF_GOODS).give)
       distributionGoods += c->commodityCount[STUFF_GOODS];
-    else {
+    {
       const auto& rules = c->constructionGroup->commodityRuleCount;
-      if(rules[STUFF_GOODS].give && !rules[STUFF_GOODS].take) ++producers;
-      const int goodsNeed = c->commodityMaxCons[STUFF_GOODS] / NUMOF_DAYS_IN_MONTH;
-      const int laborNeed = c->commodityMaxCons[STUFF_LABOR] / NUMOF_DAYS_IN_MONTH;
+      if(rules[STUFF_GOODS].give && !rules[STUFF_GOODS].take) {
+        ++producers;
+        const auto reason=supplyBlock(*c);
+        if(!reason.empty()) {
+          if(blocked.empty()) firstBlock=c->constructionGroup->name+" — "+reason;
+          blocked.push_back(c->point);
+        }
+      }
+      const int goodsNeed = dailyNeed(*c,STUFF_GOODS);
+      const int laborNeed = dailyNeed(*c,STUFF_LABOR);
       if(goodsNeed > 0 && c->commodityCount[STUFF_GOODS] < goodsNeed) goodsShort.push_back(c->point);
       if(laborNeed > 0 && c->commodityCount[STUFF_LABOR] < laborNeed) laborShort.push_back(c->point);
     }
     if(GROUP_IS_RESIDENCE(g)) {
       const auto& home = static_cast<const Residence&>(*c);
+      occupiedHomes += home.local_population>0;
       housed += home.local_population;
       housingCapacity += home.max_population;
-      if(home.local_population > 0 && !home.hasElectricity()) ++darkHomes;
+      if(home.local_population > 0 && !home.hasElectricity()) { ++darkHomes; dark.push_back(c->point); }
+      if(!(home.flags&FLAG_FED)) {
+        if(home.commodityCount[STUFF_FOOD]<home.local_population) hungry.push_back(c->point);
+        if(home.commodityCount[STUFF_WATER]<home.local_population) thirsty.push_back(c->point);
+      }
     }
     if(g == GROUP_INDUSTRY_L || g == GROUP_INDUSTRY_H || g == GROUP_PORT || g == GROUP_WAREHOUSE) {
       bool linked = false; for(const Construction* n : c->neighbors) linked |= bool(n->flags & FLAG_IS_TRANSPORT);
+      if(!linked) detached.push_back(c->point);
       if(!linked && !jammed++) jamWhere = c->constructionGroup->name + " at " + num(c->point.x) + "," + num(c->point.y);
     }
   }
@@ -395,11 +426,22 @@ std::vector<Advice> CityEvolution::advise(World& w) const {
     add(0, "Engineers without work", num(engineers) + " engineers live here but no advanced employer exists. Build a technology campus before they move away.");
   if(schools > 0 && !unis && w.tech_level >= MAX_TECH_LEVEL / 4)
     add(0, "Time for a university", "Your technology level is high enough. Without a university you cannot train the engineers a technology campus needs.");
-  if(!schools)
+  if(!schools && housed>0)
     add(1, "No schools", "Your " + num(residents) + " residents have no school. Technicians come from schools; without them no factory or campus can grow.");
-  // 2. Basic needs and logistics.
+  // Residents' immediate needs outrank long-term training targets.
+  auto urgent = [&](const char* title, std::vector<MapPoint>& places, const char* fix) {
+    if(places.empty()) return;
+    out.insert(out.begin(), Advice{2,title,num(places.size())+" occupied homes affected. "+fix});
+    out.front().locations=std::move(places);
+  };
+  urgent("Food shortage",hungry,"Check the nearest market and its route to a staffed farm or fishery.");
+  urgent("Water shortage",thirsty,"Connect a well on wet ground to the neighborhood market.");
+  if(!goodsShort.empty() && !blocked.empty()) {
+    add(1,"Goods production blocked",firstBlock+". Inspect these producers before adding capacity.");
+    out.back().locations=std::move(blocked);
+  }
   if(!goodsShort.empty()) {
-    add(1, "Buildings short of goods", std::to_string(goodsShort.size()) + " buildings have less than a day's goods input. "
+    add(1, "Buildings short of goods", std::to_string(goodsShort.size()) + " buildings are below their goods target for a day or batch. "
       + (distributionGoods > 0
         ? std::to_string(distributionGoods) + " goods are in markets, ports and freight storage. Check each shortage against local receiving settings, staffing and freight routes."
         : producers ? "Check labor, raw materials and power at existing goods producers before adding factories."
@@ -407,14 +449,16 @@ std::vector<Advice> CityEvolution::advise(World& w) const {
     out.back().locations = std::move(goodsShort);
   }
   if(!laborShort.empty()) {
-    add(1, "Buildings short of labor", std::to_string(laborShort.size()) + " buildings have less than a day's labor input. "
+    add(1, "Buildings short of labor", std::to_string(laborShort.size()) + " buildings are below their labor target for a day or batch. "
       + (housingCapacity > housed + w.people_pool
         ? std::string("Supply vacant homes with food, water and power. Check commutes. If approval is low, review taxes and add accessible parks, cafes or food halls.")
         : std::string("Add housing near supplies and jobs. Connect occupied neighborhoods to workplaces with staffed transit.")));
     out.back().locations = std::move(laborShort);
   }
-  if(darkHomes) add(2, "Homes without power", num(darkHomes) + " of " + num(homes) + " housing buildings have no electricity. Check generators, power lines and substations.");
+  if(darkHomes) add(2, "Homes without power", num(darkHomes) + " of " + num(occupiedHomes) + " occupied homes have no electricity. Check generators, power lines and substations.");
+  if(darkHomes) out.back().locations=std::move(dark);
   if(jammed) add(1, "Cut-off industry", num(jammed) + " industrial building(s) touch no road, track or rail, first one: " + jamWhere + ". Connect it or its goods cannot leave.");
+  if(jammed) out.back().locations=std::move(detached);
   if(approval < 50) add(1, "People are unhappy", "Approval is " + num(approval) + "%. Unhappy cities also lose skilled workers.");
   for(size_t i = 0; i < districts.size() && i < districtStats.size(); ++i) {
     const District& d = districts[i]; const DistrictStats& s = districtStats[i];

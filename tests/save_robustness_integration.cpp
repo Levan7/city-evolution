@@ -8,6 +8,7 @@
 #include <zlib.h>
 #include <cstdio>
 #include <filesystem>
+#include <random>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -60,8 +61,15 @@ Attempt tryLoad(const std::filesystem::path& file) {
 int main(int argc, char** argv) {
   try {
     initializeModules();
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "save_robustness";
-    std::filesystem::create_directories(dir);
+    // Concurrent debug and release suites must not overwrite one another's saves.
+    std::filesystem::path dir;
+    std::random_device entropy;
+    for(int attempt=0;attempt<16;++attempt) {
+      dir=std::filesystem::temp_directory_path()/("save_robustness_"+std::to_string(entropy()));
+      if(std::filesystem::create_directory(dir)) break;
+      dir.clear();
+    }
+    need(!dir.empty(),"could not allocate an isolated save test directory");
 #ifdef FIXTURE_DIR
     const std::filesystem::path defaultFixture = std::filesystem::path(FIXTURE_DIR) / "Transport-Sandbox.scn.gz";
 #else

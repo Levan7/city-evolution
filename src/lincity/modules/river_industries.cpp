@@ -333,6 +333,13 @@ std::string RiverIndustry::status() const {
   return operating ? N_("Operating") : N_("Ready to operate");
 }
 
+int RiverIndustry::batchNeed(Commodity requested) const {
+  for(auto item : specFor(constructionGroup->group).inputs)
+    if(item.commodity==requested && item.amount)
+      return item.amount + (requested==STUFF_WATER && regionalEvent(world,world.total_time)==1 ? item.amount/2 : 0);
+  return 0;
+}
+
 std::string RiverIndustry::operatingBlocker(int& drivers) const {
   const int group = constructionGroup->group;
   const auto& spec = specFor(group);
@@ -363,8 +370,7 @@ std::string RiverIndustry::operatingBlocker(int& drivers) const {
   }
   for(auto item : spec.inputs) {
     if(!item.amount) continue;
-    int needed = item.amount;
-    if(item.commodity == STUFF_WATER && regionalEvent(world, day) == 1) needed += needed / 2;
+    const int needed = batchNeed(item.commodity);
     if(commodityCount[item.commodity] < needed) return fmt::format(_("Needs {} ({}/{})"), _(commodityName(item.commodity)),
       commodityCount[item.commodity], needed);
   }

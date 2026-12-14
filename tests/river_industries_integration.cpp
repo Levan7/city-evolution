@@ -202,6 +202,70 @@ void testMineralEconomy(const std::filesystem::path& path) {
   std::filesystem::remove(path);
 }
 
+void testNeighborhoods(const std::filesystem::path& path) {
+  auto w = new_barren_city(60);
+  w->tech_level = MAX_TECH_LEVEL;
+  w->total_money = 1000000;
+  auto& e = w->evolution;
+  Port port(*w,&portConstructionGroup);
+  check(e.dailyNeed(port,STUFF_GOODS)==0 && e.dailyNeed(port,STUFF_LABOR)==100 &&
+    port.commodityMaxCons[STUFF_LABOR]==100*NUMOF_DAYS_IN_MONTH,"Cargo capacity confused with demand");
+  auto& home = static_cast<Residence&>(build(*w,GROUP_RESIDENCE_LL,{10,10}));
+  auto& office = build(*w,67,{14,10});
+  auto& farm = build(*w,GROUP_WOOD_FARM,{24,20});
+  home.local_population = 0;
+  check(!e.dailyNeed(home,STUFF_GOODS),"Empty housing requested goods");
+  check(e.dailyNeed(office,STUFF_LABOR)==20 && e.dailyNeed(farm,STUFF_LABOR)==18,
+    "Office or batch staffing demand not recognized");
+  const auto notices=e.advise(*w);
+  check(std::any_of(notices.begin(), notices.end(), [&](const auto& a) {
+    return a.title=="Buildings short of labor" &&
+      std::find(a.locations.begin(),a.locations.end(),office.point)!=a.locations.end();
+  }),"Council omitted office staffing");
+  build(*w,GROUP_PARKLAND,{13,10});
+  build(*w,GROUP_MARKET,{12,13});
+  build(*w,GROUP_SCHOOL,{9,14});
+  e.assessLand(*w);
+  check(e.valueAt(home.point)>=72,"Amenities failed to lift land value");
+  const int base=home.max_population;
+  for(int i=0;i<12;++i) {
+    home.local_population=40;
+    home.commodityCount[STUFF_LABOR]=0;
+    for(auto item:{STUFF_LOVOLT,STUFF_WATER,STUFF_GOODS,STUFF_FOOD})
+      home.commodityCount[item]=300;
+    home.update();
+    office.commodityProdPrev[STUFF_GOODS]=1800;
+    e.developCity(*w);
+    check(home.development==(i+1)/6,"Home changed level too early or late");
+  }
+  check(home.max_population==base*12/10 && office.development==2,"Missing level benefit");
+  home.preserved=true;
+  w->map(home.point)->pollution=1000;
+  office.commodityProdPrev[STUFF_GOODS]=0;
+  for(int i=0;i<6;++i) e.developCity(*w);
+  check(e.valueAt(home.point)<50 && home.development==2 && office.development==1,
+    "Pollution, preservation or business decline incorrect");
+  e.publish(*w);
+  w->save(path);
+  auto restored=World::load(path);
+  std::filesystem::remove(path);
+  auto& copy=static_cast<Residence&>(*restored->map(home.point)->construction);
+  check(copy.preserved && copy.development==2 && copy.max_population==home.max_population
+    && restored->evolution.news==e.news,"Neighborhood state or archive lost");
+  check(!e.holiday(11,14) && e.holiday(11,15) && e.holiday(12,31) &&
+    e.holiday(1,1) && !e.holiday(1,2),"PC calendar boundaries");
+  check(e.seasonAt(0)==0 && e.seasonAt(200)==1 && e.seasonAt(500)==2 &&
+    e.seasonAt(800)==3 && e.seasonAt(1100)==0 && e.harvestPercent(0)<e.harvestPercent(600),
+    "Incorrect seasonal cycle");
+  auto town=new_barren_city(70);
+  auto& m=town->evolution;
+  m.setFullAutonomy(*town,true);
+  check(m.mayorBuiltMonth==m.mayorBuildingsPerMonth(),"Unexpected starter allowance");
+  const int used=m.mayorBuiltMonth;
+  m.setFullAutonomy(*town,true);
+  check(m.mayorBuiltMonth==used,"Monthly construction allowance reset");
+}
+
 void testMayorFreightRepair() {
   auto world = new_barren_city(50);
   world->total_money = 500000;
@@ -319,6 +383,8 @@ int main(int argc, char** argv) {
     testStorageAndSave(path);
     testMineralEconomy(path);
     testMayorFreightRepair();
+    testNeighborhoods(path);
+    std::cout << "PASS neighborhood evolution, land, archive, seasons, council and Mayor limits\n";
     std::cout << "PASS river routes, food and specialty freight, battery dispatch, regional events, mineral chains, Mayor freight repairs and save state\n";
     return 0;
   } catch(const std::exception& error) {

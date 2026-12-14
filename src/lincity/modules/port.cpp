@@ -105,7 +105,7 @@ Port::Port(World& world, ConstructionGroup *cstgrp) :
       commodityRuleCount[item].give = false;
     }
 
-    commodityMaxCons[STUFF_LABOR] = 100 * PORT_LABOR;
+    commodityMaxCons[STUFF_LABOR] = NUMOF_DAYS_IN_MONTH * PORT_LABOR;
     for(Commodity stuff = STUFF_INIT ; stuff < STUFF_COUNT ; stuff++) {
         if(!commodityRuleCount[stuff].maxload) continue;
         commodityMaxCons[stuff] = 100 * ((

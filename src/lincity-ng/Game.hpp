@@ -118,6 +118,9 @@ private:
 
     void updateTech();
     void showCityAdvisors();
+    void cityPaper();
+    void cityLayers();
+    void closeHallForMap();
     void showTransport();
     void showPublicServices();
     void showCityHall(bool mayor = false, const char* page = nullptr);

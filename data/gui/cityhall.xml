@@ -108,8 +108,19 @@
               <cell row="9" col="1" colspan="2" halign="left" valign="top">
                 <Paragraph name="Advice2" color="#ffffff" font-size="17" />
               </cell>
-              <cell row="10" col="1" colspan="2" halign="left" valign="top">
-                <Paragraph name="News1" color="#9fb4c2" font-size="16" />
+              <cell row="10" col="1" halign="center" valign="center">
+                <Button name="CityPaper" width="320" height="34">
+                  <image src="images/readable/plate-320-normal.png" />
+                  <image-hover src="images/readable/plate-320-hover.png" />
+                  <text-caption color="#ffffff" font-size="17" halign="center" font-weight="bold">The City Times</text-caption>
+                </Button>
+              </cell>
+              <cell row="10" col="2" halign="center" valign="center">
+                <Button name="CityLayers" width="320" height="34">
+                  <image src="images/readable/plate-320-normal.png" />
+                  <image-hover src="images/readable/plate-320-hover.png" />
+                  <text-caption color="#ffffff" font-size="17" halign="center" font-weight="bold">Map overlays</text-caption>
+                </Button>
               </cell>
               <cell row="11" col="1" halign="center" valign="center">
                 <Button name="RenameCity" width="320" height="34">

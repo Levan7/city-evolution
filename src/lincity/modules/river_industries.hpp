@@ -31,7 +31,7 @@ public:
   std::string status() const;
   int workingDays = 0, busy = 0, reserve = 0;
   bool operating = false;
-private:
+  int batchNeed(Commodity item) const;
   std::string operatingBlocker(int& drivers) const;
 };
 

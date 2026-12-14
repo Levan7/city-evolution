@@ -82,6 +82,10 @@ public:
     void event(const Event& event);
     /// Start drawing a district zone: the next left-button drag on the map selects its rectangle.
     void beginDistrictZone(int type);
+    static constexpr int layerCount=7;
+    static const char* layerName(int layer);
+    void chooseLayer(int layer);
+    void holidayClock(int elapsed);
     void beginCityPark();
     void cancelCityPark();
     bool inDistrictMode() const { return districtMode; }
@@ -134,7 +138,13 @@ private:
     std::vector<StreetActor> streetActors;
     std::unordered_multimap<int, size_t> streetActorsByTile;
     int lastAtmosphereTime = -1, trafficRefresh = 0;
+    bool festive=false;
+    int calendarCheck=0, santaWait=0, flightTime=-1;
+    unsigned holidaySeed=0;
+    void drawSleigh(Painter&);
+    int analysisLayer=0;
     void drawCityLife(Painter& painter);
+    void drawSeason(Painter&,MapPoint,MapPoint,int);
     struct AirportFlight {
         MapPoint departure, arrival;
         int delay;

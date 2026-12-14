@@ -111,6 +111,9 @@ void Organic_farm::update()
     if (max_foodprod < 30) //that could only matter if Fertiliy = 0
     {   max_foodprod = 30;}
 
+    const int harvest = CityEvolution::harvestPercent(world.total_time);
+    foodprod = std::max(30,foodprod*harvest/100);
+    max_foodprod = std::max(30,max_foodprod*harvest/100);
     if (commodityCount[STUFF_FOOD] + foodprod > MAX_ORG_FARM_FOOD)
     {   //we would produce too much so use less power, labor and water
         used_labor = used_labor * (MAX_ORG_FARM_FOOD - commodityCount[STUFF_FOOD]) / foodprod;

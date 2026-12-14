@@ -210,7 +210,8 @@ public:
     virtual void torch() override;
 
     int local_population;
-    int max_population;
+    int max_population, basePopulation;
+    void resizeHome();
     int desireability;
     bool hasElectricity() const { return poweredToday; }
     int powerNeeded() const;

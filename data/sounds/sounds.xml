@@ -11,6 +11,7 @@
     <sound file="ChurchBell.wav" />
     <sound file="RainAmbience.wav" />
     <sound file="Thunder.wav" />
+    <sound file="Santa.wav" />
 <!--
     <sound file="WindowClose.wav" />
     <sound file="WindowOpen.wav" />

@@ -33,13 +33,20 @@ int main() {
       service->update();
       require(!service->operating, "service operated without electricity");
     }
-    require(world->stats.income.service_revenue.acc == -125 && world->stats.income.goods_tax.acc == 0,
+    require(world->stats.income.service_revenue.acc == -180 && world->stats.income.goods_tax.acc == 0,
             "airport and circuit receipts posted to incorrect account");
+    auto* airport = world->map({10,10})->construction;
+    require(world->evolution.airportFare==5 && world->evolution.ticketsPerDay()==23,"air fare default");
+    world->evolution.airportFare = CityEvolution::maxAirportFare;
+    airport->commodityCount[STUFF_LOVOLT]=500;
+    airport->update();
+    require(world->evolution.ticketsPerDay()==6 && world->stats.income.service_revenue.acc==-300,
+      "expected six $20 tickets");
     const auto file = std::filesystem::temp_directory_path()/"ce-airport-check.scn.gz";
     world->save(file);
     auto loaded = World::load(file);
     std::filesystem::remove(file);
-    require(loaded->stats.income.service_revenue.acc == -125, "lost service receipts on reload");
+    require(loaded->stats.income.service_revenue.acc == -300 && loaded->evolution.airportFare==20, "lost service receipts on reload");
     require(loaded->map({10,10})->construction->constructionGroup == &airportConstructionGroup,
             "airport did not survive save/load");
     require(loaded->map({30,10})->construction->constructionGroup == &racingCircuitConstructionGroup,

@@ -1,5 +1,30 @@
 # Changelog
 
+## City Evolution — Preview 32
+
+### Mayor and council
+
+- Full autonomy now prioritizes missing basics ahead of plan expansion, considers distributable stock, builds near observed shortages and favors more attractive housing sites. Repeated reviews respect monthly limits.
+- Balance early farms, housing, ore and pottery. Let the Mayor start a timber chain when goods run short, consider offices and protect up to six months of operating losses in larger cities.
+- Count occupied household needs, actual market staffing and full batches at regional producers. Include office and police demand. Stop treating a port's export capacity as consumption.
+- Link urgent food, water, electricity and production problems to their map locations. Use current electricity delivery for City Hall coverage and include productive offices in its business count. Separate plan purchases from unrelated work in the five-year review.
+
+### Neighborhoods and city news
+
+- Homes, offices, cafes and food halls can gain or lose two levels after sustained changes in conditions. Upgrades add housing capacity, goods or service receipts and landscaped frontages. Query a building and press P to hold or resume its level.
+- City Hall now opens The City Times with local stories, links to affected sites, monthly finances, property highlights and a saved archive of 48 items.
+- Open Map overlays in City Hall or press L to cycle through land value, building levels, goods, labor, power and pollution. Press V to return to normal.
+
+### Seasons, holidays and transport
+
+- Four seasons change automatic weather, foliage accents and farm yields. Manual weather remains available.
+- From November 15 through January 1 on the local computer, look for festive lights, Santa and three reindeer. A quiet synthesized greeting plays during occasional flights.
+- Airport tickets range from $0 to $20. New cities start at $5. Saved prices and public transit limits remain unchanged. The Transport report estimates daily ticket demand per operating airport.
+
+### Testing
+
+- Exercise neighborhood growth, decline, preservation, staffing, port demand, calendar boundaries and fare persistence. Isolate temporary save files when running the save test concurrently. The UI check also opens the newspaper and overlays, tests the $20 cap and captures holiday artwork.
+
 ## City Evolution — Preview 31
 
 - Show the main menu while sound effects decode in the background. The game thread applies decoded sounds before playback and releases them after the loader stops.

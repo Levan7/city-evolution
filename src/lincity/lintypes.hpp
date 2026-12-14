@@ -148,6 +148,8 @@ public:
   std::array<int, STUFF_COUNT> commodityProd;     // production month-to-date
   std::array<int, STUFF_COUNT> commodityProdPrev; // production last month
   std::array<int, STUFF_COUNT> commodityMaxProd;  // max production
+  int development = 0, trend = 0;
+  bool preserved = false;
   std::array<int, STUFF_COUNT> commodityMaxCons;  // max consumption
   std::vector<Construction*> neighbors;       //adjacent for transport
   std::vector<Construction*> partners;        //remotely for markets

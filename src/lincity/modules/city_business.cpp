@@ -164,7 +164,7 @@ void CityBusiness::update() {
       consumeStuff(STUFF_GOODS, goods);
       produceStuff(STUFF_WASTE, recipe.waste);
       const int fare = world.evolution.airportFare;
-      const int tickets = (600 + world.evolution.visitorDemand * 4) / (10 + 4 * std::max(0, fare - 1));
+      const int tickets = world.evolution.ticketsPerDay();
       world.income(airport ? fare * tickets : park ? 20 : 45 + world.evolution.visitorDemand / 2, world.stats.income.service_revenue);
       if(!park && world.total_time % 10 == 0)
         world.map(point)->pollution += airport ? 2 : 1;
@@ -209,7 +209,7 @@ void CityBusiness::update() {
       consumeStuff(STUFF_LABOR,labor); consumeStuff(STUFF_WATER,water); consumeStuff(STUFF_LOVOLT,power);
       produceStuff(STUFF_WASTE,waste);
       if(tech) { consumeStuff(STUFF_STEEL,4); produceStuff(STUFF_GOODS,60); world.tech_level = std::min(MAX_TECH_LEVEL,world.tech_level+2); }
-      else { consumeStuff(STUFF_FOOD,food); consumeStuff(STUFF_GOODS,goods); world.income(cafe ? 12 : 22,world.stats.income.goods_tax); }
+      else { consumeStuff(STUFF_FOOD,food); consumeStuff(STUFF_GOODS,goods); world.income((cafe ? 12 : 22) + 2*development,world.stats.income.goods_tax); }
       operated = true;
     }
   }
@@ -251,7 +251,8 @@ void CityBusiness::report(Mps& mps, bool production) const {
   }
   else if(productionFor(constructionGroup->group).amount)
     mps.add_s(constructionGroup->group == GROUP_NUCLEAR_POWER ? "Needs workers and water" : "Needs labor, steel, water, power");
-  else mps.add_s("Needs homes, food, goods, labor, water, electricity.");
+  else mps.add_s(std::string(preserved?"Held L":"L") + std::to_string(1+development) + "  Land " +
+    std::to_string(world.evolution.valueAt(point)) + "  Needs homes");
   if(isWarehouseGroup(group) && group != GROUP_DELIVERY_HUB) {
     for(Commodity item : {STUFF_FOOD, STUFF_GOODS, STUFF_TIMBER, STUFF_GRAPES, STUFF_WINE,
                           STUFF_SPARKLING, STUFF_SPIRITS, STUFF_COMPUTERS})

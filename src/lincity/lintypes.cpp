@@ -208,6 +208,9 @@ void Construction::report_commodities(void) {
 }
 
 void Construction::save(xmlTextWriterPtr xmlWriter) const {
+  if(development) xmlTextWriterWriteElement(xmlWriter,(xmlStr)"development",xmlFormat<int>(development));
+  if(trend) xmlTextWriterWriteElement(xmlWriter,(xmlStr)"trend",xmlFormat<int>(trend));
+  if(preserved) xmlTextWriterWriteElement(xmlWriter,(xmlStr)"preserved",xmlFormat<int>(1));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"flags",
     xmlFormatHex(flags & ~VOLATILE_FLAGS));
   for(Commodity stuff = STUFF_INIT; stuff < STUFF_COUNT; stuff++) {
@@ -245,6 +248,13 @@ bool
 Construction::loadMember(xmlpp::TextReader& xmlReader, unsigned int ldsv_version
 ) {
   std::string name = xmlReader.get_name();
+  if(name == "development" || name == "trend" || name == "preserved") {
+    const int value = xmlParse<int>(xmlReader.read_inner_xml());
+    if(name == "development") development = std::clamp(value,0,2);
+    if(name == "trend") trend = std::clamp(value,-5,5);
+    if(name == "preserved") preserved = value == 1;
+    return true;
+  }
   Commodity stuff = commodityFromStandardName(
     xmlParse<std::string>(name).c_str());
   if(stuff != STUFF_COUNT) {

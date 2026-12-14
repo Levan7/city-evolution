@@ -150,7 +150,7 @@
         </TableLayout>
       </cell>
       <cell row="7" col="1" colspan="2">
-        <Paragraph name="TransitIntro" color="#edf0df" font-size="17">Adjust fares per trip. Higher fares reduce demand. Surface and metro fares are assessed monthly. Airports earn ticket revenue on operating days.</Paragraph>
+        <Paragraph name="TransitIntro" color="#edf0df" font-size="17">Higher fares reduce demand. Ground fares are assessed monthly. Flights cost $0 to $20 per ticket and earn revenue on operating days.</Paragraph>
       </cell>
       <cell row="8" col="1" colspan="2" halign="center" valign="center">
         <Button name="TransitView" width="720" height="36">

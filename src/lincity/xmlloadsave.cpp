@@ -323,6 +323,10 @@ World::load(const std::filesystem::path& filename) {
     if(auto* stop = dynamic_cast<TransitFacility*>(building))
       stop->active = stop->hasOperatingSupplies();
   world->transit.update(*world,false,true);
+  e.season = CityEvolution::seasonAt(world->total_time);
+  e.assessLand(*world);
+  e.mayorBuiltMonth=std::clamp(e.mayorBuiltMonth,0,6);
+  e.mayorRoadsMonth=std::clamp(e.mayorRoadsMonth,0,30);
   return world;
 }
 
@@ -382,6 +386,11 @@ static void saveGlobals(xmlTextWriterPtr xmlWriter, const World& world) {
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_mayorBudget", f(world.evolution.mayorBudget));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_mayorSpent", f(world.evolution.mayorSpent));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_mayorYear", f(world.evolution.mayorYear));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_lastPopulation", f(world.evolution.lastPopulation));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_lastEdition", f(world.evolution.lastEdition));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_mayorRoadsMonth", f(world.evolution.mayorRoadsMonth));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_mayorBuiltMonth", f(world.evolution.mayorBuiltMonth));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_autonomyMonth", f(world.evolution.autonomyMonth));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_districtX", f(world.evolution.districtX));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_districtY", f(world.evolution.districtY));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_mayorProjects", f(world.evolution.mayorProjects));
@@ -773,7 +782,7 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
     else if(xml_tag == "evolution_achievements") world.evolution.achievementFlags = p<int>(xmlReader.read_inner_xml()) & 7;
     else if(xml_tag == "evolution_weatherElapsed") world.evolution.weatherElapsed = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_weatherDuration") world.evolution.weatherDuration = p<int>(xmlReader.read_inner_xml());
-    else if(xml_tag == "evolution_airportFare") world.evolution.airportFare = std::clamp(p<int>(xmlReader.read_inner_xml()), 0, 10);
+    else if(xml_tag == "evolution_airportFare") world.evolution.airportFare = std::clamp(p<int>(xmlReader.read_inner_xml()), 0, CityEvolution::maxAirportFare);
     else if(xml_tag == "evolution_visualTime") world.evolution.visualTime = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_randomState") world.evolution.randomState = p<unsigned int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_approval") world.evolution.approval = p<int>(xmlReader.read_inner_xml());
@@ -791,13 +800,18 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
     else if(xml_tag == "evolution_mayorBudget") world.evolution.mayorBudget = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_mayorSpent") world.evolution.mayorSpent = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_mayorYear") world.evolution.mayorYear = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_lastPopulation") world.evolution.lastPopulation = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_lastEdition") world.evolution.lastEdition = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_mayorRoadsMonth") world.evolution.mayorRoadsMonth = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_mayorBuiltMonth") world.evolution.mayorBuiltMonth = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_autonomyMonth") world.evolution.autonomyMonth = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_districtX") world.evolution.districtX = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_districtY") world.evolution.districtY = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_mayorProjects") world.evolution.mayorProjects = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_mayorServices") world.evolution.mayorServices = p<bool>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_mayorParks") world.evolution.mayorParks = p<bool>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_mayorRoads") world.evolution.mayorRoads = p<bool>(xmlReader.read_inner_xml());
-    else if(xml_tag == "evolution_news") { if(world.evolution.news.size() < 8) world.evolution.news.push_back(xmlReader.read_string2().value_or("")); }
+    else if(xml_tag == "evolution_news") { if(world.evolution.news.size() < CityEvolution::newsLimit) world.evolution.news.push_back(xmlReader.read_string2().value_or("")); }
 
     else if(xml_tag == "rockets_launched")            world.rockets_launched = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "rockets_launched_success")    world.rockets_launched_success = p<int>(xmlReader.read_inner_xml());

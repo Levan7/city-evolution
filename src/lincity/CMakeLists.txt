@@ -7,6 +7,7 @@ add_library(lincity_lib  STATIC
   civic_services.cpp
   civic_services.hpp
   city_evolution.cpp
+  neighborhood.cpp
   freight.cpp
   transit.cpp
   transit.hpp

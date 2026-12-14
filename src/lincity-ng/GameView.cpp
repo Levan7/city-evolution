@@ -62,6 +62,8 @@
 #include "StartupLog.hpp"
 #include "Config.hpp"                     // for getConfig, Config
 #include "Dialog.hpp"                     // for blockingDialogIsOpen
+#include <ctime>
+#include "Sound.hpp"
 #include "Game.hpp"                       // for Game
 #include "MiniMap.hpp"                    // for MiniMap, getMiniMap
 #include "Mps.hpp"                        // for MpsMap
@@ -225,9 +227,9 @@ GameView::parse(xmlpp::TextReader& reader) {
 void
 GameView::setGame(Game *game) {
       this->game = game;
-    hideHigh=false; mapOverlay=overlayNone; updateBuildingViewIndicator(); setMapDirty();
+    hideHigh=false; analysisLayer=0; mapOverlay=overlayNone; updateBuildingViewIndicator(); setMapDirty();
   game->getMiniMap().mapChanged.connect([this](){
-    if(mapOverlay != overlayNone) {
+    if(mapOverlay != overlayNone || analysisLayer) {
       setDirty();
       setMapDirty();
     }
@@ -291,6 +293,7 @@ void GameView::buttonClicked( Button* button ){
         return;
     }
     if( name == "mapOverlay" ){
+        if(analysisLayer) { chooseLayer(0); return; }
         mapOverlay = (mapOverlay + 1) % (overlayMAX + 1);
         setDirty();
         setMapDirty();
@@ -952,7 +955,21 @@ GameView::event(const Event& event) {
       setDirty();
       setMapDirty();
     } break;
+    case SDL_SCANCODE_L:
+      chooseLayer((analysisLayer+1)%layerCount);
+      break;
+    case SDL_SCANCODE_P: {
+      auto* tile=game->getMpsMap().tile;
+      auto* c=tile ? tile->reportingConstruction : nullptr;
+      if(c && !c->isDead() && CityEvolution::develops(c->constructionGroup->group)) {
+        c->preserved=!c->preserved;
+        game->getMpsMap().refresh();
+        printStatusMessage(c->preserved ? "Building level preserved. P to resume." : "Building evolution resumed.");
+      } else printStatusMessage("Query a home, office, cafe or food hall first.");
+      break;
+    }
     case SDL_SCANCODE_V: {
+      if(analysisLayer) { chooseLayer(0); break; }
       mapOverlay = (mapOverlay+1)%(overlayMAX+1);
       setDirty();
       setMapDirty();
@@ -1164,6 +1181,26 @@ bool GameView::inCity( MapPoint tile )
 /*
  * Draw MiniMapOverlay for tile.
  */
+const char* GameView::layerName(int layer) {
+  static constexpr const char* names[layerCount]={
+    "Normal view","Land value • red below 45, green 60+",
+    "Development • red L1, yellow L2, green L3",
+    "Goods • red below target, green supplied",
+    "Labor • red below target, green staffed",
+    "Power • red homes without electricity",
+    "Pollution • green below 50, red at 200+"
+  };
+  return names[std::clamp(layer,0,layerCount-1)];
+}
+void GameView::chooseLayer(int layer) {
+  analysisLayer=std::clamp(layer,0,layerCount-1);
+  if(analysisLayer) getWorld().evolution.assessLand(getWorld());
+  mapOverlay=overlayNone;
+  printStatusMessage(layerName(analysisLayer));
+  setMapDirty();
+  setDirty();
+}
+
 void GameView::drawOverlay(Painter& painter, const MapPoint &tile){
     Color black;
     black.parse("black");
@@ -1174,6 +1211,34 @@ void GameView::drawOverlay(Painter& painter, const MapPoint &tile){
     tileOnScreenPoint.x = tileOnScreenPoint.x - ( tileWidth / 2);
     tileOnScreenPoint.y -= tileHeight;
     tilerect.move( tileOnScreenPoint );
+    if(analysisLayer) {
+      if(!inCity(tile)) return;
+      auto* t=getWorld().map(tile);
+      auto* c=t->reportingConstruction;
+      int band=0;
+      if(analysisLayer==1) {
+        const int score=getWorld().evolution.valueAt(tile);
+        if(t->is_water()) return;
+        band=score<45?0:score<60?1:2;
+      } else if(analysisLayer==6) band=t->pollution>=200?0:t->pollution>=50?1:2;
+      else if(!c || c->isDead()) return;
+      else if(analysisLayer==2) {
+        if(!CityEvolution::develops(c->constructionGroup->group)) return;
+        band=c->development;
+      } else if(analysisLayer==5) {
+        auto* home=dynamic_cast<Residence*>(c);
+        if(!home || !home->local_population) return;
+        band=home->hasElectricity()?2:0;
+      } else {
+        auto item=analysisLayer==3?STUFF_GOODS:STUFF_LABOR;
+        const int need=CityEvolution::dailyNeed(*c,item);
+        if(need<=0) return;
+        band=c->commodityCount[item]>=need?2:0;
+      }
+      painter.setFillColor(band==0?Color(242,64,67,164):band==1?Color(248,188,57,119):Color(52,215,145,129));
+      fillDiamond(painter,tilerect);
+      return;
+    }
     //Outside of the Map gets Black overlay
     if( !inCity( tile ) ) {
             painter.setFillColor( black );
@@ -1512,6 +1577,7 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
           auto* parent=getWorld().map(upperLeft)->reportingConstruction;
           if(parent){auto stock=buildingStockVisual(*parent);if(stock.kind>=0&&stock.level>0){const char* kinds[]={"food","goods","ore","coal"};auto tx=texture_manager->load(std::string("images/activity/")+kinds[stock.kind]+"-"+std::to_string(stock.level)+".png");auto p=getScreenPoint(lowerRightTile)-Vector2(tileWidth*.60f,tileHeight*.48f);int dark=getWorld().evolution.darkness();tx->setLighting(255-dark*148/1000,255-dark*136/1000,255-dark*113/1000);painter.drawStretchTexture(tx,Rect2D(p.x-25*zoom,p.y-47*zoom,p.x+25*zoom,p.y+3*zoom));tx->setLighting(255,255,255);}}
         }
+        if(!hideHigh && !analysisLayer) drawSeason(painter,upperLeft,lowerRightTile,cstgrp->group);
         // Static details follow their building visibility.
         if(!hideHigh && mapOverlay != overlayOnly &&
           (cstgrp->group==GROUP_ORGANIC_FARM || cstgrp->group==GROUP_WAREHOUSE || cstgrp->group==GROUP_MARKET)) {
@@ -1690,7 +1756,7 @@ void GameView::draw(Painter& painter)
           drawTile(painter, currentTile);
         }
       }
-      if(mapOverlay != overlayNone) {
+      if(analysisLayer || mapOverlay != overlayNone) {
         for(int k = 0; k <= 2 * (lowerLeftTile.y - upperLeftTile.y); k++)
         for(int i = 0; i <= upperRightTile.x - upperLeftTile.x; i++) {
           currentTile.x = upperLeftTile.x + i + k / 2 + k % 2;
@@ -1758,6 +1824,7 @@ void GameView::draw(Painter& painter)
         }
       }
       drawTransit(painter,1);drawEmergencyActors(painter);drawCityLife(painter);drawRiverTraffic(painter);drawAirportFlights(painter);drawCircuitRaces(painter);
+      if(flightTime>=0) drawSleigh(painter);
       if(getWorld().evolution.darkness()>50)for(auto*c:getWorld().map.constructions){int g=c->constructionGroup->group;if(g==GROUP_ROAD||g==GROUP_TRACK||g==GROUP_ROAD_BRIDGE||g==GROUP_TRACK_BRIDGE)drawStreetLamps(painter,c->point);}
     }
 
@@ -2655,6 +2722,119 @@ void GameView::drawCircuitRaces(Painter& painter) {
       painter.fillPolygon(6,chassis);
       painter.setLineColor(Color(31,39,45));
       painter.drawLine(location-side*2, location+side*2);
+    }
+  }
+}
+
+// PC calendar only. This cosmetic clock and its RNG never advance the simulation.
+void GameView::holidayClock(int elapsed) {
+  calendarCheck-=elapsed;
+  if(calendarCheck<=0) {
+    calendarCheck=30000;
+    const auto now=std::time(nullptr);
+    const auto* local=std::localtime(&now);
+    festive=local && CityEvolution::holiday(local->tm_mon+1,local->tm_mday);
+    if(!festive) { flightTime=-1; santaWait=0; return; }
+    if(!holidaySeed) holidaySeed=static_cast<unsigned>(now)^static_cast<unsigned>(SDL_GetTicks());
+    if(!santaWait) santaWait=20000+holidaySeed%40001;
+  }
+  if(!festive) return;
+  if(flightTime>=0) {
+    flightTime+=elapsed;
+    if(flightTime>=16500) flightTime=-1;
+  } else if((santaWait-=elapsed)<=0) {
+    holidaySeed=holidaySeed*1664525u+1013904223u;
+    santaWait=150000+holidaySeed%210001;
+    flightTime=0;
+    getSound()->playSound("Santa",.32f);
+  }
+}
+
+void GameView::drawSeason(Painter& painter,MapPoint origin,MapPoint front,int group) {
+  const bool tree=group==GROUP_TREE || group==GROUP_TREE2 || group==GROUP_TREE3;
+  const bool park=group==GROUP_CITY_PARK || group==GROUP_PARKLAND;
+  const bool building=CityEvolution::develops(group);
+  if(!tree && !park && !building) return;
+  const auto& e=getWorld().evolution;
+  const int seed=origin.x*37+origin.y*19;
+  const auto base=getScreenPoint(front);
+  auto box=[&](float x,float y,float w,float h,Color color) {
+    painter.setFillColor(color);
+    painter.fillRectangle(Rect2D(base.x+x*zoom,base.y+y*zoom,
+      base.x+(x+w)*zoom,base.y+(y+h)*zoom));
+  };
+  if((tree || park) && e.season!=2 && zoom>=.45f && seed%3!=0) {
+    const Color leaves[]={Color(242,250,255,195),Color(255,202,205,178),
+                          Color(0,0,0,0),Color(235,128,42,204)};
+    for(int i=0;i<8;++i) {
+      const float dx=(seed+i*13)%27-13;
+      const float dy=(seed*3+i*11)%16;
+      box(dx,-34+dy,3,2,leaves[e.season]);
+      if(e.season!=1) box(dx-1,-33+dy,5,2,leaves[e.season]);
+    }
+  }
+  auto* c=getWorld().map(origin)->reportingConstruction;
+  if(building && c && c->development) {
+    // One landscaped frontage per level. Preserve the original footprint.
+    for(int side=0;side<c->development;++side) {
+      for(int i=0;i<6;++i) {
+        const float x=(side?1:-1)*(7+4*i), y=-10-2*i;
+        box(x,y,5,4,Color(49,74,40));
+        box(x,y-2,5,3,Color(105,152,53));
+        box(x+1,y-3,2,2,side?Color(244,108,91):Color(255,221,105));
+      }
+    }
+  }
+  if(!festive || (!building && !park && seed%19)) return;
+  const Color lights[]={Color(255,73,62),Color(255,223,108),Color(52,242,168),Color(142,212,255)};
+  if(tree || park) {
+    for(int i=0;i<4;++i) {
+      box(-2-i*2,-40+5*i,5+4*i,6,Color(26,95,71));
+      for(int j=-i;j<=i;j+=2) box(j*2,-39+5*i,2,2,lights[(seed+i+j)%4]);
+    }
+    box(-1,-45,3,7,lights[1]); box(-3,-43,7,3,lights[1]);
+  } else {
+    for(int i=-5;i<=5;++i) {
+      float y=-20-std::abs(i)*2.4f;
+      box(i*5-1,y,5,1,Color(45,82,51));
+      box(i*5-2,y-1,5,5,Color(255,213,98,58));
+      box(i*5-1,y,3,3,lights[(seed+i+8)%4]);
+    }
+  }
+}
+
+void GameView::drawSleigh(Painter& painter) {
+  const float t=flightTime/16500.f;
+  const float scale=std::clamp(getWidth()/760.f,1.5f,3.f);
+  const float x=t*(getWidth()+125*scale)-120*scale;
+  const float y=getHeight()*(.18f+(holidaySeed%21)*.01f-.10f*std::sin(t*3.14159f))
+                +5*std::sin(t*38);
+  auto box=[&](float a,float b,float w,float h,Color color) {
+    painter.setFillColor(color);
+    painter.fillRectangle(Rect2D(x+a*scale,y+b*scale,x+(a+w)*scale,y+(b+h)*scale));
+  };
+  const Color gold(255,205,84), red{195,36,42}, white{255,248,228}, brown(119,66,40);
+  for(int i=0;i<14;++i) box(-i*2,14+std::sin(t*48+i)*2,1,1,Color(255,225,145,240-i*16));
+  // Curved runners, sack, fur trim, face, beard and floppy hat.
+  box(1,16,25,1,gold); box(26,14,2,2,gold);
+  box(6,13,2,3,gold); box(20,13,2,3,gold);
+  box(1,4,9,7,brown); box(3,2,4,3,gold);
+  box(9,5,8,7,red); box(10,0,6,6,white); box(12,0,5,3,Color(248,176,119));
+  box(15,1,1,1,brown); box(15,3,3,3,white); box(12,5,4,2,white);
+  box(9,-2,8,2,white); box(9,-4,7,2,red); box(7,-5,6,2,red); box(6,-4,2,2,white);
+  box(0,8,24,2,gold); box(2,10,21,4,red); box(5,14,15,1,gold);
+  box(0,6,3,3,red); box(23,6,3,5,red); box(22,5,4,1,gold);
+  for(int k=0;k<3;++k) {
+    const float a=31+19*k, b=8-3*k+std::sin(t*95+k)*1.6f;
+    const int stride=std::sin(t*95+k)>0?1:-1;
+    box(a-9,b+2,20,1,gold);
+    box(a,b,11,4,brown); box(a+8,b-4,3,7,brown); box(a+9,b-5,6,3,brown);
+    box(a+12,b-5,1,1,white); box(a+15,b-4,2,2,k==2?red:brown);
+    box(a+9,b-9,1,5,gold); box(a+6,b-7,4,1,gold); box(a+6,b-9,1,3,gold);
+    box(a+8,b-1,4,1,red); box(a-1,b-1,2,2,white);
+    for(int j:{1,8}) {
+      box(a+j,b+3,2,3,brown);
+      box(a+j+(j==1?-stride:stride)*2,b+5,3,1,brown);
     }
   }
 }

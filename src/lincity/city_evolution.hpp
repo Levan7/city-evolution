@@ -7,6 +7,7 @@
 #include <vector>
 #include "MapPoint.hpp"
 class World;
+class Construction;
 class ConstructionGroup;
 // One plain-language message from a city advisor. severity: 0 note, 1 warning, 2 urgent.
 struct Advice {
@@ -146,7 +147,11 @@ struct CityEvolution {
   int weatherElapsed = 0;
   int weatherDuration = 240000;
   int visualTime = 0;
-  int airportFare = 1;
+  static constexpr int maxAirportFare = 20;
+  int airportFare = 5;
+  int ticketsPerDay() const {
+    return (600+visitorDemand*4)/(10+4*std::max(0,airportFare-1));
+  }
   unsigned int randomState = 173831;
   static constexpr int BaseTaxLimit = 30, MaxTaxLimit = 70;
   int incomeTaxLimit = BaseTaxLimit;
@@ -162,7 +167,24 @@ struct CityEvolution {
   bool mayorServices = true, mayorParks = true, mayorRoads = false;
   std::string mayorReport = "Advice only: no spending authority granted.";
   void runMayor(World& world);
+  static constexpr size_t newsLimit = 48;
   std::vector<std::string> news;
+  std::vector<unsigned char> land;
+  int landSide = 0, season = 0, lastPopulation = -1;
+  int autonomyMonth = -1, lastEdition = -1;
+  static constexpr bool holiday(int month, int day) {
+    return (month == 11 && day >= 15) || month == 12 || (month == 1 && day == 1);
+  }
+  static int seasonAt(int days);
+  static const char* seasonName(int index);
+  static int harvestPercent(int days);
+  static int dailyNeed(const Construction& c, int item);
+  static bool develops(int group);
+  static std::string supplyBlock(const Construction& c);
+  int valueAt(MapPoint p) const;
+  void assessLand(World& w);
+  void developCity(World& w);
+  void publish(World& w);
   unsigned int random() { randomState ^= randomState << 13; randomState ^= randomState >> 17; randomState ^= randomState << 5; return randomState; }
   void advance(int milliseconds) {
     milliseconds = std::clamp(milliseconds, 0, 250);
@@ -178,7 +200,10 @@ struct CityEvolution {
     if(weatherElapsed >= weatherDuration) {
       weatherElapsed -= weatherDuration;
       int roll = random()%100;
-      weather = roll < 43 ? 0 : roll < 68 ? 1 : roll < 88 ? 2 : roll < 95 ? 3 : 4;
+      // Winter snow, spring showers, brighter summers and stormy autumns.
+      static constexpr int clear[] = {28, 34, 65, 35}, cloud[] = {54, 57, 84, 63};
+      weather = roll < clear[season] ? 0 : roll < cloud[season] ? 1 :
+        (season == 0 && roll >= 68) ? 4 : roll < (season == 3 ? 88 : 94) ? 2 : 3;
       weatherDuration = 180000 + random()%300001;
     }
   }
@@ -201,7 +226,7 @@ struct CityEvolution {
   }
   void headline(const std::string& text) {
     news.insert(news.begin(), text);
-    if(news.size() > 8) news.resize(8);
+    if(news.size() > newsLimit) news.resize(newsLimit);
   }
   void updateWorkforce(World& world);
   void updateCity(World& world);

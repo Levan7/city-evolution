@@ -32,31 +32,57 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
  const int gridX=(x0+x1)/2,gridY=(y0+y1)/2;
  auto corridor=[&](int x,int y){return (x-gridX+6*n)%6==0||(y-gridY+6*n)%6==0;};
  std::map<int,int> count;int pop=0,capacity=0,homes=0,ax=0,ay=0,jams=0,unpowered=0,employed=0,unfed=0;long long food=0,goods=0,labor=0,ore=0,coal=0;std::vector<Construction*> existing;
+ MapPoint supplies(-1,-1), jobs(-1,-1), outage(-1,-1), hunger(-1,-1);
+ int blockedWorkshops=0, shortWater=0, occupied=0;
  int goodsShort=0, laborShort=0, fishingSupply=0;
  std::array<long long, STUFF_COUNT> stocks{};
  for(auto*c:w.map.constructions){auto p=c->point;if(!inside(p.x,p.y))continue;existing.push_back(c);int g=c->constructionGroup->group;++count[g];
   if(c->isDead() || (c->flags & FLAG_EVACUATE)) { existing.pop_back(); --count[g]; continue; }
-  const int goodsNeed = c->commodityMaxCons[STUFF_GOODS] / NUMOF_DAYS_IN_MONTH;
-  const int laborNeed = c->commodityMaxCons[STUFF_LABOR] / NUMOF_DAYS_IN_MONTH;
+  const int goodsNeed = dailyNeed(*c, STUFF_GOODS);
+  const int laborNeed = dailyNeed(*c, STUFF_LABOR);
+  if(goodsNeed>c->commodityCount[STUFF_GOODS]) supplies=p;
+  if(laborNeed>c->commodityCount[STUFF_LABOR]) jobs=p;
+  if(c->constructionGroup->commodityRuleCount[STUFF_GOODS].give &&
+     !c->constructionGroup->commodityRuleCount[STUFF_GOODS].take &&
+     !supplyBlock(*c).empty()) ++blockedWorkshops;
   goodsShort += goodsNeed > 0 && c->commodityCount[STUFF_GOODS] < goodsNeed;
   laborShort += laborNeed > 0 && c->commodityCount[STUFF_LABOR] < laborNeed;
   for(auto item : freightCommodities)
     if(c->localTradeRule(item).give) stocks[item] += c->commodityCount[item];
   if(g == GROUP_FISHERY && (c->commodityProd[STUFF_FOOD] > 0 || c->commodityProdPrev[STUFF_FOOD] > 0)) ++fishingSupply;
-  food+=c->commodityCount[STUFF_FOOD];goods+=c->commodityCount[STUFF_GOODS];labor+=c->commodityCount[STUFF_LABOR];ore+=c->commodityCount[STUFF_ORE];coal+=c->commodityCount[STUFF_COAL];
-  if(GROUP_IS_RESIDENCE(g)){auto*r=static_cast<Residence*>(c);pop+=r->local_population;capacity+=r->max_population;++homes;unpowered+=!(c->flags&FLAG_HAD_POWER);employed+=bool(c->flags&FLAG_EMPLOYED);unfed+=!(c->flags&FLAG_FED);ax+=p.x;ay+=p.y;}
+  // Consumers cannot redistribute their private reserves.
+  auto offered = [&](Commodity item) {
+    return c->localTradeRule(item).give ? std::max(0,c->commodityCount[item]-dailyNeed(*c,item)) : 0;
+  };
+  food+=offered(STUFF_FOOD); goods+=offered(STUFF_GOODS);
+  labor+=offered(STUFF_LABOR); ore+=offered(STUFF_ORE); coal+=offered(STUFF_COAL);
+  if(GROUP_IS_RESIDENCE(g)){auto*r=static_cast<Residence*>(c);pop+=r->local_population;capacity+=r->max_population;++homes;if(r->local_population>0) {
+    ++occupied;
+    if(!r->hasElectricity()) { ++unpowered; outage=p; }
+    employed+=bool(c->flags&FLAG_EMPLOYED);
+    if(!(c->flags&FLAG_FED)) {
+      ++unfed; hunger=p;
+      shortWater+=c->commodityCount[STUFF_WATER]<r->local_population;
+    }
+  }
+  ax+=p.x;ay+=p.y;}
   if(auto*t=dynamic_cast<Transport*>(c))for(int k=0;k<STUFF_COUNT;++k)if(t->constructionGroup->commodityRuleCount[k].maxload>0&&t->trafficCount[k]*100LL/t->constructionGroup->commodityRuleCount[k].maxload>80){++jams;break;}
  }
  MapPoint anchor(homes?ax/homes:(x0+x1)/2,homes?ay/homes:(y0+y1)/2);
  // Full control replaces the limited mayor's fixed $25k lock, but never spends cash it lacks.
  const int reserve=pop<1000?std::min(1000,std::max(0,w.total_money/10)):std::min(w.civic.reserve,std::max(1000,w.total_money/5));
- const int available=std::max(0,w.total_money-reserve);
+ // Where recurring expenses exceed receipts, keep six months of runway
+ // before committing to expansion. Never add credit to the construction budget.
+ const auto budget=w.civic.monthlyFiscal(w);
+ const int buffer=pop>=700 ? int(std::clamp(6LL*(budget.operating-budget.revenue),0LL,50000LL)) : 0;
+ const int protectedCash=std::max(reserve,buffer);
+ const int available=w.total_money>protectedCash ? w.total_money-protectedCash : 0;
  auto& road=w.tech_level>=roadConstructionGroup.tech?roadConstructionGroup:trackConstructionGroup;
  Message::ptr message;
  allowRoad &= mayorRoads && road.can_build(w,message);
  auto account=[&](int before,ConstructionGroup& g,MapPoint p,const std::string& why,int roads){int spent=std::max(0,before-w.total_money);mayorSpent+=spent;++mayorProjects;mayorRoadsMonth+=roads;report="Built "+g.name+" at "+std::to_string(p.x)+","+std::to_string(p.y)+" ($"+std::to_string(spent)+"): "+why+".";if(g.group!=GROUP_TRACK&&g.group!=GROUP_ROAD)headline("Mayor: "+report);};
  if(!allowBuilding&&!allowRoad){report="Monthly construction allowance used.";return 0;}
- if(available<road.getCosts(w)){report="Waiting for revenue: $"+std::to_string(w.total_money)+" treasury, $"+std::to_string(reserve)+" adaptive reserve. No borrowing or free funds.";return 0;}
+ if(available<road.getCosts(w)){report="Waiting for revenue: $"+std::to_string(w.total_money)+" treasury, $"+std::to_string(protectedCash)+" adaptive reserve. No borrowing or free funds.";return 0;}
  // One reusable route field per decision; trees are buildable terrain, buildings are obstacles.
  std::vector<int> dist(n*n,inf),parent(n*n,-1);using Node=std::pair<int,int>;std::priority_queue<Node,std::vector<Node>,std::greater<Node>> q;
  int roadsFound=0;
@@ -117,7 +143,7 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
          const auto item = priorities[i];
          const auto rule = building->localTradeRule(item);
          const int stock = building->commodityCount[item];
-         const int dailyUse = building->commodityMaxCons[item] / NUMOF_DAYS_IN_MONTH;
+         const int dailyUse = dailyNeed(*building,item);
          if(rule.give) balance[label].stock[i] += std::max(0, stock - 2 * dailyUse);
          if(rule.take) balance[label].shortage[i] += std::max(0, dailyUse - stock);
        }
@@ -176,8 +202,10 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
  const int farms=count[GROUP_ORGANIC_FARM]+fishingSupply,markets=count[GROUP_MARKET],communes=count[GROUP_COMMUNE];
  ConstructionGroup* planBuilding = nullptr;
  std::string planReason;
- if(mayorSpent < planBudgetYear && planNextBuild(w, planBuilding, planReason) && planBuilding)
-  needs.push_back({planBuilding, planReason, true});
+ // mayorSpent is reset every calendar year. planSpent is cumulative
+ // across the entire five-year term and belongs only in the plan review.
+ const bool strained=occupied>0 && laborShort>=std::max(3,occupied/2) && labor<pop/3;
+ const bool expandGoods=!strained && blockedWorkshops==0;
  const int workshops=count[GROUP_POTTERY]+count[GROUP_MILL]+count[GROUP_BLACKSMITH]+count[GROUP_INDUSTRY_L]
    + count[GROUP_SAWMILL]+count[GROUP_JEWELRY]+count[GROUP_OIL_REFINERY];
  want(!count[GROUP_WATERWELL],waterwellConstructionGroup,"establish clean water");
@@ -189,16 +217,30 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
  regional(pop >= 70 && food < pop*3LL && !farms, GROUP_FISHERY, "supply food from a usable waterfront");
  want(!farms,organic_farmConstructionGroup,"establish food production");
  want(!markets,marketConstructionGroup,"distribute food, water, labor and goods");
- ConstructionGroup& starterHome=homes%3==0?residenceLLConstructionGroup:homes%3==1?residenceMLConstructionGroup:residenceHLConstructionGroup;
+ // Prefer denser starter homes once food, access and cash are secure.
+ // A small treasury must still be able to afford the first street and well.
+ const bool stable=farms && markets && available>30000 && unfed*3<=occupied;
+ ConstructionGroup& starterHome=stable && (homes%3==1 || (pop>500 && unpowered==0))
+   ? residenceHLConstructionGroup : available>15000 ? residenceMLConstructionGroup : residenceLLConstructionGroup;
  want(homes<4 || (pop>0 && w.people_pool>20 && capacity-pop < std::max(25,pop/4)),starterHome,"provide starter housing for arriving residents");
+ want(shortWater>0 && count[GROUP_WATERWELL]<std::max(2,homes/5),waterwellConstructionGroup,
+   "restore water near occupied homes before adding farms");
+ want(unfed && food>pop*3LL && markets<std::max(2,homes/6),marketConstructionGroup,
+   "bring food already in stock closer to hungry households");
+ want(laborShort>=3 && capacity-pop<std::max(20,pop/8) && farms && markets,
+   starterHome,"build near employers that cannot fill shifts");
+ if(!unfed && !strained && mayorSpent < planBudgetYear && planNextBuild(w, planBuilding, planReason) && planBuilding)
+   needs.push_back({planBuilding, planReason, true});
+ want(pop>160 && labor>pop && goodsShort && communes<std::min(6,2*count[GROUP_POTTERY]) &&
+   (ore<100 || blockedWorkshops),communeConstructionGroup,"replace missing ore for idle potteries");
  want(communes<2,communeConstructionGroup,"supply renewable coal and ore before factories");
  want(!workshops,potteryConstructionGroup,"provide early jobs and locally produced goods");
  // No repeated farm spam if labor is missing; add capacity as actual population rises.
- want(farms<std::max(2,(pop+249)/250) && pop>=100 &&
-   (food<pop*8LL || unfed*3>homes),organic_farmConstructionGroup,
-   "expand food production when households are short of food");
+ want(farms<std::max(2,(pop+109)/110) && pop>=100 &&
+   (food<pop*8LL || unfed*3>homes || (labor>200 && !strained && pop>=120 && (unpowered || farms==1))),organic_farmConstructionGroup,
+   "protect food supply against seasonal shortfalls");
  want(count[GROUP_WATERWELL]<std::max(1,homes/6),waterwellConstructionGroup,"extend water capacity");
- want(pop>80&&goods<pop*2LL&&workshops<std::max(2,pop/220)&&ore>40&&coal>20,potteryConstructionGroup,"goods shortage with raw materials available");
+ want(expandGoods&&pop>80&&goods<pop*2LL&&workshops<std::max(2,(pop+109)/110)&&ore>40&&coal>20,potteryConstructionGroup,"goods shortage with raw materials available");
  want(pop>50&&goods>100&&!count[GROUP_CHURCH],churchConstructionGroup,"support wellbeing and informal learning while formal education unlocks");
  want(mayorServices&&homes>=4&&goods>100&&!count[GROUP_SCHOOL],schoolConstructionGroup,"train workers once essentials are supplied");
  const int generators = count[GROUP_WINDMILL] + count[GROUP_WIND_POWER]
@@ -214,43 +256,49 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
    "deliver locally stocked goods to nearby consumers");
  want(goodsShort >= 2 && goods > pop && freightHubs < std::max(1, homes/10),
    warehouseConstructionGroup, "move existing goods to buildings short of supplies");
- want(goodsShort >= 2 && goods < pop && count[GROUP_MILL] < std::max(1, pop/1200)
+ want(expandGoods && goodsShort >= 2 && goods < pop && count[GROUP_MILL] < std::max(1, pop/1200)
    && food > 10LL*pop && coal > 40, millConstructionGroup, "turn surplus food into locally needed goods");
- want(laborShort >= 3 && capacity-pop < std::max(20,pop/8) && farms && markets,
-   starterHome, "provide housing when nearby workplaces have labor shortages");
+ want(expandGoods && goodsShort>1 && goods<pop && unpowered==0 && pop>500 && labor>50 &&
+   !count[67] && !count[68] && !count[69], glassOfficeGroup,
+   "use educated workers and reliable power to supply goods without ore");
  want(mayorServices && approval < 55 && goods > pop && homes >= 8 && !count[GROUP_FOODHALL],
    foodHallConstructionGroup, "provide a neighborhood amenity while approval is low");
  const bool crowded = capacity > 0 && pop*100/capacity > 65;
  const bool growingNeighborhood = pop >= 120 && homes < std::min(8,1+pop/30) && unfed*3 <= homes;
- want(farms && markets && (crowded || growingNeighborhood ||
+ want(farms && markets && unfed*3<=occupied && employed*3>=occupied*2 && (crowded || growingNeighborhood ||
    (pop>150 && homes<8 && w.people_pool>20)), starterHome,
    "expand housing as the settlement grows");
  want(markets<std::max(2,homes/8) && pop>=120 &&
-   (unfed*3>homes || employed*2<homes || homes>=10),marketConstructionGroup,
+   (unfed*3>homes || employed*2<occupied || homes>=10),marketConstructionGroup,
    "extend neighborhood supply and labor distribution");
  want(mayorServices&&pop>250&&!count[GROUP_FIRESTATION],fireStationConstructionGroup,"provide fire response");
  want(mayorServices&&pop>300&&!count[GROUP_HEALTH],healthCentreConstructionGroup,"provide healthcare");
  want(mayorServices&&pop>400&&!count[GROUP_POLICE]&&w.civic.crime>30,policeGroup,"provide police response");
- want(mayorServices&&pop>400&&count[GROUP_SCHOOL]<std::max(pop>=500 ? 4 : 2,pop/500)&&goods>pop,schoolConstructionGroup,"expand education with funded supplies");
+ want(mayorServices&&pop>400&&count[GROUP_SCHOOL]<std::max(pop>=800 ? 4 : 2,pop/500)&&goods>pop && available>50000,schoolConstructionGroup,"expand education with funded supplies");
  want(mayorServices&&pop>500&&workshops>1&&goods>pop&&!count[GROUP_UNIVERSITY],universityConstructionGroup,"train engineers for industry");
- want(pop>400&&goods<pop*3LL&&ore>200&&coal>100&&count[GROUP_INDUSTRY_L]<std::max(1,pop/900),industryLightConstructionGroup,"productive jobs with raw materials already present");
+ want(expandGoods&&pop>400&&goods<pop*3LL&&ore>200&&coal>100&&count[GROUP_INDUSTRY_L]<std::max(1,pop/900),industryLightConstructionGroup,"productive jobs with raw materials already present");
  want(mayorParks && pop>=140 && count[GROUP_PARKLAND]+count[GROUP_CITY_PARK]<std::max(1,homes/12),
    parklandConstructionGroup,"add green space to growing neighborhoods");
  want(pop>700&&goods>pop&&!count[GROUP_CHURCH],churchConstructionGroup,"support neighborhood wellbeing");
- want(mayorServices && pop>200 && (jams>2 || employed*2<homes) &&
+ want(mayorServices && pop>200 && (jams>2 || (jobs.x>=0 && employed*2<occupied)) &&
    count[GROUP_BUS_STOP]+count[GROUP_BUS_TERMINAL]<std::max(2,homes/7),
    busStopGroup,"connect housing and jobs on busy streets");
  want(mayorServices && pop>300 && markets>=2 && !freightHubs &&
    (ore>500 || goods>500),warehouseConstructionGroup,"move surplus freight between neighborhoods");
- want(pop>=100 && employed*2<homes && ore>40 && coal>20 &&
-   workshops<std::max(2,homes/4),potteryConstructionGroup,"add jobs where housing lacks work");
+ want(expandGoods && pop>=100 && employed<occupied && ore>40 && coal>20 &&
+   workshops<std::max(2,pop/90),potteryConstructionGroup,"add jobs where housing lacks work");
  want(pop>=110 && goods>pop && !count[GROUP_CAFE],cafeConstructionGroup,
    "add a neighborhood employer and amenity");
  want(pop>1000&&engineers>=20&&technicians>=10&&goods>pop&&!count[GROUP_TECH_CAMPUS],techCampusConstructionGroup,"use the trained workforce for higher value jobs");
  want(pop>1000&&pop*100/std::max(1,capacity)>80&&w.total_money>150000,ivoryTowerGroup,"add high density housing where demand is strong");
  // Regional facilities need a local buyer, operating input or an identifiable civic need.
- const bool supplyReady = pop >= 200 && labor > 100 && unfed * 3 <= homes;
+ const bool supplyReady = !strained && pop >= 200 && labor > 100 && unfed * 3 <= homes;
  const bool gridReady = highVoltage && unpowered * 3 <= homes;
+ // A sawmill needs timber but the old farm rule waited for an existing
+ // sawmill. Bootstrap only when the second link is unlocked and affordable.
+ regional(supplyReady && goodsShort>=2 && w.tech_level>=3*MAX_TECH_LEVEL/100 &&
+   available>=20000 && !count[GROUP_SAWMILL] && stocks[STUFF_TIMBER]<32,
+   GROUP_WOOD_FARM,"grow timber for local goods production");
  regional(supplyReady && goodsShort >= 2 && stocks[STUFF_TIMBER] >= 32, GROUP_SAWMILL, "turn available timber into goods");
  regional(supplyReady && count[GROUP_SAWMILL] && stocks[STUFF_TIMBER] < 32, GROUP_WOOD_FARM, "feed a timber shortage at the sawmill");
  regional(supplyReady && goodsShort >= 2 && stocks[STUFF_GOLD] >= 12, GROUP_JEWELRY, "turn available gold into goods");
@@ -303,9 +351,15 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
    }
    continue;
   }
+  // Route short connections towards observed demand, bounded by the player's zone.
+  MapPoint target=anchor;
+  if(jobs.x>=0 && GROUP_IS_RESIDENCE(g.group)) target=jobs;
+  if(hunger.x>=0 && (g.group==GROUP_WATERWELL || g.group==GROUP_MARKET)) target=hunger;
+  if(supplies.x>=0 && (isWarehouseGroup(g.group) || g.group==GROUP_DELIVERY_HUB)) target=supplies;
+  if(outage.x>=0 && (g.group==GROUP_WINDMILL || g.group==GROUP_SUBSTATION)) target=outage;
   MapPoint best(-1,-1);std::vector<MapPoint> bestRoute;int bestScore=inf;
   for(int y=y0;y+g.size<=y1;++y)for(int x=x0;x+g.size<=x1;++x){
-   const int distance = std::abs(x-anchor.x)+std::abs(y-anchor.y);
+   const int distance = std::abs(x-target.x)+std::abs(y-target.y);
    if(distance*2 > bestScore) continue;
    MapPoint p(x,y);bool clear=true;int dry=0, roadReserve=0;
    for(int j=0;j<g.size&&clear;++j)for(int i=0;i<g.size;++i){auto*t=w.map(p.e(i).s(j));if(!t->is_bare()||t->reportingConstruction){clear=false;break;}dry+=!(t->flags&FLAG_HAS_UNDERGROUND_WATER);roadReserve+=corridor(x+i,y+j);}
@@ -317,7 +371,7 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
    int cost=g.getCosts(w)+int(route.size())*road.getCosts(w);if(cost > available || (need.planned && cost > planBudgetYear - mayorSpent)) continue;
    int score=distance*2+int(route.size())*5+roadReserve*18;
    if(g.group==GROUP_ORGANIC_FARM)score+=dry*10;
-   if(GROUP_IS_RESIDENCE(g.group))score+=w.map(p)->pollution/20;
+   if(GROUP_IS_RESIDENCE(g.group))score+=w.map(p)->pollution/20+(100-valueAt(p))/4;
    // Avoid merging all new bus coverage onto one stop.
    if(g.group==GROUP_BUS_STOP)for(auto*c:existing)if(c->constructionGroup->group==GROUP_BUS_STOP&&std::abs(c->point.x-x)+std::abs(c->point.y-y)<10)score+=1000;
    if(score<bestScore){best=p;bestScore=score;bestRoute=std::move(route);}

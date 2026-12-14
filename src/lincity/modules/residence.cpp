@@ -165,6 +165,12 @@ Residence::Residence(World& world, ConstructionGroup *cstgrp) :
   }
 
   initialize_commodities();
+  basePopulation = max_population;
+  resizeHome();
+}
+
+void Residence::resizeHome() {
+  max_population = basePopulation * (100 + development * 10) / 100;
   commodityMaxCons[STUFF_FOOD] = 100 * max_population;
   commodityMaxCons[STUFF_WATER] = 100 * max_population;
   commodityMaxCons[STUFF_LOVOLT] = 100 * (POWER_RES_OVERHEAD +
@@ -403,6 +409,9 @@ void Residence::update()
       }
       if(nearbyJobs) good += 20;
     }
+    const int appeal = (world.evolution.valueAt(point)-50)/6;
+    good += std::max(0,appeal);
+    bad += std::max(0,-appeal);
     desireability = good-bad;
     r = rand() % ((good + bad) * RESIDENCE_PPM);
     if (r < bad || local_population > max_population)
@@ -466,7 +475,8 @@ void Residence::report(Mps& mps, bool production) const {
   mps.add_sddp(N_("Tenants"), local_population, max_population);
   const auto foodAdvice = foodSupplyAdvice();
   if(!foodAdvice.empty()) mps.add_s(foodAdvice);
-  mps.add_sd(N_("Desireability"), desireability);
+  mps.add_s(std::string(preserved?"Held L":"L") + std::to_string(development+1) + "  Land " +
+    std::to_string(world.evolution.valueAt(point)) + "  Appeal " + std::to_string(desireability));
   mps.add_sf(N_("Births p.a."), (float)1200/births);
   mps.add_sf(N_("Death p.a."), (float)1200/deaths);
   // The info panel holds 13 lines. With the supply advice shown, drop this
@@ -486,7 +496,11 @@ bool Residence::loadMember(xmlpp::TextReader& xmlReader, unsigned int ldsv_versi
   std::string name = xmlReader.get_name();
   if(name == "local_population") local_population = xmlParse<int>(xmlReader.read_inner_xml());
   else if(name == "powered_today") poweredToday = xmlParse<int>(xmlReader.read_inner_xml()) != 0;
-  else return Construction::loadMember(xmlReader, ldsv_version);
+  else {
+    const bool ok = Construction::loadMember(xmlReader, ldsv_version);
+    if(name=="development") resizeHome();
+    return ok;
+  }
   return true;
 }
 
