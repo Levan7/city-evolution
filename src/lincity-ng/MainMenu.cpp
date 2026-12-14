@@ -1154,20 +1154,26 @@ void MainMenu::captureUi(const std::filesystem::path& directory) {
   switchMenu(optionsMenu);
   menu->draw(*painter);
   saveUiScreenshot(directory / "options.png");
-  auto* nextMapSize=getCheckButton(*optionsMenu,"WorldLenNext");
-  const auto position=nextMapSize->relative2Global(nextMapSize->getSize()/2 + Vector2(19,0));
-  const auto oldMapLabel=getParagraph(*optionsMenu,"WorldLenParagraph")->getText();
-  for(auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
-    SDL_Event event{};
-    event.type=type;
-    event.button.button=SDL_BUTTON_LEFT;
-    event.button.x=position.x;
-    event.button.y=position.y;
-    menu->event(Event(event));
-  }
-  if(getParagraph(*optionsMenu,"WorldLenParagraph")->getText()==oldMapLabel)
-    throw std::runtime_error("Options arrow click did not register away from the glyph");
+  const auto clickArrowRim = [&](Component& page, const char* button, const char* label) {
+    auto* arrow=getCheckButton(page,button);
+    const auto position=arrow->relative2Global(arrow->getSize()/2 + Vector2(19,0));
+    const auto before=getParagraph(page,label)->getText();
+    for(auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
+      SDL_Event event{};
+      event.type=type;
+      event.button.button=SDL_BUTTON_LEFT;
+      event.button.x=position.x;
+      event.button.y=position.y;
+      menu->event(Event(event));
+    }
+    if(getParagraph(page,label)->getText()==before)
+      throw std::runtime_error(std::string(button) + " did not register a click away from the glyph");
+  };
+  clickArrowRim(*optionsMenu,"WorldLenNext","WorldLenParagraph");
   switchMenu(newGameMenu);
+  refreshWorldSetup();
+  clickArrowRim(*newGameMenu,"MapSizePrev","MapSizeParagraph");
+  clickArrowRim(*newGameMenu,"MapSizeNext","MapSizeParagraph");
 
   auto fixture = new_barren_city(50);
   fixture->total_money = 5000000;

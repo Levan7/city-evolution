@@ -120,6 +120,7 @@ private:
     void showCityAdvisors();
     void cityPaper();
     void propertyDesk();
+    void propertySites();
     void cityLayers();
     void closeHallForMap();
     void showTransport();

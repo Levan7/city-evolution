@@ -21,6 +21,19 @@ int main(int argc,char**argv) {
    if(sky.skyPhase==0) require(sky.skyDuration>=480000&&sky.skyDuration<=960000,"day too short");
    if(sky.skyPhase==2) require(sky.skyDuration>=180000&&sky.skyDuration<=360000,"night too short");
   }
+  CityEvolution winter;
+  winter.advance(250);
+  require(winter.currentWeather()==4,"winter did not start with a snow shower");
+  for(int i=0;i<48;++i) winter.advance(250);
+  require(winter.snowCover==12000,"snow cover did not accumulate");
+  winter.weatherMode=1;
+  winter.season=1;
+  for(int i=0;i<100;++i) winter.advance(250);
+  require(winter.snowCover==0,"clear warm weather did not melt snow");
+  winter.quickSeasons=true;
+  winter.quickSeasonClock=119750;
+  winter.advance(250);
+  require(winter.displaySeason()==1 && winter.season==1,"quick season did not advance on its own clock");
   sky.skyMode=1;sky.weatherMode=1;require(sky.solarPercent()==100,"clear daylight output");
   sky.weatherMode=3;require(sky.solarPercent()==45,"rain output");
   sky.skyMode=2;require(sky.solarPercent()==0,"night output must stop");
@@ -76,13 +89,22 @@ int main(int argc,char**argv) {
   w->evolution.skyMode=2;solar->commodityCount[STUFF_HIVOLT]=0;
   solar->update(); require(solar->commodityCount[STUFF_HIVOLT]==0,"solar stops at night");
   auto file=std::filesystem::path(argc>1?argv[1]:"evolution-check.scn.gz");
-  w->evolution.skyMode=2;w->evolution.weatherMode=3;w->evolution.skyElapsed=12234;
+  w->evolution.skyMode=2;w->evolution.skyElapsed=12234;
   w->evolution.homes=8; w->evolution.poweredHomes=3; w->evolution.amenities=2;
   w->evolution.headline("Election persistence & resource checks");
+  w->evolution.quickSeasons=true;
+  w->evolution.quickSeasonClock=193000;
+  w->evolution.weatherMode=5;
+  w->evolution.snowCover=8700;
+  w->evolution.weatherSeason=1;
   w->save(file);auto copy=World::load(file);
+  require(copy->evolution.quickSeasons && copy->evolution.quickSeasonClock==193000 &&
+          copy->evolution.weatherMode==5 && copy->evolution.snowCover==8700 &&
+          copy->evolution.weatherSeason==1,
+          "Winter display settings did not survive save and load");
   require(copy->stats.groupCount[GROUP_WAREHOUSE]==1,"warehouse saved");
   require(copy->stats.groupCount[GROUP_TECH_CAMPUS]==1,"campus saved");
-  require(copy->evolution.skyMode==2&&copy->evolution.weatherMode==3,"atmosphere saved");
+  require(copy->evolution.skyMode==2,"sky mode saved");
   require(copy->evolution.skyElapsed==12234,"clock saved");
   require(copy->evolution.homes==8 && copy->evolution.poweredHomes==3 && copy->evolution.amenities==2,"dashboard saved");
   require(copy->evolution.news==w->evolution.news,"news saved");

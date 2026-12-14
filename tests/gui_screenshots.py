@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageStat
 
 RESOLUTIONS = ((1280, 720), (1920, 1080))
 REFERENCE = Path(__file__).with_name("ui-baselines")
@@ -81,6 +81,16 @@ def main():
                     "--size", dimensions, "--app-data", str(args.data.resolve()),
                     "--user-data", str(user), "--config", str(user / "config.xml"),
                 ], env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
+            # Compare the same neighborhood before and after snow settles.
+            x, y = width // 2, height // 2
+            neighborhood = (x - 140, y - 100, x + 140, y + 40)
+            with Image.open(output / "new-neighborhood.png") as bare, Image.open(
+                output / "snowy-neighborhood.png"
+            ) as winter:
+                bare_light = ImageStat.Stat(bare.convert("L").crop(neighborhood)).mean[0]
+                winter_light = ImageStat.Stat(winter.convert("L").crop(neighborhood)).mean[0]
+                if winter_light < bare_light + 20:
+                    failures.append(f"{dimensions} visible snow cover")
             for name, bounds in regions(width, height).items():
                 path = output / f"{name}.png"
                 with Image.open(path) as screen:

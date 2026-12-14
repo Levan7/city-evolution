@@ -14,10 +14,22 @@
 <rowsize row="1" relative="0.5"/>
 <cell row="1" col="1"><Paragraph style="world-heading">WORLD SETTINGS</Paragraph></cell>
 <cell row="2" col="1"><Paragraph style="world-note">Choose how much land you want.</Paragraph></cell>
-<cell row="3" col="1"><TableLayout rows="1" cols="3"><colsize col="1" relative="1"/><colsize col="2" relative="9"/><colsize col="3" relative="1"/>
-<cell row="1" col="1"><CheckButton name="MapSizePrev"><text style="button">&lt;</text></CheckButton></cell>
+<cell row="3" col="1"><TableLayout rows="1" cols="3"><colsize col="1" fixed="56"/><colsize col="2" relative="1"/><colsize col="3" fixed="56"/>
+<cell row="1" col="1"><CheckButton name="MapSizePrev" width="56" height="56" auto-check="false" auto-uncheck="false">
+  <image src="images/evolution/options-round-normal.png"/>
+  <image-hover src="images/evolution/options-round-hover.png"/>
+  <image-clicked src="images/evolution/options-round-pressed.png"/>
+  <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">‹</text-caption>
+  <tooltip>Smaller map</tooltip>
+</CheckButton></cell>
 <cell row="1" col="2"><Paragraph name="MapSizeParagraph" style="world-value">Medium-small 100 x 100</Paragraph></cell>
-<cell row="1" col="3"><CheckButton name="MapSizeNext"><text style="button">&gt;</text></CheckButton></cell>
+<cell row="1" col="3"><CheckButton name="MapSizeNext" width="56" height="56" auto-check="false" auto-uncheck="false">
+  <image src="images/evolution/options-round-normal.png"/>
+  <image-hover src="images/evolution/options-round-hover.png"/>
+  <image-clicked src="images/evolution/options-round-pressed.png"/>
+  <text-caption color="#ffffff" font-size="25" font-weight="bold" halign="center">›</text-caption>
+  <tooltip>Larger map</tooltip>
+</CheckButton></cell>
 </TableLayout></cell>
 <cell row="4" col="1"><TableLayout rows="1" cols="2"><colsize col="1" relative="8"/><colsize col="2" relative="1"/>
 <cell row="1" col="1"><Paragraph style="world-value">Start with a village</Paragraph></cell>

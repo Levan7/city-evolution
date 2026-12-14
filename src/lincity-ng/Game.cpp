@@ -256,6 +256,9 @@ void Game::showCityHall(bool mayor, const char* page) {
       + "%  |  Approval of 60% passes a proposal. Below 50% restores the 30% limit.");
     const char* focus=e.planFocus==1?"Livable city":e.planFocus==2?"Skills / education":e.planFocus==3?"Technology hub":"None";
     getButton(*w,"PlanFocus")->setCaptionText(e.planState==CityEvolution::PLAN_PROPOSED ? std::string("Focus: ")+focus : std::string("Focus locked: ")+focus);
+    getButton(*w,"SeasonTempo")->setCaptionText(e.quickSeasons ? "Seasons: quick (2 min each)" : "Seasons: city calendar");
+    getButton(*w,"WeatherControl")->setCaptionText(e.weatherMode==5 ? "Weather: Snow" :
+      e.weatherMode==1 ? "Weather: Clear" : "Weather: Automatic");
     getButton(*w,"PedestrianControl")->setCaptionText(e.pedestrians?"People visible - hide":"People hidden - show");
     getParagraph(*w,"CivicSummary")->setText("Happy people: " + std::to_string(e.approval)
       + "% | Homes with electricity: " + std::to_string(e.poweredHomes) + "/" + std::to_string(e.homes));
@@ -416,6 +419,21 @@ void Game::showCityHall(bool mayor, const char* page) {
   });
   getButton(*w,"RenameCity")->clicked.connect([this](Button*) {startNaming(-2);});
   getButton(*w,"CityPaper")->clicked.connect([this](Button*) {cityPaper();});
+  getButton(*w,"SeasonTempo")->clicked.connect([this,refresh](Button*) {
+    auto& climate=world->evolution;
+    climate.quickSeasons=!climate.quickSeasons;
+    if(climate.quickSeasons) climate.quickSeasonClock=climate.season*120000;
+    climate.weatherSeason=-1;
+    refresh();
+    getGameView().setDirty();
+  });
+  getButton(*w,"WeatherControl")->clicked.connect([this,refresh](Button*) {
+    auto& mode=world->evolution.weatherMode;
+    mode=mode==0 ? 5 : mode==5 ? 1 : 0;
+    refresh();
+    getGameView().setMapDirty();
+    getGameView().setDirty();
+  });
   getButton(*w,"PropertyDesk")->clicked.connect([this](Button*) {propertyDesk();});
   getButton(*w,"CityLayers")->clicked.connect([this](Button*) {cityLayers();});
   getButton(*w,"AllAdvice")->clicked.connect([this](Button*) {showCityAdvisors();});
@@ -490,20 +508,34 @@ void Game::cityLayers() {
 void Game::propertyDesk() {
   auto& city = world->evolution;
   city.assessLand(*world);
-  DialogBuilder desk;
-  desk.titleText("Property and redevelopment").buttonSet(DialogBuilder::ButtonSet::OK);
-  desk.messageAddText("Land estimates change with parks, cafes, services, transport, congestion and pollution. High-value areas attract residents. Values are per tile.");
-  desk.messageAddAction("Show property prices on the map", [this] {
+  auto window = dynamic_unique_cast<Window>(loadGUIFile("gui/property.xml"));
+  auto* panel = window.get();
+  const auto close = [this,panel](Button*) {windowmanager->removeWindow(panel);};
+  getButton(*panel,"PropertyBack")->clicked.connect(close);
+  const auto showMap = [this,close](Button* button,int layer) {
+    close(button);
     closeHallForMap();
-    getGameView().chooseLayer(1);
-  });
-  const auto draw = [this](int type) {
+    getGameView().chooseLayer(layer);
+  };
+  getButton(*panel,"PropertyMap")->clicked.connect([showMap](Button* b) {showMap(b,1);});
+  getButton(*panel,"PropertyNormal")->clicked.connect([showMap](Button* b) {showMap(b,0);});
+  const auto draw = [this,close](Button* button,int type) {
+    close(button);
     closeHallForMap();
+    getGameView().chooseLayer(0);
     getGameView().beginDistrictZone(type);
   };
-  desk.messageAddAction("Gentrify a zone — drag on the map", [draw] {draw(CityEvolution::DIST_GENTRIFY);});
-  desk.messageAddAction("Protect a historic district — drag on the map", [draw] {draw(CityEvolution::DIST_HERITAGE);});
-  desk.messageAddText("Healthy buildings improve sooner in a gentrification zone. Historic districts hold the current building levels and gain appeal near landmarks.");
+  getButton(*panel,"PropertyGentrify")->clicked.connect([draw](Button* b) {draw(b,CityEvolution::DIST_GENTRIFY);});
+  getButton(*panel,"PropertyHistoric")->clicked.connect([draw](Button* b) {draw(b,CityEvolution::DIST_HERITAGE);});
+  getButton(*panel,"PropertySites")->clicked.connect([this,close](Button* b) {close(b); propertySites();});
+  windowmanager->addWindow(std::move(window));
+}
+
+void Game::propertySites() {
+  auto& city=world->evolution;
+  DialogBuilder desk;
+  desk.titleText("Residential sites and redevelopment proposals").buttonSet(DialogBuilder::ButtonSet::OK);
+  desk.messageAddText("Select a property to visit it, or review an eligible factory conversion.");
   std::vector<Construction*> homes;
   for(auto* building : world->map.constructions) {
     if(!building->isDead() && GROUP_IS_RESIDENCE(building->constructionGroup->group))
@@ -514,6 +546,7 @@ void Game::propertyDesk() {
     return city.propertyPrice(a->point) > city.propertyPrice(b->point);
   });
   if(shown) desk.messageAddTextBold("Most expensive residential sites");
+  else desk.messageAddText("Build housing to see residential value estimates here.");
   const auto visit = [this](MapPoint site) {
     closeHallForMap();
     getGameView().show(site);
@@ -749,9 +782,7 @@ Game::setWorld(std::unique_ptr<World>&& world) {
   gameview->cancelCityPark();
   autosavePlayTime = 0;
   this->world->transit.update(*this->world,false);
-  // Old forced sky/weather modes reset whenever a city is entered.
   this->world->evolution.skyMode = 0;
-  this->world->evolution.weatherMode = 0;
 
   for(auto w : {&warnBullWater, &warnBullShanty, &warnBullMonument})
     w->onAccept.clear();
@@ -1104,7 +1135,18 @@ void Game::captureUi(const std::filesystem::path& directory) {
   clickDialogButton("PropertyDesk");
   gui->draw(*painter);
   saveUiScreenshot(directory / "property-desk.png");
-  clickDialogButton("ok-button");
+  clickDialogButton("PropertyMap");
+  if(gameview->analysisLayer!=1 || hallPtr)
+    throw std::runtime_error("Property map button did not open the overlay");
+  for(auto key : {SDL_SCANCODE_L,SDL_SCANCODE_V}) {
+    SDL_Event input{};
+    input.type=SDL_EVENT_KEY_UP;
+    input.key.scancode=key;
+    gameview->event(Event(input));
+    const int expected=key==SDL_SCANCODE_L ? 2 : 0;
+    if(gameview->analysisLayer!=expected) throw std::runtime_error("Map view shortcut failed");
+  }
+  showCityHall(false,"WeatherPage");
   windowmanager->removeWindow(static_cast<Window*>(hallPtr));
   hallPtr = nullptr;
   auto* dialog = new Dialog(*this, EDIT_PORT, port);
@@ -1301,6 +1343,14 @@ void Game::captureUi(const std::filesystem::path& directory) {
   gameview->show({16,21});
   gui->draw(*painter);
   saveUiScreenshot(directory / "new-neighborhood.png");
+  world->evolution.weatherMode=5;
+  world->evolution.snowCover=12000;
+  for(int i=0;i<4;++i) {
+    gameview->setMapDirty();
+    gameview->setDirty();
+    gui->draw(*painter);
+  }
+  saveUiScreenshot(directory / "snowy-neighborhood.png");
   world->evolution.skyMode=2;
   gameview->festive=true;
   gameview->setMapDirty();

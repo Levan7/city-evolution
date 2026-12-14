@@ -307,10 +307,18 @@
                 <Paragraph name="AtmosphereSummary" color="#ffffff" font-size="18">Current sky and weather conditions with solar output and pedestrian settings</Paragraph>
               </cell>
               <cell row="2" col="1" colspan="1" halign="center" valign="center">
-                <Paragraph color="#ffffff" font-size="18">Day and night change automatically.</Paragraph>
+                <Button name="SeasonTempo" width="320" height="36">
+                  <image src="images/readable/plate-320-normal.png"/>
+                  <image-hover src="images/readable/plate-320-hover.png"/>
+                  <text-caption color="#ffffff" font-size="17" halign="center">Seasons: city calendar</text-caption>
+                </Button>
               </cell>
               <cell row="2" col="2" colspan="1" halign="center" valign="center">
-                <Paragraph color="#ffffff" font-size="18">Sun, clouds, rain, thunderstorms and snow change automatically.</Paragraph>
+                <Button name="WeatherControl" width="320" height="36">
+                  <image src="images/readable/plate-320-normal.png"/>
+                  <image-hover src="images/readable/plate-320-hover.png"/>
+                  <text-caption color="#ffffff" font-size="17" halign="center">Weather: Automatic</text-caption>
+                </Button>
               </cell>
               <cell row="3" col="1" colspan="2" halign="center" valign="center">
                 <Button name="PedestrianControl" width="320" height="36">

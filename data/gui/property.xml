@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet href="identity.xsl" type="text/xsl"?>
+<Window name="PropertyWindow" width="660" height="503" border="16" titlesize="34" resizable="no">
+  <title><Paragraph color="#f4f1e8" font-size="22">Property and redevelopment</Paragraph></title>
+  <background><FilledRectangle color="#142831ff"/></background>
+  <title-background><FilledRectangle color="#25433eff"/></title-background>
+  <closebutton><text color="#ffffff">X</text></closebutton>
+  <contents>
+    <TableLayout rows="9" cols="1">
+      <rowsize row="1" fixed="52"/>
+      <rowsize row="2" fixed="50"/>
+      <rowsize row="3" fixed="50"/>
+      <rowsize row="4" fixed="50"/>
+      <rowsize row="5" fixed="50"/>
+      <rowsize row="6" fixed="50"/>
+      <rowsize row="7" fixed="32"/>
+      <rowsize row="8" fixed="55"/>
+      <rowsize row="9" fixed="42"/>
+      <cell row="1" col="1" halign="center" valign="center">
+        <Paragraph color="#ddebe5" font-size="16" halign="center">See land value or designate a district. Prices are estimates per tile.</Paragraph>
+      </cell>
+      <cell row="2" col="1" halign="center" valign="center">
+        <Button name="PropertyMap" width="440" height="40">
+          <image src="images/readable/plate-650-normal.png" width="440" height="40" resizable="yes"/>
+          <image-hover src="images/readable/plate-650-hover.png" width="440" height="40" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="17" halign="center">Show property prices on the map</text-caption>
+        </Button>
+      </cell>
+      <cell row="3" col="1" halign="center" valign="center">
+        <Button name="PropertyNormal" width="440" height="40">
+          <image src="images/readable/plate-650-normal.png" width="440" height="40" resizable="yes"/>
+          <image-hover src="images/readable/plate-650-hover.png" width="440" height="40" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="17" halign="center">Return to normal map</text-caption>
+        </Button>
+      </cell>
+      <cell row="4" col="1" halign="center" valign="center">
+        <Button name="PropertyGentrify" width="440" height="40">
+          <image src="images/readable/plate-650-normal.png" width="440" height="40" resizable="yes"/>
+          <image-hover src="images/readable/plate-650-hover.png" width="440" height="40" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="17" halign="center">Draw a gentrification zone</text-caption>
+        </Button>
+      </cell>
+      <cell row="5" col="1" halign="center" valign="center">
+        <Button name="PropertyHistoric" width="440" height="40">
+          <image src="images/readable/plate-650-normal.png" width="440" height="40" resizable="yes"/>
+          <image-hover src="images/readable/plate-650-hover.png" width="440" height="40" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="17" halign="center">Draw a historic district</text-caption>
+        </Button>
+      </cell>
+      <cell row="6" col="1" halign="center" valign="center">
+        <Button name="PropertySites" width="440" height="40">
+          <image src="images/readable/plate-650-normal.png" width="440" height="40" resizable="yes"/>
+          <image-hover src="images/readable/plate-650-hover.png" width="440" height="40" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="17" halign="center">View top sites and conversion proposals</text-caption>
+        </Button>
+      </cell>
+      <cell row="9" col="1" halign="center" valign="center">
+        <Button name="PropertyBack" width="440" height="40">
+          <image src="images/readable/plate-650-normal.png" width="440" height="40" resizable="yes"/>
+          <image-hover src="images/readable/plate-650-hover.png" width="440" height="40" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="17" halign="center">Back to City Outlook</text-caption>
+        </Button>
+      </cell>
+      <cell row="7" col="1" halign="center" valign="center">
+        <Paragraph color="#f3dcae" font-size="16" halign="center">L cycles map views. V returns to the normal map.</Paragraph>
+      </cell>
+      <cell row="8" col="1" halign="center" valign="center">
+        <Paragraph color="#ddebe5" font-size="15" halign="center">Drag on the map to designate a zone. Esc cancels. Historic districts preserve building levels. Gentrification can speed up redevelopment.</Paragraph>
+      </cell>
+    </TableLayout>
+  </contents>
+</Window>

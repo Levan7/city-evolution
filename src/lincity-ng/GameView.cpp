@@ -425,6 +425,76 @@ void GameView::show( MapPoint map , bool redraw /* = true */ )
     }
 }
 
+namespace {
+enum class SnowMaterial { None, Ground, Paving, Roof };
+
+SnowMaterial snowMaterial(const std::string& group) {
+  if(group=="Green" || group=="Desert" || group.rfind("Tree",0)==0 ||
+     group=="CityPark" || group=="ParklandPlane" || group=="Farm")
+    return SnowMaterial::Ground;
+  if(group=="Road" || group=="Track" || group=="Rail" || group=="RoadBridge" ||
+     group=="TrackBridge" || group=="RailBridge")
+    return SnowMaterial::Paving;
+  if(group.rfind("Residential",0)==0 || group.rfind("residential-",0)==0 ||
+     group.rfind("office-",0)==0 || group.rfind("Market",0)==0 ||
+     group.rfind("TransitBus",0)==0 || group=="Dacha" || group=="Villa" ||
+     group=="LuxuryHome" || group=="Cinema" || group=="EvolutionCafe" ||
+     group=="EvolutionFoodhall" || group=="School" || group=="University" ||
+     group=="Health" || group=="CityMuseum" || group=="CityHotel" ||
+     group=="GeorgianChurch" || group=="FireStation" || group=="PoliceStation" ||
+     group=="LumberSawmill" || group=="WoodFarm" || group=="Airport" ||
+     group=="EvolutionWarehouse" || group=="LargeWarehouse" || group=="IndustryLight")
+    return SnowMaterial::Roof;
+  return SnowMaterial::None;
+}
+
+// Build an alpha mask over each original sprite so snow follows its silhouette.
+// Its opacity is driven independently by precipitation and thaw.
+SDL_Surface* makeSnowLayer(SDL_Surface* source,SnowMaterial material) {
+  if(!source || material==SnowMaterial::None) return nullptr;
+  auto* mask=SDL_ConvertSurface(source,SDL_PIXELFORMAT_RGBA32);
+  if(!mask) return nullptr;
+  if(!SDL_LockSurface(mask)) { SDL_DestroySurface(mask); return nullptr; }
+  for(int y=0;y<mask->h;++y) {
+    auto* row=static_cast<Uint8*>(mask->pixels)+y*mask->pitch;
+    for(int x=0;x<mask->w;++x) {
+      auto* pixel=row+x*4;
+      if(pixel[3]==0) continue;
+      const int luma=(3*pixel[0]+6*pixel[1]+pixel[2])/10;
+      const unsigned patch=(unsigned(x/5)*1664525u ^ unsigned(y/4)*2246822519u);
+      const int texture=int((patch^(patch>>13))%29)-14;
+      int alpha=0;
+      const float h=float(y)/mask->h;
+      switch(material) {
+        case SnowMaterial::Ground: alpha=145+texture+luma/4; break;
+        case SnowMaterial::Paving: {
+          // Uneven shoulders and lighter ploughed surface. Keep the dark road readable.
+          const float across=std::abs(float(x)/mask->w-.5f);
+          alpha=60+int(260*across)+texture+(h<.21f || h>.78f ? 42 : 0);
+          break;
+        }
+        case SnowMaterial::Roof: {
+          const int brightness=std::max({pixel[0],pixel[1],pixel[2]});
+          const int spread=brightness-std::min({pixel[0],pixel[1],pixel[2]});
+          const bool roofColor=(pixel[0]>pixel[1]+15 && pixel[1]>=pixel[2]) || spread<36;
+          alpha=h<.50f && roofColor ? 125+luma/4 : h<.60f ? 42 : 13;
+          alpha+=texture;
+          if(brightness<50) alpha/=3;
+          break;
+        }
+        case SnowMaterial::None: break;
+      }
+      pixel[0]=static_cast<Uint8>(190+luma/5);
+      pixel[1]=static_cast<Uint8>(206+luma/6);
+      pixel[2]=static_cast<Uint8>(219+luma/8);
+      pixel[3]=static_cast<Uint8>(pixel[3]*std::clamp(alpha,0,235)/255);
+    }
+  }
+  SDL_UnlockSurface(mask);
+  return mask;
+}
+}
+
 void TileImageLoader::readTileImages() {
   xmlpp::TextReader reader((tileDirectory / "images.xml").string());
   std::unordered_map<std::string, std::shared_ptr<TileSprite>> sprites;
@@ -452,6 +522,7 @@ void TileImageLoader::readTileImages() {
       if(inserted) {
         entry->second = std::make_shared<TileSprite>();
         entry->second->image.reset(IMG_Load((tileDirectory / file).string().c_str()));
+        entry->second->snowImage.reset(makeSnowLayer(entry->second->image.get(),snowMaterial(group)));
         if(!entry->second->image)
           fmt::println(stderr, "warning: failed to load tile image {:?}: {}", file, SDL_GetError());
       }
@@ -1188,7 +1259,7 @@ void GameView::chooseLayer(int layer) {
   analysisLayer=std::clamp(layer,0,layerCount-1);
   if(analysisLayer) getWorld().evolution.assessLand(getWorld());
   mapOverlay=overlayNone;
-  printStatusMessage(layerName(analysisLayer));
+  printStatusMessage(std::string(layerName(analysisLayer)) + (analysisLayer ? "  |  L: next view   V: normal map" : ""));
   setMapDirty();
   setDirty();
 }
@@ -1321,6 +1392,21 @@ void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo 
         painter.drawStretchTexture(texture.get(), tilerect);
         if(opacity != 255) texture->setOpacity(255);
         texture->setLighting(255,255,255);
+        if(e.snowCover>0 && !analysisLayer && opacity==255) {
+          if(sprite.snowImage && tileUploadBudgetAvailable()) {
+            const auto start=SDL_GetTicksNS();
+            sprite.snowTexture.reset(texture_manager->create(sprite.snowImage.get()));
+            sprite.snowTexture->setScaleMode(Texture::ScaleMode::NEAREST);
+            sprite.snowImage.reset();
+            tileUploadBudgetNS-=std::min(tileUploadBudgetNS,SDL_GetTicksNS()-start);
+            --tileUploadsLeft;
+          }
+          if(sprite.snowTexture) {
+            setNightTint(*sprite.snowTexture,dark,cloud,powered);
+            sprite.snowTexture->setOpacity(static_cast<Uint8>(std::clamp(e.snowCover*255/12000,0,255)));
+            painter.drawStretchTexture(sprite.snowTexture.get(),tilerect);
+          }
+        }
         bool occupied=true;
         if(inCity(tile)) { auto* c=getWorld().map(tile)->reportingConstruction; if(c){int group=c->constructionGroup->group;if(GROUP_IS_RESIDENCE(group))occupied=static_cast<Residence*>(c)->local_population>0;else if(group==GROUP_HEALTH)occupied=static_cast<HealthCentre*>(c)->active;else if(group==GROUP_FIRESTATION)occupied=static_cast<FireStation*>(c)->active;else if(group==GROUP_POLICE)occupied=getWorld().civic.stationReady(*c,CivicServices::POLICE);} }
         drawNightLayers(painter,graphicsInfo->nightKey,tilerect,occupied,powered);
@@ -1568,7 +1654,11 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
         }
         if(mapOverlay != overlayOnly && (cstgrp->group == GROUP_ROAD || cstgrp->group == GROUP_TRACK
           || cstgrp->group == GROUP_ROAD_BRIDGE || cstgrp->group == GROUP_TRACK_BRIDGE))
-          drawStreetActors(painter, tile);
+        {
+          if(!analysisLayer && (festive || getWorld().evolution.darkness()>50))
+            drawStreetLamps(painter,tile);
+          drawStreetActors(painter,tile);
+        }
         if(mapOverlay != overlayOnly && (cstgrp->group==GROUP_ROAD || cstgrp->group==GROUP_ROAD_BRIDGE || cstgrp->group==GROUP_TRACK || cstgrp->group==GROUP_TRACK_BRIDGE || cstgrp->group==GROUP_RAIL || cstgrp->group==GROUP_RAIL_BRIDGE)) drawTransit(painter,0,tile);
 
         if(!hideHigh && mapOverlay!=overlayOnly) {
@@ -1694,7 +1784,7 @@ void GameView::draw(Painter& painter)
     int frame=getWorld().evolution.visualTime/80;
     if(!getWorld().transit.routes.empty()&&frame!=lastTransitFrame){refreshMap=true;lastTransitFrame=frame;}
     const auto& sky = getWorld().evolution;
-    const int lightLevel = sky.darkness()/25 + sky.currentWeather()*100;
+    const int lightLevel = sky.darkness()/25 + sky.currentWeather()*100 + sky.snowCover/150*1000;
     if(lightLevel != lastLightLevel) { refreshMap = true; lastLightLevel = lightLevel; }
     // Constraining the position here shouldn't be necessary if other parts of the code are correct.
     // if( constrainViewportPosition(true) ) {
@@ -1823,7 +1913,6 @@ void GameView::draw(Painter& painter)
       }
       drawTransit(painter,1);drawEmergencyActors(painter);drawCityLife(painter);drawRiverTraffic(painter);drawAirportFlights(painter);drawCircuitRaces(painter);
       if(flightTime>=0) drawSleigh(painter);
-      if(getWorld().evolution.darkness()>50)for(auto*c:getWorld().map.constructions){int g=c->constructionGroup->group;if(g==GROUP_ROAD||g==GROUP_TRACK||g==GROUP_ROAD_BRIDGE||g==GROUP_TRACK_BRIDGE)drawStreetLamps(painter,c->point);}
     }
 
     int cost = 0;
@@ -1970,7 +2059,7 @@ void GameView::draw(Painter& painter)
                 prize << _("n/a");
             }
             printStatusMessage( prize.str() );
-        } else {
+        } else if(!analysisLayer) {
            showToolInfo( tiles );
         }
         {
@@ -1993,7 +2082,10 @@ void GameView::draw(Painter& painter)
             if(analysisLayer==1 && inCity(tileUnderMouse) && !getWorld().map(tileUnderMouse)->is_water()) {
               const auto price=ev.propertyPrice(tileUnderMouse);
               printStatusMessage("Estimated property price $" + std::to_string(price) + "/tile  |  " +
-                (di>=0 ? ev.districts[di].name : std::string(layerName(analysisLayer))));
+                (di>=0 ? ev.districts[di].name : std::string(layerName(analysisLayer))) +
+                "  |  L: next view   V: normal map");
+            } else if(analysisLayer) {
+              printStatusMessage(std::string(layerName(analysisLayer)) + "  |  L: next view   V: normal map");
             } else if(di >= 0) {
               printStatusMessage("District: " + ev.describeDistrict(di));
             }
@@ -2478,16 +2570,56 @@ void GameView::drawEmergencyActors(Painter& painter) {
 
 void GameView::drawStreetLamps(Painter& painter,MapPoint tile) {
  auto& w=getWorld();float night=w.evolution.darkness()/1000.f;
- if(night<=.05f||(tile.x+tile.y)%3)return;
+ const unsigned sample=unsigned(tile.x)*2246822519u ^ unsigned(tile.y)*3266489917u;
+ const unsigned decor=(sample^(sample>>15))%47;
+ const bool streetTree=festive && decor<3;
+ const bool festoon=festive && (tile.x+tile.y)%3==0;
+ const bool regularLamp=night>.05f && (tile.x+tile.y)%3==0;
+ if(!streetTree && !festoon && !regularLamp) return;
  auto visible=getScreenPoint(tile);if(visible.x<0||visible.y<0||visible.x>getWidth()||visible.y>getHeight())return;
- bool settled=false;for(int dy=-3;dy<=3&&!settled;++dy)for(int dx=-3;dx<=3;++dx){MapPoint q(tile.x+dx,tile.y+dy);if(!w.map.is_visible(q))continue;auto*c=w.map(q)->reportingConstruction;if(c&&!(c->flags&FLAG_IS_TRANSPORT)){settled=true;break;}}
+ bool settled=false;
+ for(int dy=-3;dy<=3 && !settled;++dy) for(int dx=-3;dx<=3;++dx) {
+   const MapPoint neighbor(tile.x+dx,tile.y+dy);
+   if(!w.map.is_visible(neighbor)) continue;
+   const auto* c=w.map(neighbor)->reportingConstruction;
+   if(c && !(c->flags & FLAG_IS_TRANSPORT) && !c->isDead()) {settled=true; break;}
+ }
  if(!settled)return;
- auto base=getScreenPoint(tile)+Vector2(tileWidth*.25f,-tileHeight*.55f);
- auto lamp=base-Vector2(0,28*zoom);
- drawLampGlow(painter, base, Vector2(44, 19) * zoom, Color(255, 190, 85, int(night * 36)));
- drawLampGlow(painter, lamp, Vector2(12, 12) * zoom, Color(255, 210, 120, int(night * 36)));
- painter.setLineColor(Color(100,90,68,255));painter.drawLine(base,lamp);
- painter.setFillColor(Color(255,232,167,int(250*night)));painter.fillRectangle(Rect2D(lamp.x-2*zoom,lamp.y-2*zoom,lamp.x+2*zoom,lamp.y+3*zoom));
+ const auto base=getScreenPoint(tile)+Vector2(tileWidth*.25f,-tileHeight*.55f);
+ const auto lamp=base-Vector2(0,28*zoom);
+ if(regularLamp) {
+   drawLampGlow(painter,base,Vector2(44,19)*zoom,Color(255,190,85,int(night*36)));
+   drawLampGlow(painter,lamp,Vector2(12,12)*zoom,Color(255,210,120,int(night*36)));
+   painter.setLineColor(Color(100,90,68));
+   painter.drawLine(base,lamp);
+   painter.setFillColor(Color(255,232,167,int(250*night)));
+   painter.fillRectangle(Rect2D(lamp-Vector2(2,2)*zoom,lamp+Vector2(2,3)*zoom));
+ }
+ if(festoon) {
+   constexpr int bulbs=7;
+   const Color colors[]={Color(255,104,85),Color(255,225,139),Color(123,243,183)};
+   const Vector2 end=lamp-Vector2(44,12)*zoom;
+   auto prev=lamp;
+   for(int i=1;i<=bulbs;++i) {
+     const float t=i/float(bulbs);
+     const auto bulb=lamp+(end-lamp)*t+Vector2(0,7*std::sin(t*3.14159f)*zoom);
+     painter.setLineColor(Color(79,69,49));
+     painter.drawLine(prev,bulb);
+     const auto color=colors[(i+tile.x)%3];
+     drawLampGlow(painter,bulb,Vector2(8,7)*zoom,Color(color.r,color.g,color.b,int(33*night)));
+     painter.setFillColor(color);
+     painter.fillRectangle(Rect2D(bulb-Vector2(1.3f,1.3f)*zoom,bulb+Vector2(1.3f,1.3f)*zoom));
+     prev=bulb;
+   }
+ }
+ if(streetTree) {
+   const auto foot=base+Vector2(9,6)*zoom;
+   const auto* tree=texture_manager->load("images/holiday/christmas-tree.png");
+   const float height=66*zoom;
+   const float halfWidth=height*tree->getWidth()/tree->getHeight()*.5f;
+   drawLampGlow(painter,foot,Vector2(26,11)*zoom,Color(255,199,112,int(31*night)));
+   painter.drawStretchTexture(tree,Rect2D(foot.x-halfWidth,foot.y-height,foot.x+halfWidth,foot.y));
+ }
 }
 
 
@@ -2846,8 +2978,9 @@ void GameView::drawSeason(Painter& painter,MapPoint origin,MapPoint front,int gr
 
 void GameView::drawSleigh(Painter& painter) {
   const float t=flightTime/16500.f;
-  const auto* sleigh=texture_manager->load("images/holiday/santa-flight.png");
-  const float width=std::clamp(getWidth()*.24f,250.f,475.f);
+  const int animation=(flightTime/95)%8;
+  const auto* sleigh=texture_manager->load("images/holiday/santa-gallop-"+std::to_string(animation)+".png");
+  const float width=std::clamp(getWidth()*.125f,135.f,240.f);
   const float height=width*sleigh->getHeight()/sleigh->getWidth();
   const float x=t*(getWidth()+width)-width;
   const float y=getHeight()*(.20f+(holidaySeed%11)*.01f-.10f*std::sin(t*3.14159f))

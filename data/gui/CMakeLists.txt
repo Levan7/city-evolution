@@ -4,6 +4,7 @@ set(guiSourceFiles
   publicservices.xml
   cityhall.xml
   city-paper.xml
+  property.xml
   transport.xml
   porttradehistory.xml
   app.xml

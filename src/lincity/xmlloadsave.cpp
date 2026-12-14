@@ -313,7 +313,10 @@ World::load(const std::filesystem::path& filename) {
   e.skyPhase = std::clamp(e.skyPhase,0,3);
   e.weather = std::clamp(e.weather,0,4);
   e.skyDuration = std::clamp(e.skyDuration,45000,960000);
-  e.weatherDuration = std::clamp(e.weatherDuration,180000,480000);
+  e.weatherDuration = std::clamp(e.weatherDuration,24000,150000);
+  e.snowCover = std::clamp(e.snowCover,0,12000);
+  e.weatherSeason = std::clamp(e.weatherSeason,-1,3);
+  e.quickSeasonClock = std::clamp(e.quickSeasonClock,0,479999);
   e.skyElapsed = std::clamp(e.skyElapsed,0,e.skyDuration-1);
   e.weatherElapsed = std::clamp(e.weatherElapsed,0,e.weatherDuration-1);
   e.visualTime = std::clamp(e.visualTime,0,3599999);
@@ -357,6 +360,10 @@ static void saveGlobals(xmlTextWriterPtr xmlWriter, const World& world) {
   xmlTextWriterWriteElement(xmlWriter,(xmlStr)"service_revenue_ytd",f(world.stats.income.service_revenue.acc));
   xmlTextWriterWriteElement(xmlWriter,(xmlStr)"transit_assessed",f(world.transit.assessedMonth));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_skyMode", f(world.evolution.skyMode));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_snowCover", f(static_cast<int>(world.evolution.snowCover)));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_quickSeasons", f(static_cast<int>(world.evolution.quickSeasons)));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_weatherSeason", f(world.evolution.weatherSeason));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_quickSeasonClock", f(static_cast<int>(world.evolution.quickSeasonClock)));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_weatherMode", f(world.evolution.weatherMode));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_skyPhase", f(world.evolution.skyPhase));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_skyElapsed", f(world.evolution.skyElapsed));
@@ -771,6 +778,10 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
     else if(xml_tag=="transit_view") world.transit.view=std::clamp(p<int>(xmlReader.read_inner_xml()),0,3);
     else if(xml_tag=="transit_assessed") world.transit.assessedMonth=p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_skyMode") world.evolution.skyMode = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_snowCover") world.evolution.snowCover = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_quickSeasons") world.evolution.quickSeasons = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_quickSeasonClock") world.evolution.quickSeasonClock = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_weatherSeason") world.evolution.weatherSeason = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_weatherMode") world.evolution.weatherMode = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_skyPhase") world.evolution.skyPhase = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_skyElapsed") world.evolution.skyElapsed = p<int>(xmlReader.read_inner_xml());

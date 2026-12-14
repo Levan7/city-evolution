@@ -35,6 +35,8 @@
 struct TileSprite {
     std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> image{nullptr, SDL_DestroySurface};
     std::unique_ptr<Texture> texture;
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> snowImage{nullptr, SDL_DestroySurface};
+    std::unique_ptr<Texture> snowTexture;
 };
 
 struct GraphicsInfo {

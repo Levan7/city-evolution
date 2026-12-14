@@ -145,7 +145,12 @@ struct CityEvolution {
   int skyDuration = 720000;
   int weather = 0;
   int weatherElapsed = 0;
-  int weatherDuration = 240000;
+  int weatherDuration = 24000;
+  int snowCover = 0; // 0..12000, rises while snowing and melts after the storm
+  bool quickSeasons = false;
+  int quickSeasonClock = 0;
+  int weatherSeason = -1;
+  int displaySeason() const { return quickSeasons ? quickSeasonClock / 120000 : season; }
   int visualTime = 0;
   static constexpr int maxAirportFare = 20;
   int airportFare = 5;
@@ -200,16 +205,27 @@ struct CityEvolution {
       skyDuration = (skyPhase == 0) ? 480000 + random()%480001 :
         (skyPhase == 2) ? 180000 + random()%180001 : 45000;
     }
+    if(quickSeasons) quickSeasonClock = (quickSeasonClock + milliseconds) % 480000;
+    const int outdoorSeason = displaySeason();
     weatherElapsed += milliseconds;
-    if(weatherElapsed >= weatherDuration) {
-      weatherElapsed -= weatherDuration;
-      int roll = random()%100;
-      // Winter snow, spring showers, brighter summers and stormy autumns.
-      static constexpr int clear[] = {28, 34, 65, 35}, cloud[] = {54, 57, 84, 63};
-      weather = roll < clear[season] ? 0 : roll < cloud[season] ? 1 :
-        (season == 0 && roll >= 68) ? 4 : roll < (season == 3 ? 88 : 94) ? 2 : 3;
-      weatherDuration = 180000 + random()%300001;
+    if(weatherSeason != outdoorSeason || weatherElapsed >= weatherDuration) {
+      const bool firstWinter = outdoorSeason == 0 && weatherSeason != 0;
+      weatherSeason = outdoorSeason;
+      weatherElapsed = 0;
+      const int roll = random()%100;
+      static constexpr int clear[] = {20, 34, 65, 35}, cloud[] = {39, 57, 84, 63};
+      weather = firstWinter ? 4 : roll < clear[outdoorSeason] ? 0 :
+        roll < cloud[outdoorSeason] ? 1 : outdoorSeason == 0 ? 4 :
+        roll < (outdoorSeason == 3 ? 88 : 94) ? 2 : 3;
+      weatherDuration = 75000 + random()%75001;
     }
+    // Maintain visible cover through a short break in winter snowfall.
+    const int weatherNow = currentWeather();
+    const int target = weatherNow == 4 ? 12000 : outdoorSeason == 0 && weatherMode == 0 ?
+      std::min(snowCover,4800) : 0;
+    if(snowCover < target) snowCover = std::min(target,snowCover + milliseconds);
+    if(snowCover > target)
+      snowCover = std::max(target,snowCover - milliseconds/(outdoorSeason == 0 ? 6 : 2));
   }
   int darkness() const {
     if(skyMode == 1) return 0;

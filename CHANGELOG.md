@@ -2,6 +2,12 @@
 
 ## City Evolution — Preview 33
 
+### Hotfix 2
+
+- Snow settles on ground, streets and buildings and melts after storms. Winter opens with snowfall, and City Outlook offers manual snow and a quick visual season cycle.
+- Decorate developed streets with lights and small trees. Animate and reduce the size of Santa's sleigh in flight.
+- Use full-size buttons in the Property window, with a normal-map button and visible L and V shortcuts. Make both Create World map-size arrows easier to click.
+
 ### Hotfix 1
 
 - Enlarge the Options arrows and volume controls with visible circular button faces and hover and press feedback.
