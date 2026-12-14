@@ -462,6 +462,7 @@ std::vector<Advice> CityEvolution::advise(World& w) const {
   if(approval < 50) add(1, "People are unhappy", "Approval is " + num(approval) + "%. Unhappy cities also lose skilled workers.");
   for(size_t i = 0; i < districts.size() && i < districtStats.size(); ++i) {
     const District& d = districts[i]; const DistrictStats& s = districtStats[i];
+    if(d.type == DIST_GENTRIFY || d.type == DIST_HERITAGE) continue;
     const std::string who = d.name + " (" + districtTypeName(d.type) + " district)";
     if(!s.buildings) { add(0, "Empty district", who + " has no " + std::string(districtTypeName(d.type)) + " buildings yet."); continue; }
     if(s.buildings >= 3 && s.fit < 50 && s.bestType && s.bestType != d.type)

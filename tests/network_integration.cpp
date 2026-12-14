@@ -196,7 +196,8 @@ static void preview23CityPolicy() {
   need(port->commodityCount[STUFF_ORE]==5000,"port exported a closed commodity");
   w->tradeRule[STUFF_ORE].give=true;
   port->update();
-  need(port->commodityCount[STUFF_ORE]==2500 && w->taxable.trade_ex==25,
+  const auto quote=foreignTradeQuote(*w,STUFF_ORE);
+  need(port->commodityCount[STUFF_ORE]==2500 && w->taxable.trade_ex==2500*quote/10000,
     "open export did not sell stock or account for the receipt");
   port->commodityRuleCount[STUFF_ORE].give=false;
   port->commodityRuleCount[STUFF_ORE].take=true;
@@ -212,7 +213,7 @@ static void preview23CityPolicy() {
   w->total_money = 500000;
   const int cash = w->total_money;
   port->update();
-  need(port->commodityCount[STUFF_ORE]==3000 && cash-w->total_money==33,
+  need(port->commodityCount[STUFF_ORE]==3000 && cash-w->total_money==11LL*3000*quote*w->money_rates.import_cost/100000,
     "imports did not charge above the base export price");
 
   const auto file = std::filesystem::temp_directory_path()/"city-evolution-network-policy.scn.gz";

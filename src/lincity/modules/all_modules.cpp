@@ -42,7 +42,7 @@ void initializeModules() {
     ConstructionGroup::addConstructionGroup(&footballConstructionGroup);
     for(auto* group : {&largeWarehouseConstructionGroup, &computerFactoryConstructionGroup,
                        &carFactoryConstructionGroup, &nuclearPowerConstructionGroup,
-                       &airportConstructionGroup, &racingCircuitConstructionGroup, &amusementParkConstructionGroup})
+                       &airportConstructionGroup, &racingCircuitConstructionGroup, &amusementParkConstructionGroup, &cinemaGroup})
       ConstructionGroup::addConstructionGroup(group);
     ConstructionGroup::addConstructionGroup(&potteryConstructionGroup);
     ConstructionGroup::addConstructionGroup(&monumentConstructionGroup);
@@ -56,6 +56,10 @@ void initializeModules() {
     ConstructionGroup::addConstructionGroup(&substationConstructionGroup);
     ConstructionGroup::addConstructionGroup(&millConstructionGroup);
     ConstructionGroup::addConstructionGroup(&organic_farmConstructionGroup);
+    ConstructionGroup::addConstructionGroup(&dachaGroup);
+    ConstructionGroup::addConstructionGroup(&villaGroup);
+    ConstructionGroup::addConstructionGroup(&luxuryHomeGroup);
+    ConstructionGroup::addConstructionGroup(&residentialTowerGroup);
     ConstructionGroup::addConstructionGroup(&residenceLLConstructionGroup);
     ConstructionGroup::addConstructionGroup(&residenceMLConstructionGroup);
     ConstructionGroup::addConstructionGroup(&residenceHLConstructionGroup);
@@ -134,6 +138,7 @@ void initializeModules() {
     ConstructionGroup::addResourceID("NuclearPower", &nuclearPowerConstructionGroup);
     ConstructionGroup::addResourceID("Airport", &airportConstructionGroup);
     ConstructionGroup::addResourceID("RacingCircuit", &racingCircuitConstructionGroup);
+    ConstructionGroup::addResourceID("Cinema", &cinemaGroup);
     ConstructionGroup::addResourceID("AmusementPark", &amusementParkConstructionGroup);
     ConstructionGroup::addResourceID("Pottery", &potteryConstructionGroup);
     //ConstructionGroup::addResourceID("Monument", &monumentFinishedConstructionGroup);
@@ -162,6 +167,10 @@ void initializeModules() {
     //ConstructionGroup::addResourceID("SubstationOn", &substation_G_ConstructionGroup);
     ConstructionGroup::addResourceID("Mill", &millConstructionGroup);
     ConstructionGroup::addResourceID("Farm", &organic_farmConstructionGroup);
+    ConstructionGroup::addResourceID("Dacha", &dachaGroup);
+    ConstructionGroup::addResourceID("Villa", &villaGroup);
+    ConstructionGroup::addResourceID("LuxuryHome", &luxuryHomeGroup);
+    ConstructionGroup::addResourceID("ResidentialTower", &residentialTowerGroup);
     ConstructionGroup::addResourceID("ResidentialLowLow", &residenceLLConstructionGroup);
     ConstructionGroup::addResourceID("ResidentialMedLow", &residenceMLConstructionGroup);
     ConstructionGroup::addResourceID("ResidentialHighLow", &residenceHLConstructionGroup);

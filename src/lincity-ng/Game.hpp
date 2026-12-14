@@ -119,6 +119,7 @@ private:
     void updateTech();
     void showCityAdvisors();
     void cityPaper();
+    void propertyDesk();
     void cityLayers();
     void closeHallForMap();
     void showTransport();

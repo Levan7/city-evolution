@@ -7,7 +7,7 @@ public:
   Construction* createConstruction(World& world) override;
   bool can_build(const World& world, Message::ptr& message) const override;
 };
-extern CityBusinessGroup warehouseConstructionGroup, techCampusConstructionGroup,
+extern CityBusinessGroup cinemaGroup, warehouseConstructionGroup, techCampusConstructionGroup,
   cafeConstructionGroup, foodHallConstructionGroup, largeWarehouseConstructionGroup,
   computerFactoryConstructionGroup, carFactoryConstructionGroup, nuclearPowerConstructionGroup, airportConstructionGroup, racingCircuitConstructionGroup,
   amusementParkConstructionGroup, deliveryHubConstructionGroup;

@@ -26,6 +26,10 @@ def regions(width, height):
         "wood-farm-help": (x - 250, y - 200, x + 250, y + 200),
         "port-trade": (x - 250, y - 304, x + 250, y + 304),
         "port-trade-bottom": (x - 250, y - 304, x + 250, y + 304),
+        "homes-drawer": (0, 0, 432, 466),
+        "city-paper": (x - 400, y - 302, x + 400, y + 302),
+        "property-desk": (x - 350, y - 270, x + 350, y + 270),
+        "market-prices": (x - 350, y - 270, x + 350, y + 270),
         "port-info": (width - 264, height - 440, width, height - 100),
     }
 

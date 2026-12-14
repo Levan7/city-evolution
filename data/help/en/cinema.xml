@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<Document style="helpdocument">
+  <p style="htitle">Neighborhood cinema</p>
+  <img src="images/tiles/cinema.png" halign="center"/>
+  <p style="hp">Build from Civic at 10% technology. The cinema costs $11,500 and occupies two by two tiles.</p>
+  <p style="hp">Connect the cinema to transport and supply 10 labor, 4 water, 22 low-voltage electricity and 6 goods per operating day. It produces 1 waste.</p>
+  <p style="hp">An operating cinema attracts visitors and earns ticket revenue. It costs $5 per day to maintain.</p>
+</Document>

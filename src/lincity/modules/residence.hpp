@@ -112,6 +112,16 @@ class World;
 #define GROUP_RESIDENCE_SIZE 3
 
 
+inline int housingCapacity(int group) {
+    switch(group) {
+      case GROUP_DACHA: return 70;
+      case GROUP_VILLA: return 90;
+      case GROUP_LUXURY_HOME: return 355;
+      case GROUP_RESIDENTIAL_TOWER: return 680;
+      default: return 0;
+    }
+}
+
 class ResidenceConstructionGroup: public ConstructionGroup {
 public:
     ResidenceConstructionGroup(
@@ -126,6 +136,14 @@ public:
         name, name_plural, no_credit, group, size, colour, cost_mul, bul_cost,
         fire_chance,   cost, tech, range
     ) {
+        if(group >= GROUP_DACHA && group <= GROUP_RESIDENTIAL_TOWER) {
+          const int population = housingCapacity(group);
+          commodityRuleCount[STUFF_LOVOLT].maxload = 20 * (POWER_RES_OVERHEAD + population * POWER_USE_PER_PERSON);
+          commodityRuleCount[STUFF_WASTE].maxload = 6 * population;
+          commodityRuleCount[STUFF_GOODS].maxload = 10 * population;
+          for(auto item : {STUFF_FOOD, STUFF_WATER, STUFF_LABOR})
+            commodityRuleCount[item].maxload = 20 * population;
+        }
         switch (group)
         {
             case GROUP_RESIDENCE_LL :
@@ -194,6 +212,7 @@ public:
     virtual Construction *createConstruction(World& world);
 };
 
+extern ResidenceConstructionGroup dachaGroup, villaGroup, luxuryHomeGroup, residentialTowerGroup;
 extern ResidenceConstructionGroup residenceLLConstructionGroup, residenceMLConstructionGroup, residenceHLConstructionGroup;
 extern ResidenceConstructionGroup residenceLHConstructionGroup, residenceMHConstructionGroup, residenceHHConstructionGroup;
 
@@ -212,6 +231,8 @@ public:
     int local_population;
     int max_population, basePopulation;
     void resizeHome();
+  int housingForm = 0;
+  const ConstructionGroup& housingAppearance() const;
     int desireability;
     bool hasElectricity() const { return poweredToday; }
     int powerNeeded() const;

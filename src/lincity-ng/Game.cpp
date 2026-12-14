@@ -358,7 +358,7 @@ void Game::showCityHall(bool mayor, const char* page) {
   if(page && pages) pages->switchComponent(page);
   for(auto entry : {std::pair<const char*,const char*>{"CouncilTab","CouncilPage"},{"DistrictsTab","DistrictsPage"},{"PlanTab","PlanPage"},{"WeatherTab","WeatherPage"},{"MayorTab","MayorPage"}})
     getButton(*w,entry.first)->clicked.connect([pages,entry](Button*) {pages->switchComponent(entry.second);});
-  getButton(*w,"DistNewType")->clicked.connect([this,refresh](Button*) {newDistType=newDistType%5+1;refresh();});
+  getButton(*w,"DistNewType")->clicked.connect([this,refresh](Button*) {newDistType=newDistType%CityEvolution::DIST_HERITAGE+1;refresh();});
   getButton(*w,"DistNew")->clicked.connect([this,w](Button*) {
     if(namingDistrict != -1) finishNaming(true);
     windowmanager->removeWindow(w); hallPtr = nullptr;
@@ -416,6 +416,7 @@ void Game::showCityHall(bool mayor, const char* page) {
   });
   getButton(*w,"RenameCity")->clicked.connect([this](Button*) {startNaming(-2);});
   getButton(*w,"CityPaper")->clicked.connect([this](Button*) {cityPaper();});
+  getButton(*w,"PropertyDesk")->clicked.connect([this](Button*) {propertyDesk();});
   getButton(*w,"CityLayers")->clicked.connect([this](Button*) {cityLayers();});
   getButton(*w,"AllAdvice")->clicked.connect([this](Button*) {showCityAdvisors();});
   windowmanager->addWindow(std::move(hall));
@@ -475,9 +476,8 @@ void Game::closeHallForMap() {
 void Game::cityLayers() {
   DialogBuilder dialog;
   dialog.titleText("Map overlays").buttonSet(DialogBuilder::ButtonSet::OK);
-  dialog.messageAddText("L cycles layers. V returns to the regular map. Select a building for details.");
-  dialog.messageAddText("Land value reflects parks, services, transit, shops, industry and pollution. Six good months raise the level. Six poor months lower it.");
-  dialog.messageAddText("Select a home, office, cafe or food hall and press P to freeze or resume its level.");
+  dialog.messageAddText("Select a view below. Choose Normal view to clear the overlay.");
+  dialog.messageAddText("Building development responds automatically to local services and demand.");
   for(int layer=0;layer<GameView::layerCount;++layer) {
     dialog.messageAddAction(GameView::layerName(layer),[this,layer] {
       closeHallForMap();
@@ -487,58 +487,116 @@ void Game::cityLayers() {
   dialog.build();
 }
 
+void Game::propertyDesk() {
+  auto& city = world->evolution;
+  city.assessLand(*world);
+  DialogBuilder desk;
+  desk.titleText("Property and redevelopment").buttonSet(DialogBuilder::ButtonSet::OK);
+  desk.messageAddText("Land estimates change with parks, cafes, services, transport, congestion and pollution. High-value areas attract residents. Values are per tile.");
+  desk.messageAddAction("Show property prices on the map", [this] {
+    closeHallForMap();
+    getGameView().chooseLayer(1);
+  });
+  const auto draw = [this](int type) {
+    closeHallForMap();
+    getGameView().beginDistrictZone(type);
+  };
+  desk.messageAddAction("Gentrify a zone — drag on the map", [draw] {draw(CityEvolution::DIST_GENTRIFY);});
+  desk.messageAddAction("Protect a historic district — drag on the map", [draw] {draw(CityEvolution::DIST_HERITAGE);});
+  desk.messageAddText("Healthy buildings improve sooner in a gentrification zone. Historic districts hold the current building levels and gain appeal near landmarks.");
+  std::vector<Construction*> homes;
+  for(auto* building : world->map.constructions) {
+    if(!building->isDead() && GROUP_IS_RESIDENCE(building->constructionGroup->group))
+      homes.push_back(building);
+  }
+  const size_t shown = std::min<size_t>(5,homes.size());
+  std::partial_sort(homes.begin(),homes.begin()+shown,homes.end(),[&city](const auto* a,const auto* b) {
+    return city.propertyPrice(a->point) > city.propertyPrice(b->point);
+  });
+  if(shown) desk.messageAddTextBold("Most expensive residential sites");
+  const auto visit = [this](MapPoint site) {
+    closeHallForMap();
+    getGameView().show(site);
+    getMpsMap().query(world->map(site));
+    getMiniMap().switchView("MapMPS");
+  };
+  for(size_t i=0; i<shown; ++i) {
+    const auto* home=homes[i];
+    const MapPoint site=home->point;
+    desk.messageAddAction(home->constructionGroup->name + "  $" +
+      std::to_string(city.propertyPrice(site)) + "/tile  " + std::to_string(site.x) +
+      ", " + std::to_string(site.y), [visit,site] {visit(site);});
+  }
+  int proposals=0;
+  for(auto* factory : world->map.constructions) {
+    if(proposals>=5) break;
+    const MapPoint site=factory->point;
+    const auto* replacement=city.redevelopmentOption(*world,site);
+    if(!replacement) continue;
+    ++proposals;
+    desk.messageAddAction("Review " + replacement->name + " proposal at " +
+      std::to_string(site.x) + ", " + std::to_string(site.y), [this,visit,site] {
+      auto* replacement=world->evolution.redevelopmentOption(*world,site);
+      if(!replacement) return;
+      const int cost=replacement->getCosts(*world) +
+        world->map(site)->reportingConstruction->constructionGroup->bul_cost;
+      DialogBuilder confirm;
+      confirm.titleText("Convert idle factory").buttonSet(DialogBuilder::ButtonSet::OK);
+      confirm.messageAddText("Replace the idle factory with " + replacement->name +
+        " for $" + std::to_string(cost) + ". This removes the old factory.");
+      confirm.messageAddAction("Approve construction", [this,visit,site,replacement] {
+        if(world->evolution.redevelopFactory(*world,site,*replacement)) visit(site);
+      });
+      confirm.build();
+    });
+  }
+  desk.build();
+}
+
 void Game::cityPaper() {
-  DialogBuilder paper;
-  auto& e=world->evolution;
-  const int month=world->total_time/NUMOF_DAYS_IN_MONTH;
-  const int season=CityEvolution::seasonAt(world->total_time);
-  paper.titleText("The City Times").buttonSet(DialogBuilder::ButtonSet::OK);
-  paper.messageAddText((e.cityName.empty() ? std::string("Local edition") : e.cityName)+"  |  "+
-    CityEvolution::seasonName(season)+"  |  Month "+std::to_string(month%12+1)+", year "+std::to_string(month/12));
-  paper.messageAddText("CITY DESK   •   Approval "+std::to_string(e.approval)+
-    "%   •   Treasury $"+std::to_string(world->total_money));
-  const auto advice=e.advise(*world);
-  auto visit=[this,&paper](const std::string& label, MapPoint p) {
-    if(!world->map.is_visible(p)) return;
-    paper.messageAddAction(label+" ("+std::to_string(p.x)+", "+std::to_string(p.y)+")",[this,p] {
+  auto panel = dynamic_unique_cast<Window>(loadGUIFile("gui/city-paper.xml"));
+  auto* paper = panel.get();
+  auto& city = world->evolution;
+  const int month = world->total_time / NUMOF_DAYS_IN_MONTH;
+  const auto advice = city.advise(*world);
+  const auto setText = [paper](const char* id, const std::string& text) {
+    getParagraph(*paper,id)->setText(text);
+  };
+  setText("Edition",(city.cityName.empty() ? std::string("Local edition") : city.cityName) +
+    "  •  " + CityEvolution::seasonName(CityEvolution::seasonAt(world->total_time)) +
+    "  •  Year " + std::to_string(month/12) + " / Month " + std::to_string(month%12+1));
+  setText("Headline",advice.empty() ? "A quiet month at City Hall" : advice.front().title);
+  setText("CouncilNews", advice.size()>1 ? advice[1].title + ". " + advice[1].text :
+    "Public approval is " + std::to_string(city.approval) + "% this month.");
+  setText("Lead",advice.empty() ? "The council reports no urgent problems. Building activity and city finances are reviewed each month." : advice.front().text);
+  const auto ledger=world->civic.monthlyFiscal(*world);
+  setText("Business","Treasury $" + std::to_string(world->total_money) + ". Monthly receipts $" +
+    std::to_string(ledger.revenue) + ", operating costs $" + std::to_string(ledger.operating) + ".");
+  setText("Neighbors","Public approval " + std::to_string(city.approval) + "%. Farm yield " +
+    std::to_string(CityEvolution::harvestPercent(world->total_time)) + "% of normal this season." +
+    (advice.size()>1 ? " " + advice[1].title + "." : ""));
+  auto* siteButton=getButton(*paper,"PaperVisit");
+  if(!advice.empty() && !advice.front().locations.empty()) {
+    const auto location=advice.front().locations.front();
+    siteButton->clicked.connect([this,paper,location](Button*) {
+      windowmanager->removeWindow(paper);
       closeHallForMap();
-      getGameView().show(p);
-      getMpsMap().query(world->map(p));
+      getGameView().show(location);
+      getMpsMap().query(world->map(location));
       getMiniMap().switchView("MapMPS");
     });
-  };
-  for(size_t i=0;i<std::min<size_t>(3,advice.size());++i) {
-    const auto& a=advice[i];
-    paper.messageAddText(a.title+" — "+a.text);
-    if(!a.locations.empty()) visit("Visit the scene",a.locations.front());
+  } else {
+    siteButton->setCaptionText("Council report");
+    siteButton->clicked.connect([this](Button*) {showCityAdvisors();});
   }
-  const auto ledger=world->civic.monthlyFiscal(*world);
-  const long long balance=ledger.revenue-ledger.operating;
-  paper.messageAddText(std::string("BUSINESS   •   ")+(balance<0?"Operating shortfall $":"Operating surplus $")+
-    std::to_string(std::abs(balance))+" per month. Receipts $"+std::to_string(ledger.revenue)+
-    ", running costs $"+std::to_string(ledger.operating)+". Construction excluded.");
-  paper.messageAddText("FOOD & WEATHER   •   Farm yields at "+
-    std::to_string(CityEvolution::harvestPercent(world->total_time))+"% of normal this season, before storage limits.");
-  int low=101, high=-1, homes=0, upgraded=0;
-  MapPoint best, worst;
-  for(auto* c:world->map.constructions) {
-    if(c->isDead() || !GROUP_IS_RESIDENCE(c->constructionGroup->group)) continue;
-    const int score=e.valueAt(c->point);
-    if(score<low) { low=score; worst=c->point; }
-    if(score>high) { high=score; best=c->point; }
-    ++homes;
-    upgraded+=c->development>0;
-  }
-  if(homes) {
-    paper.messageAddText("PROPERTY   •   "+std::to_string(upgraded)+" of "+std::to_string(homes)+" homes have upgraded.");
-    visit("Top residential land value "+std::to_string(high)+"/100",best);
-    if(low<high) visit("Lowest residential land value "+std::to_string(low)+"/100",worst);
-  }
-  paper.messageAddText("FROM THE MAYOR   •   "+(e.mayorMode ? e.mayorReport : "Construction is under player control."));
-  paper.messageAddText("ARCHIVE   •   Latest first");
-  if(e.news.empty()) paper.messageAddText("The first issue arrives at the monthly review.");
-  for(const auto& item:e.news) paper.messageAddText(item);
-  paper.build();
+  getButton(*paper,"PaperArchive")->clicked.connect([this](Button*) {
+    DialogBuilder archive;
+    archive.titleText("The City Times archive").buttonSet(DialogBuilder::ButtonSet::OK);
+    if(world->evolution.news.empty()) archive.messageAddText("The first issue arrives at the monthly review.");
+    for(const auto& item:world->evolution.news) archive.messageAddText(item);
+    archive.build();
+  });
+  windowmanager->addWindow(std::move(panel));
 }
 
 void Game::showCityAdvisors() {
@@ -1043,11 +1101,19 @@ void Game::captureUi(const std::filesystem::path& directory) {
   showCityHall(false, "WeatherPage");
   gui->draw(*painter);
   saveUiScreenshot(directory / "climate-goals.png");
+  clickDialogButton("PropertyDesk");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "property-desk.png");
+  clickDialogButton("ok-button");
   windowmanager->removeWindow(static_cast<Window*>(hallPtr));
   hallPtr = nullptr;
   auto* dialog = new Dialog(*this, EDIT_PORT, port);
   gui->draw(*painter);
   saveUiScreenshot(directory / "port-trade.png");
+  clickDialogButton("TradePrices");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "market-prices.png");
+  clickDialogButton("ok-button");
   auto* tradeList = windowmanager->findComponent("PortTradeScroll");
   auto* oilRow = tradeList->findComponent("SellCrude oil");
   const auto beforeScroll = oilRow->relative2Global(Vector2(0,0));
@@ -1191,7 +1257,9 @@ void Game::captureUi(const std::filesystem::path& directory) {
   clickDialogButton("CityPaper");
   gui->draw(*painter);
   saveUiScreenshot(directory / "city-paper.png");
-  clickDialogButton("ok-button");
+  auto* newspaper = dynamic_cast<Window*>(gui->findComponent("CityTimes"));
+  if(!newspaper) throw std::runtime_error("Newspaper did not open");
+  windowmanager->removeWindow(newspaper);
   closeHallForMap();
   for(int layer=0;layer<GameView::layerCount;++layer) {
     gameview->chooseLayer(layer);
@@ -1205,6 +1273,40 @@ void Game::captureUi(const std::filesystem::path& directory) {
   gameview->setMapDirty();
   gui->draw(*painter);
   saveUiScreenshot(directory / "winter-flight.png");
+
+  gameview->festive=false;
+  gameview->flightTime=-1;
+  auto* homesMenu=getCheckButton(*gui,"BPResidenceButton");
+  homesMenu->clicked(homesMenu,SDL_BUTTON_LEFT);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "homes-drawer.png");
+  auto* tower=getCheckButton(*gui,"BuildResidentialTower");
+  const auto centre=tower->relative2Global(tower->getSize()/2);
+  clickToolAt(centre.x,centre.y,GROUP_RESIDENTIAL_TOWER);
+  buttonpanel->selectQueryTool();
+
+  ConstructionGroup* layouts[] = {&dachaGroup,&villaGroup,&luxuryHomeGroup,&residentialTowerGroup,&cinemaGroup};
+  world->total_money=3000000;
+  for(int i=0;i<5;++i) world->buildConstruction(*layouts[i],{7+i*4,19});
+  for(int x=7;x<=24;++x) world->buildConstruction(roadConstructionGroup,{x,22});
+  for(int y=23;y<28;++y) for(int x=12;x<17;++x) {
+    const MapPoint tile(x,y);
+    world->buildConstruction(cityParkGroup,tile);
+    static_cast<Parkland*>(world->map(tile)->construction)->setParkTile(
+      x==14 && y==25 ? 4 : x==14 ? 1 : y==25 ? 2 : 0);
+  }
+  gameview->resetZoom();
+  gameview->zoomOut();
+  gameview->zoomOut();
+  gameview->show({16,21});
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "new-neighborhood.png");
+  world->evolution.skyMode=2;
+  gameview->festive=true;
+  gameview->setMapDirty();
+  gameview->setDirty();
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "holiday-park.png");
 }
 #endif
 

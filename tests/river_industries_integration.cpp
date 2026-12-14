@@ -239,7 +239,9 @@ void testNeighborhoods(const std::filesystem::path& path) {
     check(home.development==(i+1)/6,"Home changed level too early or late");
   }
   check(home.max_population==base*12/10 && office.development==2,"Missing level benefit");
-  home.preserved=true;
+  check(e.propertyPrice(home.point)>e.propertyPrice({50,50}), "Property estimate ignored amenities");
+  check(e.addDistrict(*w, CityEvolution::DIST_HERITAGE, 9,9,12,12,"Old town"),
+    "Historic district placement failed");
   w->map(home.point)->pollution=1000;
   office.commodityProdPrev[STUFF_GOODS]=0;
   for(int i=0;i<6;++i) e.developCity(*w);
@@ -250,8 +252,64 @@ void testNeighborhoods(const std::filesystem::path& path) {
   auto restored=World::load(path);
   std::filesystem::remove(path);
   auto& copy=static_cast<Residence&>(*restored->map(home.point)->construction);
-  check(copy.preserved && copy.development==2 && copy.max_population==home.max_population
+  check(restored->evolution.isDistrict(copy.point,CityEvolution::DIST_HERITAGE) && copy.development==2 && copy.max_population==home.max_population
     && restored->evolution.news==e.news,"Neighborhood state or archive lost");
+  e.removeDistrict(0);
+  check(e.addDistrict(*w,CityEvolution::DIST_GENTRIFY,9,9,12,12,"Renewal"),
+    "Gentrification area placement failed");
+  w->map(home.point)->pollution=0;
+  home.development=0;
+  home.resizeHome();
+  for(int month=0;month<3;++month) {
+    home.local_population=40;
+    home.commodityCount[STUFF_LABOR]=0;
+    for(auto item:{STUFF_LOVOLT,STUFF_WATER,STUFF_GOODS,STUFF_FOOD})
+      home.commodityCount[item]=300;
+    home.update();
+    e.developCity(*w);
+  }
+  check(home.development==1 && home.housingForm==GROUP_DACHA,
+    "Gentrification did not change the house automatically");
+  for(int group : {GROUP_DACHA,GROUP_VILLA,GROUP_LUXURY_HOME,GROUP_RESIDENTIAL_TOWER}) {
+    auto& newHome=static_cast<Residence&>(build(*w,group,{30+4*(group-GROUP_DACHA),30}));
+    check(newHome.max_population==housingCapacity(group),"New home capacity incorrect");
+  }
+  w->save(path);
+  restored=World::load(path);
+  std::filesystem::remove(path);
+  check(static_cast<Residence*>(restored->map(home.point)->construction)->housingForm==GROUP_DACHA,
+    "Redeveloped house appearance lost on reload");
+  auto redevelopment=new_barren_city(55);
+  redevelopment->total_money=1000000;
+  redevelopment->tech_level=MAX_TECH_LEVEL;
+  auto& district=redevelopment->evolution;
+  const MapPoint factorySite(20,20);
+  auto& oldFactory=build(*redevelopment,GROUP_INDUSTRY_L,factorySite);
+  build(*redevelopment,GROUP_ROAD,{20,19});
+  build(*redevelopment,GROUP_CITY_PARK,{19,20});
+  build(*redevelopment,GROUP_MARKET,{23,20});
+  for(int i=0;i<4;++i) build(*redevelopment,GROUP_RESIDENCE_LL,{11+i*4,12});
+  district.assessLand(*redevelopment);
+  check(!district.redevelopmentOption(*redevelopment,factorySite),"Factory offered outside a designated district");
+  check(district.addDistrict(*redevelopment,CityEvolution::DIST_GENTRIFY,20,20,22,22,"Factory quarter"),
+    "Factory quarter designation failed");
+  oldFactory.commodityCount[STUFF_GOODS]=1;
+  check(!district.redevelopmentOption(*redevelopment,factorySite),"Stocked factory offered for conversion");
+  oldFactory.commodityCount[STUFF_GOODS]=0;
+  auto* conversion=district.redevelopmentOption(*redevelopment,factorySite);
+  check(conversion,"Idle factory did not receive a conversion proposal");
+  check(district.redevelopFactory(*redevelopment,factorySite,*conversion) &&
+    redevelopment->map(factorySite)->getGroup()==conversion->group,"Idle factory conversion failed");
+
+  const int initialQuote=foreignTradeQuote(*w,STUFF_STEEL);
+  bool moved=false;
+  for(int month=1;month<=12;++month) {
+    w->total_time=month*NUMOF_DAYS_IN_MONTH;
+    const int quote=foreignTradeQuote(*w,STUFF_STEEL);
+    check(quote>0 && quote==foreignTradeQuote(*w,STUFF_STEEL), "International quote unstable");
+    moved|=quote!=initialQuote;
+  }
+  check(moved,"International prices stayed fixed");
   check(!e.holiday(11,14) && e.holiday(11,15) && e.holiday(12,31) &&
     e.holiday(1,1) && !e.holiday(1,2),"PC calendar boundaries");
   check(e.seasonAt(0)==0 && e.seasonAt(200)==1 && e.seasonAt(500)==2 &&

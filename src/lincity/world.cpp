@@ -239,13 +239,7 @@ bool MapTile::is_transport() const //true on tracks, road, rails and bridges
 
 bool MapTile::is_residence() const //true on residences
 {
-    return (reportingConstruction &&(
-        (reportingConstruction->constructionGroup->group == GROUP_RESIDENCE_LL)
-     || (reportingConstruction->constructionGroup->group == GROUP_RESIDENCE_ML)
-     || (reportingConstruction->constructionGroup->group == GROUP_RESIDENCE_HL)
-     || (reportingConstruction->constructionGroup->group == GROUP_RESIDENCE_LH)
-     || (reportingConstruction->constructionGroup->group == GROUP_RESIDENCE_MH)
-     || (reportingConstruction->constructionGroup->group == GROUP_RESIDENCE_HH) ) );
+    return reportingConstruction && GROUP_IS_RESIDENCE(reportingConstruction->constructionGroup->group);
 }
 
 std::list<ExtraFrame>::iterator MapTile::createframe(void)

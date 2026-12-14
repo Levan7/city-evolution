@@ -127,9 +127,9 @@ int main() {
       throw std::runtime_error("info panel overflow:\n" + panel.failures);
     // Guard the guard: the conditional housing line must really have been exercised,
     // and a mass skip must not turn this test into a no-op.
-    if(unfedOccupiedHousing != 9)
+    if(unfedOccupiedHousing != 13)
       throw std::runtime_error("test did not reach occupied, unfed housing (supply advice line)");
-    if(!skipped.empty() || built < 93)
+    if(!skipped.empty() || built < 98)
       throw std::runtime_error("too few building types were built to trust this scan: " + std::to_string(built));
     std::cout << "PASS info panel capacity\n";
   } catch(const std::exception& e) {

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet href="identity.xsl" type="text/xsl"?>
+<Window name="CityTimes" width="800" height="606" border="16" titlesize="28" resizable="no">
+  <title><Paragraph color="#533e2a" font-size="14" font-family="news-serif">LOCAL PRESS</Paragraph></title>
+  <background><FilledRectangle color="#ecdbb9ff"/></background>
+  <title-background><FilledRectangle color="#e2cca3ff"/></title-background>
+  <closebutton><text color="#34261c">X</text></closebutton>
+  <contents><TableLayout rows="11" cols="5">
+      <colsize col="2" fixed="14"/>
+      <colsize col="4" fixed="14"/>
+      <rowsize row="1" fixed="58"/>
+      <rowsize row="2" fixed="23"/>
+      <rowsize row="3" fixed="4"/>
+      <rowsize row="4" fixed="69"/>
+      <rowsize row="5" fixed="210"/>
+      <rowsize row="6" fixed="26"/>
+      <rowsize row="7" fixed="3"/>
+      <rowsize row="8" fixed="26"/>
+      <rowsize row="9" fixed="70"/>
+      <rowsize row="10" fixed="36"/>
+      <rowsize row="11" fixed="12"/>
+      <cell row="1" col="1" colspan="5" halign="center" valign="center">
+        <Paragraph font-size="41" font-family="news-serif" color="#34261c" halign="center" font-weight="bold">THE CITY TIMES</Paragraph>
+      </cell>
+      <cell row="2" col="1" colspan="5" halign="center" valign="center">
+        <Paragraph name="Edition" font-size="14" font-family="news-serif" color="#34261c" halign="center">Local edition</Paragraph>
+      </cell>
+      <cell row="3" col="1" colspan="5" halign="center" valign="center">
+        <FilledRectangle color="#67503aff"/>
+      </cell>
+      <cell row="4" col="1" colspan="5" halign="center" valign="center">
+        <Paragraph name="Headline" font-size="29" font-family="news-serif" color="#34261c" halign="center" font-weight="bold">A quiet month at City Hall</Paragraph>
+      </cell>
+      <cell row="5" col="1" halign="left" valign="top">
+        <Paragraph name="Lead" font-size="16" font-family="news-serif" color="#34261c" halign="left"></Paragraph>
+      </cell>
+      <cell row="5" col="3" halign="left" valign="top">
+        <Paragraph name="CouncilNews" font-size="15" font-family="news-serif" color="#34261c" halign="left"></Paragraph>
+      </cell>
+      <cell row="5" col="5" colspan="1" halign="center" valign="center">
+        <Image src="images/readable/paper-museum.png" width="230" height="185" resizable="yes"/>
+      </cell>
+      <cell row="6" col="5" colspan="1" halign="center" valign="center">
+        <Paragraph font-size="12" font-family="news-serif" color="#34261c" halign="center">Illustration · City museum</Paragraph>
+      </cell>
+      <cell row="7" col="1" colspan="5" halign="center" valign="center">
+        <FilledRectangle color="#67503aff"/>
+      </cell>
+      <cell row="8" col="1" colspan="1" halign="center" valign="center">
+        <Paragraph font-size="16" font-family="news-serif" color="#34261c" halign="left" font-weight="bold">BUSINESS</Paragraph>
+      </cell>
+      <cell row="8" col="3" colspan="3" halign="center" valign="center">
+        <Paragraph font-size="16" font-family="news-serif" color="#34261c" halign="left" font-weight="bold">AROUND TOWN</Paragraph>
+      </cell>
+      <cell row="9" col="1" colspan="1" halign="center" valign="center">
+        <Paragraph name="Business" font-size="14" font-family="news-serif" color="#34261c" halign="left"></Paragraph>
+      </cell>
+      <cell row="9" col="3" colspan="3" halign="center" valign="center">
+        <Paragraph name="Neighbors" font-size="15" font-family="news-serif" color="#34261c" halign="left"></Paragraph>
+      </cell>
+      <cell row="10" col="1" colspan="1" halign="center" valign="center">
+        <Button name="PaperVisit" width="175" height="30">
+       <image src="images/readable/plate-320-normal.png" width="175" height="30" resizable="yes"/>
+       <image-hover src="images/readable/plate-320-hover.png" width="175" height="30" resizable="yes"/>
+       <text-caption color="#ffffff" halign="center" font-size="14">Visit lead story</text-caption>
+     </Button>
+      </cell>
+      <cell row="10" col="5" colspan="1" halign="center" valign="center">
+        <Button name="PaperArchive" width="175" height="30">
+       <image src="images/readable/plate-320-normal.png" width="175" height="30" resizable="yes"/>
+       <image-hover src="images/readable/plate-320-hover.png" width="175" height="30" resizable="yes"/>
+       <text-caption color="#ffffff" halign="center" font-size="14">Past issues</text-caption>
+     </Button>
+      </cell>
+  </TableLayout></contents>
+</Window>

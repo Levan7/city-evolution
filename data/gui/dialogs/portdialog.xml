@@ -467,7 +467,14 @@
     </TableLayout>
 	</contents>
 	<buttonbar>
-		<TableLayout rows="1" cols="3">
+		<TableLayout rows="1" cols="4">
+			<cell row="1" col="4">
+				<Button name="TradePrices" width="104" height="34">
+					<image src="images/readable/plate-650-normal.png" width="104" height="34" resizable="yes"/>
+					<image-hover src="images/readable/plate-650-hover.png" width="104" height="34" resizable="yes"/>
+					<text-caption style="messagebold" halign="center">Prices</text-caption>
+				</Button>
+			</cell>
 			<cell row="1" col="1">
 				<Button name="goto">
 					<image src="images/gui/info/info.png"/>

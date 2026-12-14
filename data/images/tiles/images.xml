@@ -556,4 +556,9 @@
   <group><resourceID name="OilWell"/><image file="oil-well.png" x="128" y="133"/></group>
   <group><resourceID name="OilRefinery"/><image file="oil-refinery.png" x="192" y="215"/></group>
   <group><resourceID name="JewelryShop"/><image file="jewelry-shop.png" x="128" y="145"/></group>
+  <group><resourceID name="Dacha"/><image file="dacha.png" x="192" y="204"/></group>
+  <group><resourceID name="Villa"/><image file="villa.png" x="192" y="222"/></group>
+  <group><resourceID name="LuxuryHome"/><image file="luxuryhome.png" x="192" y="266"/></group>
+  <group><resourceID name="ResidentialTower"/><image file="residentialtower.png" x="192" y="288"/></group>
+  <group><resourceID name="Cinema"/><image file="cinema.png" x="128" y="168"/></group>
 </resources>

@@ -803,6 +803,17 @@ void Dialog::editPort(){
     Button* applyButton = getButton( *myDialogComponent, "Apply" );
     applyButton->clicked.connect(
       std::bind(&Dialog::applyPortButtonClicked, this, _1));
+    getButton(*myDialogComponent, "TradePrices")->clicked.connect([this](Button*) {
+      const auto& world = game.getWorld();
+      DialogBuilder prices;
+      prices.titleText("International market").buttonSet(DialogBuilder::ButtonSet::OK);
+      prices.messageAddText("Base sale price per 100 units. Commodity quotes change monthly. Imports include markup and tariffs.");
+      for(Commodity item=STUFF_INIT; item<STUFF_COUNT; ++item) {
+        const auto quote=foreignTradeQuote(world,item);
+        if(quote>0) prices.messageAddText(std::string(commodityName(item))+"   "+tradeMoney(quote));
+      }
+      prices.build();
+    });
     getButton(*myDialogComponent, "TradeHistory")->clicked.connect([this, port](Button*) {
       showPortTradeHistory(*windowManager, *port, game.getWorld().total_time);
     });

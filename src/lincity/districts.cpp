@@ -12,6 +12,8 @@ const char* CityEvolution::districtTypeName(int type) {
     case DIST_FARMING: return "Farming";
     case DIST_TRADE: return "Trade";
     case DIST_UNIVERSITY: return "University";
+    case DIST_GENTRIFY: return "Gentrify";
+    case DIST_HERITAGE: return "Historic";
   }
   return "Unknown";
 }
@@ -37,7 +39,7 @@ static std::string cleanName(std::string name) {
 }
 
 bool CityEvolution::addDistrict(World& w, int type, int x0, int y0, int x1, int y1, std::string name) {
-  if(type < DIST_INDUSTRIAL || type > DIST_UNIVERSITY || int(districts.size()) >= MAX_DISTRICTS) return false;
+  if(type < DIST_INDUSTRIAL || type > DIST_HERITAGE || int(districts.size()) >= MAX_DISTRICTS) return false;
   const int len = w.map.len();
   if(x0 > x1) std::swap(x0, x1);
   if(y0 > y1) std::swap(y0, y1);
@@ -67,7 +69,7 @@ void CityEvolution::renameDistrict(int i, std::string name) {
 }
 
 void CityEvolution::retypeDistrict(World& w, int i, int type) {
-  if(i < 0 || i >= int(districts.size()) || type < DIST_INDUSTRIAL || type > DIST_UNIVERSITY) return;
+  if(i < 0 || i >= int(districts.size()) || type < DIST_INDUSTRIAL || type > DIST_HERITAGE) return;
   districts[i].type = type; updateDistricts(w);
 }
 
@@ -104,7 +106,7 @@ void CityEvolution::updateDistricts(World& w) {
     int best = DIST_INDUSTRIAL;
     for(int t = DIST_INDUSTRIAL; t <= DIST_UNIVERSITY; ++t) if(match[t] > match[best]) best = t;
     s.bestType = match[best] > 0 ? best : 0;
-    s.fit = s.buildings ? match[districts[i].type] * 100 / s.buildings : 0;
+    s.fit = s.buildings ? match[std::min<int>(districts[i].type, DIST_UNIVERSITY)] * 100 / s.buildings : 0;
   }
 }
 
@@ -123,6 +125,10 @@ std::string CityEvolution::describeDistrict(int i) const {
   std::string t = d.name + " (" + districtTypeName(d.type) + ", " + std::to_string(d.x1 - d.x0 + 1) + "x" + std::to_string(d.y1 - d.y0 + 1) + " tiles): ";
   if(i >= int(districtStats.size())) return t + "not yet measured";
   const DistrictStats& s = districtStats[i];
+  if(d.type == DIST_GENTRIFY)
+    return t + "Eligible properties upgrade sooner. Find proposals for idle factories in the Property view.";
+  if(d.type == DIST_HERITAGE)
+    return t + "Preserves the existing character and adds appeal around occupied homes and landmarks.";
   if(!s.buildings && !s.homes) return t + "empty zone. Build " + std::string(districtTypeName(d.type)) + " buildings here.";
   auto add = [&](std::string& out, int n, const char* what) { if(n) out += (out.empty() ? "" : ", ") + std::to_string(n) + " " + what; };
   std::string c;

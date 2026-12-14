@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "city_business.hpp"
+#include "parkland.hpp"
 #include "lincity/world.hpp"
 
 int regionalEvent(const World& world, int day) {
@@ -52,11 +53,12 @@ void updateRegionalEconomy(World& world) {
     state.headline(messages[event]);
   }
   int airports = 0, attractions = 0, hotels = 0;
+  int parkAttractions = 0, hospitality = 0;
   long long gridClean = 0, gridDirty = 0;
   for(const auto* building : world.map.constructions) {
     if(building->isDead() || (building->flags & FLAG_EVACUATE)) continue;
     const int type = building->constructionGroup->group;
-    if(type == GROUP_AIRPORT || type == GROUP_RACING_CIRCUIT || type == GROUP_AMUSEMENT_PARK) {
+    if(type == GROUP_AIRPORT || type == GROUP_RACING_CIRCUIT || type == GROUP_AMUSEMENT_PARK || type == GROUP_CINEMA) {
       if(static_cast<const CityBusiness*>(building)->operating)
         type == GROUP_AIRPORT ? ++airports : ++attractions;
     } else if(type == GROUP_FOOTBALL) {
@@ -65,6 +67,20 @@ void updateRegionalEconomy(World& world) {
       if(static_cast<const RiverIndustry*>(building)->operating)
         type == GROUP_HOTEL ? ++hotels : ++attractions;
     }
+    if(type == GROUP_CITY_PARK && static_cast<const Parkland*>(building)->tileStyle()==4 &&
+       state.valueAt(building->point)>=60) {
+      const auto centre=building->point;
+      bool accessible=false;
+      for(int direction=0; direction<4 && !accessible; ++direction) for(int step=1;step<=12;++step) {
+        const auto tile=direction==0?centre.n(step):direction==1?centre.e(step):
+                        direction==2?centre.s(step):centre.w(step);
+        if(!world.map.is_visible(tile)) break;
+        if(world.map(tile)->is_transport()) {accessible=true; break;}
+        if(world.map(tile)->getGroup()!=GROUP_CITY_PARK) break;
+      }
+      if(accessible) ++parkAttractions;
+    }
+    if(type == GROUP_FOODHALL && static_cast<const CityBusiness*>(building)->operating) ++hospitality;
     const int output = std::max({0, building->commodityProdPrev[STUFF_HIVOLT], building->commodityProd[STUFF_HIVOLT]});
     switch(type) {
       case GROUP_COAL_POWER: case GROUP_WASTE_ENERGY: gridDirty += output; break;
@@ -72,8 +88,10 @@ void updateRegionalEconomy(World& world) {
       case GROUP_NUCLEAR_POWER: gridClean += output; break;
     }
   }
+  attractions += parkAttractions;
   state.tourismProviders = attractions;
-  state.visitorDemand = attractions ? std::min(40, attractions * 2 + airports * 5) : 0;
+  state.visitorDemand = attractions ? std::min(40, attractions * 2 + airports * 5 +
+    std::min(hospitality, attractions)) : 0;
   auto earn = [&](int bit, const char* title) {
     if(state.achievementFlags & bit) return;
     state.achievementFlags |= bit;

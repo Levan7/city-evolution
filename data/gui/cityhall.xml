@@ -295,7 +295,14 @@
             </TableLayout>
           </Panel>
           <Panel name="WeatherPage" resizable="yes">
-            <TableLayout rows="5" cols="2">
+            <TableLayout rows="6" cols="2">
+              <cell row="6" col="1" colspan="2" halign="center" valign="center">
+                <Button name="PropertyDesk" width="320" height="36">
+                  <image src="images/readable/plate-320-normal.png"/>
+                  <image-hover src="images/readable/plate-320-hover.png"/>
+                  <text-caption color="#ffffff" font-size="17" halign="center">Property and redevelopment</text-caption>
+                </Button>
+              </cell>
               <cell row="1" col="1" colspan="2" halign="center" valign="center">
                 <Paragraph name="AtmosphereSummary" color="#ffffff" font-size="18">Current sky and weather conditions with solar output and pedestrian settings</Paragraph>
               </cell>

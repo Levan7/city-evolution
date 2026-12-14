@@ -1,5 +1,13 @@
 # Changelog
 
+## City Evolution — Preview 33
+
+- Open Property and redevelopment from Sky & Goals to compare estimated lot prices and draw gentrification or historic districts. Development is automatic. Higher neighborhood appeal influences migration. Congestion and inactive transit reduce appeal.
+- Designated gentrification areas improve faster. Qualifying idle factories can be converted to cafés, food halls or hotels with approval. Historic districts hold building levels and enhance the value of local landmarks.
+- Added buildable dachas, villas, luxury apartments and residential towers, with distinct artwork and automatic changes in appearance for qualifying homes in redevelopment areas.
+- The City Times has a newspaper front page and an archive. City Parks have benches, walkers and a centerpiece holiday tree. Homes have holiday lights. Santa visits much less often.
+- Added a neighborhood cinema and linked parks and hospitality to tourism. The port presents monthly foreign commodity quotes. Imports and exports use the current quote.
+
 ## City Evolution — Preview 32
 
 ### Mayor and council

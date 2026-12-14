@@ -678,6 +678,8 @@ GameView::event(const Event& event) {
           placeCityPark(world, districtStart, districtEnd, *this);
         else
           printStatusMessage(_("Release over the map to build the park."));
+      } else if(!event.inside) {
+        printStatusMessage("Release over the map to designate a zone.");
       } else if(districtType == 0) {
         game->mayorZoneDrawn(districtStart.x, districtStart.y, districtEnd.x, districtEnd.y);
       } else if(world.evolution.addDistrict(world, districtType, districtStart.x, districtStart.y, districtEnd.x, districtEnd.y, "")) {
@@ -958,16 +960,6 @@ GameView::event(const Event& event) {
     case SDL_SCANCODE_L:
       chooseLayer((analysisLayer+1)%layerCount);
       break;
-    case SDL_SCANCODE_P: {
-      auto* tile=game->getMpsMap().tile;
-      auto* c=tile ? tile->reportingConstruction : nullptr;
-      if(c && !c->isDead() && CityEvolution::develops(c->constructionGroup->group)) {
-        c->preserved=!c->preserved;
-        game->getMpsMap().refresh();
-        printStatusMessage(c->preserved ? "Building level preserved. P to resume." : "Building evolution resumed.");
-      } else printStatusMessage("Query a home, office, cafe or food hall first.");
-      break;
-    }
     case SDL_SCANCODE_V: {
       if(analysisLayer) { chooseLayer(0); break; }
       mapOverlay = (mapOverlay+1)%(overlayMAX+1);
@@ -1183,7 +1175,7 @@ bool GameView::inCity( MapPoint tile )
  */
 const char* GameView::layerName(int layer) {
   static constexpr const char* names[layerCount]={
-    "Normal view","Land value • red below 45, green 60+",
+    "Normal view","Property prices • red below $606, green $1,000+ per tile",
     "Development • red L1, yellow L2, green L3",
     "Goods • red below target, green supplied",
     "Labor • red below target, green staffed",
@@ -1484,7 +1476,13 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
                         size_t s2 = frit->resourceGroup->graphicsInfoVector.size();
                         if((frit->frame >= 0) && s2)
                         {
-                            graphicsInfo = &frit->resourceGroup->graphicsInfoVector[ frit->frame % s2 ]; //needed
+                            graphicsInfo = &frit->resourceGroup->graphicsInfoVector[frit->frame % s2];
+                            const auto* home=dynamic_cast<const Residence*>(getWorld().map(upperLeft)->reportingConstruction);
+                            if(home && home->housingForm && frit==home->frameIt) {
+                                auto* style=ResourceGroup::resMap[home->housingAppearance().resourceID];
+                                if(style && style->images_loaded && !style->graphicsInfoVector.empty())
+                                    graphicsInfo=&style->graphicsInfoVector.front();
+                            }
                             int old_x = graphicsInfo->x;
                             int old_y = graphicsInfo->y;
                             float ms=(frit->resourceGroup==ResourceGroup::resMap["GraySmoke"]||frit->resourceGroup==ResourceGroup::resMap["BlackSmoke"])?0.8f:1.0f;
@@ -1992,7 +1990,13 @@ void GameView::draw(Painter& painter)
               : std::string("Drag a rectangle for the new ") + CityEvolution::districtTypeName(districtType) + " district. Esc cancels.");
           } else if(getUserOperation()->action == UserOperation::ACTION_QUERY) {
             const int di = ev.districtAt(tileUnderMouse.x, tileUnderMouse.y);
-            if(di >= 0) printStatusMessage("District: " + ev.describeDistrict(di));
+            if(analysisLayer==1 && inCity(tileUnderMouse) && !getWorld().map(tileUnderMouse)->is_water()) {
+              const auto price=ev.propertyPrice(tileUnderMouse);
+              printStatusMessage("Estimated property price $" + std::to_string(price) + "/tile  |  " +
+                (di>=0 ? ev.districts[di].name : std::string(layerName(analysisLayer))));
+            } else if(di >= 0) {
+              printStatusMessage("District: " + ev.describeDistrict(di));
+            }
           }
         }
     }
@@ -2015,9 +2019,9 @@ void GameView::drawDistricts(Painter& painter) {
     for(int x = x0; x <= x1; ++x) { tileAt(x, y0); tileAt(x, y1); }
     for(int y = y0 + 1; y < y1; ++y) { tileAt(x0, y); tileAt(x1, y); }
   };
-  static const Color colors[6] = {Color(255, 255, 255, 120), Color(255, 140, 0, 140), Color(0, 200, 255, 140),
-                                  Color(70, 210, 70, 140), Color(255, 220, 0, 140), Color(175, 95, 255, 140)};
-  for(const auto& d : ev.districts) outline(d.x0, d.y0, d.x1, d.y1, colors[std::clamp(d.type, 0, 5)]);
+  static const Color colors[] = {Color(255, 255, 255, 120), Color(255, 140, 0, 140), Color(0, 200, 255, 140),
+                                  Color(70, 210, 70, 140), Color(255, 220, 0, 140), Color(175, 95, 255, 140), Color(45, 205, 193, 155), Color(196, 147, 76, 155)};
+  for(const auto& d : ev.districts) outline(d.x0, d.y0, d.x1, d.y1, colors[std::clamp(d.type, 0, int(CityEvolution::DIST_HERITAGE))]);
   if(ev.mayorScope != 0) {
     int mx0, my0, mx1, my1; ev.mayorBounds(getWorld(), mx0, my0, mx1, my1);
     outline(mx0, my0, mx1 - 1, my1 - 1, Color(255, 70, 200, 150)); // the mayor's work area
@@ -2067,7 +2071,8 @@ void GameView::updateStreetActors() {
         streets.push_back(c->point);
     }
     if(!streets.empty()) {
-      size_t target = std::min<size_t>(72, streets.size()/2+1);
+      const size_t trips = static_cast<size_t>(std::max(0,e.visitorDemand));
+      const size_t target = std::min<size_t>(96, streets.size()/2+1 + std::min(trips,streets.size()/3));
       for(size_t attempt=0;attempt<target*4&&streetActors.size()<target;++attempt) {
         unsigned int seed=unsigned(attempt*2246822519U+streetActors.size()*2654435761U+e.visualTime);
         MapPoint p=streets[seed%streets.size()];
@@ -2090,7 +2095,9 @@ void GameView::updateStreetActors() {
       a.next=a.route[a.routeIndex++];
     }
     bool motor=TrafficEra::motorVehicle(world.tech_level,MAX_TECH_LEVEL,a.appearance);
-    a.progress += delta/(a.car?(motor?2800.f:3600.f):5200.f);
+    const float congestion = a.car ? 1.f + std::min(1.f,
+      world.transit.roadTripsAt(a.point,world.map.len())/6000.f) : 1.f;
+    a.progress += delta / ((a.car ? (motor ? 2800.f : 3600.f) : 5200.f) * congestion);
     ++it;
   }
   streetActorsByTile.clear();
@@ -2736,7 +2743,7 @@ void GameView::holidayClock(int elapsed) {
     festive=local && CityEvolution::holiday(local->tm_mon+1,local->tm_mday);
     if(!festive) { flightTime=-1; santaWait=0; return; }
     if(!holidaySeed) holidaySeed=static_cast<unsigned>(now)^static_cast<unsigned>(SDL_GetTicks());
-    if(!santaWait) santaWait=20000+holidaySeed%40001;
+    if(!santaWait) santaWait=480000+holidaySeed%420001;
   }
   if(!festive) return;
   if(flightTime>=0) {
@@ -2744,7 +2751,7 @@ void GameView::holidayClock(int elapsed) {
     if(flightTime>=16500) flightTime=-1;
   } else if((santaWait-=elapsed)<=0) {
     holidaySeed=holidaySeed*1664525u+1013904223u;
-    santaWait=150000+holidaySeed%210001;
+    santaWait=1200000+holidaySeed%900001;
     flightTime=0;
     getSound()->playSound("Santa",.32f);
   }
@@ -2753,6 +2760,9 @@ void GameView::holidayClock(int elapsed) {
 void GameView::drawSeason(Painter& painter,MapPoint origin,MapPoint front,int group) {
   const bool tree=group==GROUP_TREE || group==GROUP_TREE2 || group==GROUP_TREE3;
   const bool park=group==GROUP_CITY_PARK || group==GROUP_PARKLAND;
+  const bool home=GROUP_IS_RESIDENCE(group);
+  const auto* parkTile=group==GROUP_CITY_PARK
+    ? static_cast<const Parkland*>(getWorld().map(origin)->reportingConstruction) : nullptr;
   const bool building=CityEvolution::develops(group);
   if(!tree && !park && !building) return;
   const auto& e=getWorld().evolution;
@@ -2785,20 +2795,53 @@ void GameView::drawSeason(Painter& painter,MapPoint origin,MapPoint front,int gr
       }
     }
   }
-  if(!festive || (!building && !park && seed%19)) return;
-  const Color lights[]={Color(255,73,62),Color(255,223,108),Color(52,242,168),Color(142,212,255)};
-  if(tree || park) {
-    for(int i=0;i<4;++i) {
-      box(-2-i*2,-40+5*i,5+4*i,6,Color(26,95,71));
-      for(int j=-i;j<=i;j+=2) box(j*2,-39+5*i,2,2,lights[(seed+i+j)%4]);
+  // Path furniture and walkers use the paths laid down by the park tool.
+  if(parkTile && parkTile->tileStyle()>0 && zoom>=.4f) {
+    const int tileStyle=parkTile->tileStyle();
+    if(tileStyle != 4 || !festive) {
+      box(-24,-44,24,4,Color(109,69,41));
+      box(-22,-40,21,3,Color(164,108,63));
+      box(-22,-37,2,3,Color(55,47,38));
+      box(-4,-37,2,3,Color(55,47,38));
     }
-    box(-1,-45,3,7,lights[1]); box(-3,-43,7,3,lights[1]);
-  } else {
-    for(int i=-5;i<=5;++i) {
-      float y=-20-std::abs(i)*2.4f;
-      box(i*5-1,y,5,1,Color(45,82,51));
-      box(i*5-2,y-1,5,5,Color(255,213,98,58));
-      box(i*5-1,y,3,3,lights[(seed+i+8)%4]);
+    if(e.pedestrians && tileStyle<4 && seed%3==0) {
+      const int beat=(e.visualTime/40+seed*13)%160;
+      const bool forward=beat<80;
+      const float stride=forward?beat/80.f:(160-beat)/80.f;
+      auto path=tileStyle==2 ? Vector2(-tileWidth/2,tileHeight/2)
+                            : Vector2(tileWidth/2,tileHeight/2);
+      const auto p=base-Vector2(0,tileHeight/2)+path*(stride-.5f);
+      const char* direction=(tileStyle==2)==forward?"SW":"NE";
+      auto* person=texture_manager->load(std::string("images/transit/pedestrian-")+direction+"-0"+
+        std::to_string(beat/6%4)+".png");
+      painter.drawStretchTexture(person,Rect2D(p.x-8*zoom,p.y-21*zoom,p.x+8*zoom,p.y+3*zoom));
+    }
+  }
+  if(!festive) return;
+  const Color lights[]={Color(255,73,62),Color(255,223,108),Color(52,242,168),Color(142,212,255)};
+  if(parkTile && parkTile->tileStyle()==4) {
+    const auto centre=base-Vector2(0,tileHeight*.5f);
+    painter.setFillColor(Color(114,74,39));
+    painter.fillRectangle(Rect2D(centre.x-3*zoom,centre.y-8*zoom,centre.x+3*zoom,centre.y+3*zoom));
+    for(int row=3;row>=0;--row) {
+      const float y=(-78+row*14)*zoom, width=(15+row*6)*zoom;
+      const Vector2 foliage[]={centre+Vector2(0,y),centre+Vector2(width,y+28*zoom),
+        centre+Vector2(0,y+34*zoom),centre+Vector2(-width,y+28*zoom)};
+      painter.setFillColor(row%2?Color(25,107,69):Color(30,125,77));
+      painter.fillPolygon(4,foliage);
+    }
+    for(int j=0;j<24;++j) {
+      const int row=j/6;
+      box((j%6-2.5f)*(3+row*1.7f),-90+row*15+(j%3)*3,3,3,lights[j%4]);
+    }
+    box(-2,-116,4,12,lights[1]);
+    box(-6,-112,12,4,lights[1]);
+  } else if(home) {
+    for(int i=-6;i<=6;++i) {
+      const float y=-42-std::abs(i)*2.4f;
+      box(i*6-3,y,6,1,Color(45,82,51));
+      box(i*6-2,y-2,5,5,Color(255,213,98,58));
+      box(i*6-1,y,3,3,lights[(seed+i+8)%4]);
     }
   }
 }

@@ -18,13 +18,14 @@ CityBusinessGroup nuclearPowerConstructionGroup("Nuclear power station", GROUP_N
 CityBusinessGroup airportConstructionGroup("Regional airport", GROUP_AIRPORT, 6, 180000, MAX_TECH_LEVEL/2);
 CityBusinessGroup racingCircuitConstructionGroup("Grand Prix circuit", GROUP_RACING_CIRCUIT, 6, 140000, MAX_TECH_LEVEL*2/5);
 
+CityBusinessGroup cinemaGroup("Neighborhood cinema", GROUP_CINEMA, 2, 11500, MAX_TECH_LEVEL/10);
 CityBusinessGroup amusementParkConstructionGroup("Amusement park", GROUP_AMUSEMENT_PARK, 3, 25000, MAX_TECH_LEVEL/5);
 
 CityBusinessGroup deliveryHubConstructionGroup("Local delivery hub", GROUP_DELIVERY_HUB, 1, 4000, MAX_TECH_LEVEL/20);
 
 namespace {
 bool isVenue(int group) {
-  return group == GROUP_AIRPORT || group == GROUP_RACING_CIRCUIT || group == GROUP_AMUSEMENT_PARK;
+  return group == GROUP_AIRPORT || group == GROUP_RACING_CIRCUIT || group == GROUP_AMUSEMENT_PARK || group == GROUP_CINEMA;
 }
 
 int venueGoods(int group) {
@@ -39,6 +40,7 @@ struct Production {
 
 Production productionFor(int group) {
   switch(group) {
+  case GROUP_CINEMA: return {10, 4, 22, 0, 1, STUFF_GOODS, 0};
   case GROUP_AMUSEMENT_PARK: return {18, 8, 40, 0, 2, STUFF_GOODS, 0};
   case GROUP_AIRPORT: return {60, 30, 200, 0, 4, STUFF_GOODS, 0};
   case GROUP_RACING_CIRCUIT: return {35, 20, 100, 0, 3, STUFF_GOODS, 0};
@@ -150,7 +152,8 @@ void CityBusiness::update() {
     const bool airport = g == GROUP_AIRPORT;
     const bool park = g == GROUP_AMUSEMENT_PARK;
     const int goods = venueGoods(g);
-    const int upkeep = airport ? 30 : park ? 8 : 20;
+    const bool cinema = g == GROUP_CINEMA;
+    const int upkeep = airport ? 30 : cinema ? 5 : park ? 8 : 20;
     world.expense(upkeep, world.stats.expenses.transport);
     const bool road = hasTransportAccess();
     if(road && commodityCount[STUFF_LABOR] >= recipe.labor &&
@@ -165,8 +168,10 @@ void CityBusiness::update() {
       produceStuff(STUFF_WASTE, recipe.waste);
       const int fare = world.evolution.airportFare;
       const int tickets = world.evolution.ticketsPerDay();
-      world.income(airport ? fare * tickets : park ? 20 : 45 + world.evolution.visitorDemand / 2, world.stats.income.service_revenue);
-      if(!park && world.total_time % 10 == 0)
+      const int receipts = airport ? fare * tickets : cinema ? 11 + world.evolution.visitorDemand / 3 :
+        park ? 20 : 45 + world.evolution.visitorDemand / 2;
+      world.income(receipts, world.stats.income.service_revenue);
+      if(!park && !cinema && world.total_time % 10 == 0)
         world.map(point)->pollution += airport ? 2 : 1;
       operated = true;
     }
@@ -251,7 +256,7 @@ void CityBusiness::report(Mps& mps, bool production) const {
   }
   else if(productionFor(constructionGroup->group).amount)
     mps.add_s(constructionGroup->group == GROUP_NUCLEAR_POWER ? "Needs workers and water" : "Needs labor, steel, water, power");
-  else mps.add_s(std::string(preserved?"Held L":"L") + std::to_string(1+development) + "  Land " +
+  else mps.add_s(std::string("L") + std::to_string(1+development) + "  Land " +
     std::to_string(world.evolution.valueAt(point)) + "  Needs homes");
   if(isWarehouseGroup(group) && group != GROUP_DELIVERY_HUB) {
     for(Commodity item : {STUFF_FOOD, STUFF_GOODS, STUFF_TIMBER, STUFF_GRAPES, STUFF_WINE,

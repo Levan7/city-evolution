@@ -743,7 +743,7 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
         CityEvolution::District d; size_t pos = 0; int field = 0; int vals[5] = {0, 0, 0, 0, 0};
         while(field < 5) { size_t bar = row.find('|', pos); if(bar == std::string::npos) break; try { vals[field] = std::stoi(row.substr(pos, bar - pos)); } catch(...) {} pos = bar + 1; ++field; }
         if(field == 5) { d.type = vals[0]; d.x0 = vals[1]; d.y0 = vals[2]; d.x1 = vals[3]; d.y1 = vals[4]; d.name = row.substr(pos);
-          if(d.type >= CityEvolution::DIST_INDUSTRIAL && d.type <= CityEvolution::DIST_UNIVERSITY && d.x1 >= d.x0 && d.y1 >= d.y0 && d.x0 >= 0 && d.y0 >= 0) world.evolution.districts.push_back(d); }
+          if(d.type >= CityEvolution::DIST_INDUSTRIAL && d.type <= CityEvolution::DIST_HERITAGE && d.x1 >= d.x0 && d.y1 >= d.y0 && d.x0 >= 0 && d.y0 >= 0) world.evolution.districts.push_back(d); }
       }
     }
     else if(xml_tag == "flu_state") world.flu.pendingLoad=xmlReader.read_string2().value_or("");

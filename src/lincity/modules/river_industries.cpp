@@ -93,7 +93,7 @@ constexpr IndustrySpec industries[] = {
 };
 
 const IndustrySpec& specFor(int group) { return industries[group - GROUP_FISHERY]; }
-static_assert(std::size(industries) == NUM_OF_GROUPS - GROUP_FISHERY);
+static_assert(std::size(industries) == GROUP_JEWELRY - GROUP_FISHERY + 1);
 
 class RiverIndustryGroup : public ConstructionGroup {
 public:

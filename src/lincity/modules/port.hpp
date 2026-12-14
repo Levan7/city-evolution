@@ -81,6 +81,8 @@ class World;
 #define PORT_TRIGGER_RATE  15
 
 
+long long foreignTradeQuote(const World& world, Commodity item);
+
 class PortConstructionGroup: public ConstructionGroup {
 public:
     PortConstructionGroup(

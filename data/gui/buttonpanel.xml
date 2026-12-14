@@ -17,6 +17,10 @@
     <tool name="BPMIvoryButton" grpid="64" help="ivory-homes" />
     <tool name="BPMBrickButton" grpid="65" help="brick-homes" />
     <tool name="BPMSandButton" grpid="66" help="sand-homes" />
+    <tool name="BuildDacha" grpid="101" help="residential" />
+    <tool name="BuildVilla" grpid="102" help="residential" />
+    <tool name="BuildLuxuryHome" grpid="103" help="residential" />
+    <tool name="BuildResidentialTower" grpid="104" help="residential" />
   </menu>
   <menu button-name="BPFarmButton" drawer-name="BPFarmButtonDrawer" default="BPMMarketButton">
     <tool name="BPMMarketButton" grpid="06" help="market" />
@@ -121,6 +125,7 @@
       <tool name="BPMCityHotelButton" grpid="90" help="city-hotel" />
     <tool name="BPMConventionCenterButton" grpid="91" help="convention-center" />
     <tool name="BPMCityMuseumButton" grpid="92" help="city-museum" />
+    <tool name="BPMCinemaButton" grpid="105" help="cinema" />
   </menu>
   <content>
     <TableLayout rows="1" cols="2">
@@ -364,16 +369,16 @@
           </Panel>
           <Panel name="BPResidenceButtonDrawer" resizable="yes">
             <TableLayout rows="1" cols="1">
-              <rowsize row="1" fixed="306" />
+              <rowsize row="1" fixed="466" />
               <cell row="1" col="1" halign="left" valign="top">
-                <Panel width="320" height="306">
+                <Panel width="320" height="466">
                   <FilledRectangle color="#132c2bf2" />
                   <TableLayout rows="3" cols="3">
                     <colsize col="1" fixed="12" />
                     <colsize col="3" fixed="12" />
                     <rowsize row="1" fixed="36" />
                     <rowsize row="2" fixed="24" />
-                    <rowsize row="3" fixed="240" />
+                    <rowsize row="3" fixed="400" />
                     <cell row="1" col="2">
                       <Paragraph color="#eef1df" font-size="18">HOMES</Paragraph>
                     </cell>
@@ -382,10 +387,12 @@
                     </cell>
                     <cell row="3" col="2">
                       <DrawerGrid>
-<TableLayout rows="3" cols="3">
+<TableLayout rows="5" cols="3">
                         <rowsize row="1" fixed="80" />
                         <rowsize row="2" fixed="80" />
                         <rowsize row="3" fixed="80" />
+                        <rowsize row="4" fixed="80" />
+                        <rowsize row="5" fixed="80" />
                         <cell row="1" col="1" halign="center" valign="center">
                           <CheckButton name="BPMResidence1Button" width="88" height="76" auto-uncheck="false">
                             <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes" />
@@ -509,7 +516,87 @@
                             <tooltip>Sand homes</tooltip>
                           </CheckButton>
                         </cell>
-                      </TableLayout>
+                        <cell row="4" col="1" halign="center" valign="center">
+    <CheckButton name="BuildDacha" width="88" height="76" auto-uncheck="false">
+      <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+      <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+      <image-clicked src="images/readable/plate-72-clicked.png" width="88" height="76" resizable="yes"/>
+      <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+      <caption><Panel width="88" height="76">
+        <TableLayout rows="2" cols="1">
+          <rowsize row="1" fixed="51"/><rowsize row="2" fixed="25"/>
+          <cell row="1" col="1" halign="center" valign="center">
+            <Image src="images/tiles/dacha.png" width="54" height="46" resizable="yes"/>
+          </cell>
+          <cell row="2" col="1" halign="center" valign="center">
+            <Paragraph color="#edf0df" font-size="10" halign="center">Dacha</Paragraph>
+          </cell>
+        </TableLayout>
+      </Panel></caption>
+      <tooltip>Dacha</tooltip>
+    </CheckButton>
+  </cell>
+  <cell row="4" col="2" halign="center" valign="center">
+    <CheckButton name="BuildVilla" width="88" height="76" auto-uncheck="false">
+      <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+      <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+      <image-clicked src="images/readable/plate-72-clicked.png" width="88" height="76" resizable="yes"/>
+      <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+      <caption><Panel width="88" height="76">
+        <TableLayout rows="2" cols="1">
+          <rowsize row="1" fixed="51"/><rowsize row="2" fixed="25"/>
+          <cell row="1" col="1" halign="center" valign="center">
+            <Image src="images/tiles/villa.png" width="54" height="46" resizable="yes"/>
+          </cell>
+          <cell row="2" col="1" halign="center" valign="center">
+            <Paragraph color="#edf0df" font-size="10" halign="center">Villa</Paragraph>
+          </cell>
+        </TableLayout>
+      </Panel></caption>
+      <tooltip>Villa</tooltip>
+    </CheckButton>
+  </cell>
+  <cell row="4" col="3" halign="center" valign="center">
+    <CheckButton name="BuildLuxuryHome" width="88" height="76" auto-uncheck="false">
+      <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+      <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+      <image-clicked src="images/readable/plate-72-clicked.png" width="88" height="76" resizable="yes"/>
+      <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+      <caption><Panel width="88" height="76">
+        <TableLayout rows="2" cols="1">
+          <rowsize row="1" fixed="51"/><rowsize row="2" fixed="25"/>
+          <cell row="1" col="1" halign="center" valign="center">
+            <Image src="images/tiles/luxuryhome.png" width="54" height="46" resizable="yes"/>
+          </cell>
+          <cell row="2" col="1" halign="center" valign="center">
+            <Paragraph color="#edf0df" font-size="10" halign="center">Luxury apartments</Paragraph>
+          </cell>
+        </TableLayout>
+      </Panel></caption>
+      <tooltip>Luxury apartments</tooltip>
+    </CheckButton>
+  </cell>
+  <cell row="5" col="1" halign="center" valign="center">
+    <CheckButton name="BuildResidentialTower" width="88" height="76" auto-uncheck="false">
+      <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+      <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+      <image-clicked src="images/readable/plate-72-clicked.png" width="88" height="76" resizable="yes"/>
+      <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+      <caption><Panel width="88" height="76">
+        <TableLayout rows="2" cols="1">
+          <rowsize row="1" fixed="51"/><rowsize row="2" fixed="25"/>
+          <cell row="1" col="1" halign="center" valign="center">
+            <Image src="images/tiles/residentialtower.png" width="54" height="46" resizable="yes"/>
+          </cell>
+          <cell row="2" col="1" halign="center" valign="center">
+            <Paragraph color="#edf0df" font-size="10" halign="center">Residential tower</Paragraph>
+          </cell>
+        </TableLayout>
+      </Panel></caption>
+      <tooltip>Residential skyscraper</tooltip>
+    </CheckButton>
+  </cell>
+</TableLayout>
 </DrawerGrid>
                     </cell>
                   </TableLayout>
@@ -1674,16 +1761,16 @@
           </Panel>
           <Panel name="BPCivicButtonDrawer" resizable="yes">
             <TableLayout rows="1" cols="1">
-              <rowsize row="1" fixed="306" />
+              <rowsize row="1" fixed="386" />
               <cell row="1" col="1" halign="left" valign="top">
-                <Panel width="320" height="306">
+                <Panel width="320" height="386">
                   <FilledRectangle color="#132c2bf2" />
                   <TableLayout rows="3" cols="3">
                     <colsize col="1" fixed="12" />
                     <colsize col="3" fixed="12" />
                     <rowsize row="1" fixed="36" />
                     <rowsize row="2" fixed="24" />
-                    <rowsize row="3" fixed="240" />
+                    <rowsize row="3" fixed="320" />
                     <cell row="1" col="2">
                       <Paragraph color="#eef1df" font-size="18">CIVIC</Paragraph>
                     </cell>
@@ -1692,7 +1779,8 @@
                     </cell>
                     <cell row="3" col="2">
                       <DrawerGrid>
-<TableLayout rows="3" cols="3">
+<TableLayout rows="4" cols="3">
+<rowsize row="4" fixed="80"/>
 <rowsize row="2" fixed="80"/>
                         <rowsize row="1" fixed="80" />
                         <rowsize row="3" fixed="80" />
@@ -1793,7 +1881,27 @@
                             </TableLayout></Panel></caption>
                           </CheckButton>
                         </cell>
-                      </TableLayout>
+                        <cell row="4" col="1" halign="center" valign="center">
+    <CheckButton name="BPMCinemaButton" width="88" height="76" auto-uncheck="false">
+      <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+      <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+      <image-clicked src="images/readable/plate-72-clicked.png" width="88" height="76" resizable="yes"/>
+      <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+      <caption><Panel width="88" height="76">
+        <TableLayout rows="2" cols="1">
+          <rowsize row="1" fixed="51"/><rowsize row="2" fixed="25"/>
+          <cell row="1" col="1" halign="center" valign="center">
+            <Image src="images/tiles/cinema.png" width="54" height="46" resizable="yes"/>
+          </cell>
+          <cell row="2" col="1" halign="center" valign="center">
+            <Paragraph color="#edf0df" font-size="10" halign="center">Cinema</Paragraph>
+          </cell>
+        </TableLayout>
+      </Panel></caption>
+      <tooltip>Cinema</tooltip>
+    </CheckButton>
+  </cell>
+</TableLayout>
 </DrawerGrid>
                     </cell>
                   </TableLayout>

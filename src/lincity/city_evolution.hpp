@@ -91,7 +91,7 @@ struct CityEvolution {
   //   Technology: a campus with a school or university in the same district runs 20% faster.
   //   University: schools and universities inside train 25% more people.
   //   Farming / Trade: no speed effect yet; advisors check storage, roads and ports.
-  enum DistrictType { DIST_INDUSTRIAL = 1, DIST_TECH = 2, DIST_FARMING = 3, DIST_TRADE = 4, DIST_UNIVERSITY = 5 };
+  enum DistrictType { DIST_INDUSTRIAL = 1, DIST_TECH = 2, DIST_FARMING = 3, DIST_TRADE = 4, DIST_UNIVERSITY = 5, DIST_GENTRIFY = 6, DIST_HERITAGE = 7 };
   static constexpr int MAX_DISTRICTS = 12, DISTRICT_CLUSTER_BONUS = 200 /*per mille*/, UNIVERSITY_DISTRICT_TRAINING = 125 /*percent*/;
   struct District { int type = 0, x0 = 0, y0 = 0, x1 = 0, y1 = 0; std::string name; };
   struct DistrictStats {
@@ -182,6 +182,10 @@ struct CityEvolution {
   static bool develops(int group);
   static std::string supplyBlock(const Construction& c);
   int valueAt(MapPoint p) const;
+  int propertyPrice(MapPoint p) const;
+  bool isDistrict(MapPoint p, DistrictType type) const;
+  ConstructionGroup* redevelopmentOption(World& w, MapPoint site) const;
+  bool redevelopFactory(World& w, MapPoint site, ConstructionGroup& replacement);
   void assessLand(World& w);
   void developCity(World& w);
   void publish(World& w);

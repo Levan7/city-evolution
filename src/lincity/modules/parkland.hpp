@@ -75,6 +75,7 @@ public:
     Parkland(World& world, ConstructionGroup *cstgrp);
     virtual void update() override;
     void setParkTile(int tile);
+    int tileStyle() const { return parkTile; }
     void place(MapPoint point) override;
     void save(xmlTextWriterPtr writer) const override;
     bool loadMember(xmlpp::TextReader& reader, unsigned int version) override;

@@ -132,6 +132,19 @@ ResidenceConstructionGroup residenceHHConstructionGroup(
 );
 
 
+ResidenceConstructionGroup dachaGroup(
+  N_("Dacha"), N_("Dacha"), true, GROUP_DACHA, 3, cyan(24), 0, 400, 45,
+  4000, MAX_TECH_LEVEL * 4 / 100, 0);
+ResidenceConstructionGroup villaGroup(
+  N_("Villa"), N_("Villa"), true, GROUP_VILLA, 3, cyan(24), 0, 1650, 45,
+  16500, MAX_TECH_LEVEL * 14 / 100, 0);
+ResidenceConstructionGroup luxuryHomeGroup(
+  N_("Luxury apartments"), N_("Luxury apartments"), true, GROUP_LUXURY_HOME, 3, cyan(24), 0, 3800, 45,
+  38000, MAX_TECH_LEVEL * 35 / 100, 0);
+ResidenceConstructionGroup residentialTowerGroup(
+  N_("Residential skyscraper"), N_("Residential skyscraper"), true, GROUP_RESIDENTIAL_TOWER, 3, cyan(24), 0, 7900, 45,
+  79000, MAX_TECH_LEVEL * 62 / 100, 0);
+
 Construction *ResidenceConstructionGroup::createConstruction(World& world) {
   return new Residence(world, this);
 }
@@ -158,6 +171,7 @@ Residence::Residence(World& world, ConstructionGroup *cstgrp) :
   else if (cstgrp == &residenceHHConstructionGroup)
     this->max_population = GROUP_RESIDENCE_HH_MAX_POP;
   else if(cstgrp->group>=64 && cstgrp->group<=66) this->max_population=600;
+  else if(const int capacity = housingCapacity(cstgrp->group)) this->max_population=capacity;
   else {
     this->max_population = 50;
     std::cout << "unknown ConstructionGroup in new Residence at "
@@ -167,6 +181,12 @@ Residence::Residence(World& world, ConstructionGroup *cstgrp) :
   initialize_commodities();
   basePopulation = max_population;
   resizeHome();
+}
+
+const ConstructionGroup& Residence::housingAppearance() const {
+  if(housingCapacity(housingForm))
+    if(auto* form = ConstructionGroup::getConstructionGroup(housingForm)) return *form;
+  return *constructionGroup;
 }
 
 void Residence::resizeHome() {
@@ -192,6 +212,9 @@ Residence::~Residence() {
 void Residence::update()
 {
     int bad = 35, good = 30;
+    const int neighborhood = world.evolution.valueAt(point) - 50;
+    good += std::max(0,neighborhood) / 2;
+    bad += std::max(0,-neighborhood) / 2;
     good+=world.civic.education/100+std::min(10,world.money_rates.dole/5);
     bad+=std::max(0,world.money_rates.income_tax-8)+(world.civic.illAt(point.y*world.map.len()+point.x)+world.flu.infectiousAt(point.y*world.map.len()+point.x))/3;
     if(churchServes(world,point)) good += GeorgianChurch::Morale;    /* (un)desirability of living here */
@@ -471,12 +494,12 @@ int Residence::powerNeeded() const {
 }
 
 void Residence::report(Mps& mps, bool production) const {
-  mps.add_s(constructionGroup->name);
+  mps.add_s(housingAppearance().name);
   mps.add_sddp(N_("Tenants"), local_population, max_population);
   const auto foodAdvice = foodSupplyAdvice();
   if(!foodAdvice.empty()) mps.add_s(foodAdvice);
-  mps.add_s(std::string(preserved?"Held L":"L") + std::to_string(development+1) + "  Land " +
-    std::to_string(world.evolution.valueAt(point)) + "  Appeal " + std::to_string(desireability));
+  mps.add_s(std::string(world.evolution.isDistrict(point,CityEvolution::DIST_HERITAGE)?"Historic L":"L") + std::to_string(development+1) + "  Lot $" +
+    std::to_string(world.evolution.propertyPrice(point)) + "/tile");
   mps.add_sf(N_("Births p.a."), (float)1200/births);
   mps.add_sf(N_("Death p.a."), (float)1200/deaths);
   // The info panel holds 13 lines. With the supply advice shown, drop this
@@ -490,12 +513,18 @@ void Residence::save(xmlTextWriterPtr xmlWriter) const {
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"local_population", xmlFormat<int>(local_population));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"powered_today", xmlFormat<int>(poweredToday));
   Construction::save(xmlWriter);
+  if(housingForm) xmlTextWriterWriteElement(xmlWriter,(xmlStr)"housing_form",xmlFormat<int>(housingForm));
 }
 
 bool Residence::loadMember(xmlpp::TextReader& xmlReader, unsigned int ldsv_version) {
   std::string name = xmlReader.get_name();
   if(name == "local_population") local_population = xmlParse<int>(xmlReader.read_inner_xml());
   else if(name == "powered_today") poweredToday = xmlParse<int>(xmlReader.read_inner_xml()) != 0;
+  else if(name == "housing_form") {
+    const int form=xmlParse<int>(xmlReader.read_inner_xml());
+    housingForm=housingCapacity(form) ? form : 0;
+    return true;
+  }
   else {
     const bool ok = Construction::loadMember(xmlReader, ldsv_version);
     if(name=="development") resizeHome();

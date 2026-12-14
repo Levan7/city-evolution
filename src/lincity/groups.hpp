@@ -26,7 +26,12 @@
 
 /******* Buildings // GROUPS ************/
 
-#define NUM_OF_GROUPS   101
+#define NUM_OF_GROUPS   106
+#define GROUP_CINEMA 105
+#define GROUP_DACHA 101
+#define GROUP_VILLA 102
+#define GROUP_LUXURY_HOME 103
+#define GROUP_RESIDENTIAL_TOWER 104
 #define GROUP_GOLD_MINE 97
 #define GROUP_OIL_WELL 98
 #define GROUP_OIL_REFINERY 99
@@ -133,7 +138,7 @@ constexpr bool isWarehouseGroup(int group) {
 #define GROUP_RIVER (GROUP_WATER)
 
 #define GROUP_IS_RESIDENCE(group) \
-            (((group >= 64) && (group <=66)) || (group == GROUP_RESIDENCE_LL) || \
+            (((group >= 64) && (group <=66)) || ((group)>=GROUP_DACHA && (group)<=GROUP_RESIDENTIAL_TOWER) || (group == GROUP_RESIDENCE_LL) || \
              (group == GROUP_RESIDENCE_ML) || \
              (group == GROUP_RESIDENCE_HL) || \
              (group == GROUP_RESIDENCE_LH) || \

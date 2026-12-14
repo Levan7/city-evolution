@@ -6,6 +6,8 @@
 #include "modules/port.hpp"
 #include "modules/river_industries.hpp"
 #include "modules/city_business.hpp"
+#include "modules/all_modules.hpp"
+#include "transport.hpp"
 #include <array>
 #include <cstdlib>
 
@@ -66,14 +68,68 @@ int CityEvolution::valueAt(MapPoint p) const {
 
 // Each category contributes only its closest/highest benefit. A row of
 // identical parks cannot buy unlimited land value. No prices or money created.
+int CityEvolution::propertyPrice(MapPoint p) const {
+  // Estimated sale value per tile. A quadratic curve keeps prime sites scarce.
+  const int score = valueAt(p);
+  return 100 + score * score / 4;
+}
+
+bool CityEvolution::isDistrict(MapPoint p, DistrictType type) const {
+  const int index = districtAt(p.x, p.y);
+  return index >= 0 && districts[index].type == type;
+}
+
+ConstructionGroup* CityEvolution::redevelopmentOption(World& w, MapPoint site) const {
+  if(!w.map.is_visible(site) || !isDistrict(site, DIST_GENTRIFY) || valueAt(site) < 60 ||
+     w.overheadPowerLines.count(site.y*w.map.len()+site.x))
+    return nullptr;
+  const auto* factory = w.map(site)->reportingConstruction;
+  if(!factory || factory->isDead() || factory->point != site)
+    return nullptr;
+  const int group = factory->constructionGroup->group;
+  if(group != GROUP_INDUSTRY_L && group != GROUP_INDUSTRY_H)
+    return nullptr;
+  if(factory->commodityProdPrev[STUFF_STEEL] || factory->commodityProdPrev[STUFF_GOODS] ||
+     factory->commodityProd[STUFF_GOODS] || factory->commodityProd[STUFF_STEEL])
+    return nullptr;
+  for(int item : {STUFF_GOODS, STUFF_STEEL, STUFF_ORE, STUFF_COAL})
+    if(factory->commodityCount[item] > 0) return nullptr;
+  for(int y=0; y<factory->constructionGroup->size; ++y)
+    for(int x=0; x<factory->constructionGroup->size; ++x)
+      if(!isDistrict(site.e(x).s(y),DIST_GENTRIFY)) return nullptr;
+
+  Message::ptr message;
+  ConstructionGroup* hotel = ConstructionGroup::getConstructionGroup(GROUP_HOTEL);
+  for(auto* choice : {visitorDemand > 0 ? hotel : nullptr,
+      static_cast<ConstructionGroup*>(&foodHallConstructionGroup),
+      static_cast<ConstructionGroup*>(&cafeConstructionGroup)}) {
+    if(!choice || choice->size > factory->constructionGroup->size ||
+       w.total_money < choice->getCosts(w) + factory->constructionGroup->bul_cost ||
+       !choice->can_build(w,message)) continue;
+    for(int offset=0; offset<choice->size; ++offset)
+      for(const auto adj : {site.n().e(offset),site.w().s(offset),
+          site.s(choice->size).e(offset),site.e(choice->size).s(offset)})
+        if(w.map.is_visible(adj) && w.map(adj)->is_transport()) return choice;
+  }
+  return nullptr;
+}
+
+bool CityEvolution::redevelopFactory(World& w, MapPoint site, ConstructionGroup& replacement) {
+  if(redevelopmentOption(w,site) != &replacement) return false;
+  w.bulldozeArea(site);
+  w.buildConstruction(replacement,site);
+  headline("An idle factory site has reopened as " + replacement.name + ".");
+  return true;
+}
+
 void CityEvolution::assessLand(World& w) {
   landSide = w.map.len();
   const int n = landSide;
   land.resize(n*n);
-  enum { Green, Access, Services, Shops, Nuisance, Count };
+  enum { Green, Access, Services, Shops, Nuisance, Heritage, Congestion, Count };
   std::vector<std::array<unsigned char,Count>> effects(n*n);
   for(auto* c:w.map.constructions) {
-    if(c->isDead() || c->flags & (FLAG_EVACUATE|FLAG_IS_TRANSPORT)) continue;
+    if(c->isDead() || c->flags & FLAG_EVACUATE) continue;
     const int g=c->constructionGroup->group;
     int category, weight;
     switch(g) {
@@ -81,11 +137,25 @@ void CityEvolution::assessLand(World& w) {
         category=Green; weight=g==GROUP_CITY_PARK?22:15; break;
       case GROUP_BUS_STOP: case GROUP_BUS_TERMINAL: case GROUP_METRO_STATION:
       case GROUP_RAIL_STATION: case GROUP_ELEVATED_STATION:
-        category=Access; weight=13; break;
+        category=Access; weight=static_cast<const TransitFacility*>(c)->active ? 13 : 3; break;
       case GROUP_SCHOOL: case GROUP_HEALTH: case GROUP_HOSPITAL: case GROUP_UNIVERSITY:
         category=Services; weight=17; break;
-      case GROUP_MARKET: case GROUP_CAFE: case GROUP_FOODHALL: case GROUP_MUSEUM:
+      case GROUP_MARKET: case GROUP_CAFE: case GROUP_FOODHALL: case GROUP_HOTEL:
+      case GROUP_CONVENTION_CENTER: case GROUP_AMUSEMENT_PARK: case GROUP_CINEMA:
         category=Shops; weight=12; break;
+      case GROUP_CHURCH: case GROUP_MUSEUM:
+        category=Heritage; weight=isDistrict(c->point, DIST_HERITAGE)?16:8; break;
+      case GROUP_ROAD: case GROUP_ROAD_BRIDGE: case GROUP_TRACK: case GROUP_TRACK_BRIDGE: {
+        const auto* road=dynamic_cast<const Transport*>(c);
+        if(!road) continue;
+        const int used=std::max(road->trafficCount[STUFF_GOODS],road->trafficCount[STUFF_LABOR]);
+        const int cap=std::max(1,road->constructionGroup->commodityRuleCount[STUFF_GOODS].maxload);
+        const int busLoad=std::min(100,w.transit.roadTripsAt(c->point,n)/60);
+        weight=std::clamp(static_cast<int>(100LL*used/cap)+busLoad-55,0,25);
+        if(!weight) continue;
+        category=Congestion;
+        break;
+      }
       case GROUP_INDUSTRY_H: case GROUP_OIL_REFINERY: case GROUP_COAL_POWER:
       case GROUP_TIP: case GROUP_COALMINE: case GROUP_OIL_WELL:
         category=Nuisance; weight=24; break;
@@ -102,7 +172,7 @@ void CityEvolution::assessLand(World& w) {
   for(int y=0;y<n;++y) for(int x=0;x<n;++x) {
     auto& e=effects[y*n+x];
     const int pollution=std::clamp(w.map({x,y})->pollution/10,0,44);
-    land[y*n+x]=std::clamp(50+e[Green]+e[Access]+e[Services]+e[Shops]-e[Nuisance]-pollution,0,100);
+    land[y*n+x]=std::clamp(50+e[Green]+e[Access]+e[Services]+e[Shops]+e[Heritage]-e[Nuisance]-e[Congestion]-pollution,0,100);
   }
 }
 
@@ -110,8 +180,9 @@ void CityEvolution::developCity(World& w) {
   assessLand(w);
   int up=0,down=0;
   for(auto* c:w.map.constructions) {
-    if(c->isDead() || !develops(c->constructionGroup->group) || c->preserved ||
-       c->flags & FLAG_EVACUATE) continue;
+    if(c->isDead() || !develops(c->constructionGroup->group) ||
+       c->flags & FLAG_EVACUATE || isDistrict(c->point,DIST_HERITAGE)) continue;
+    const bool renewal = isDistrict(c->point,DIST_GENTRIFY);
     auto* home=dynamic_cast<Residence*>(c);
     const int value=valueAt(c->point);
     bool thriving, suffering;
@@ -127,15 +198,43 @@ void CityEvolution::developCity(World& w) {
     }
     const int direction=suffering || value<35 ? -1 :
       thriving && value>=60+c->development*12 ? 1 : 0;
-    if(!direction || (direction>0 && c->development==2) || (direction<0 && !c->development)) {
+    int form = 0;
+    if(home && renewal && direction>0 && !housingCapacity(c->constructionGroup->group)) {
+      const int group = c->constructionGroup->group;
+      const bool lowRise = group==GROUP_RESIDENCE_LL || group==GROUP_RESIDENCE_ML ||
+        group==GROUP_RESIDENCE_LH;
+      const bool transit = w.transit.covered(c->point,w.map.len());
+      const int stage = std::min(2,c->development+1);
+      if(lowRise || transit) {
+        const int preferred = lowRise ? (stage==1 ? GROUP_DACHA : GROUP_VILLA) :
+          (stage==1 ? GROUP_LUXURY_HOME : GROUP_RESIDENTIAL_TOWER);
+        auto* style = ConstructionGroup::getConstructionGroup(preferred);
+        if(style && w.tech_level>=style->tech) form = preferred;
+      }
+    }
+    const bool redesignOnly = home && direction>0 && c->development==2 && form && home->housingForm!=form;
+    if(!direction || (direction>0 && c->development==2 && !redesignOnly) || (direction<0 && !c->development)) {
       c->trend=0;
       continue;
     }
     c->trend=(c->trend*direction>0?c->trend:0)+direction;
-    if(std::abs(c->trend)<6) continue;
-    c->development+=direction;
+    if(std::abs(c->trend)<(renewal && direction>0 ? 3 : 6)) continue;
     c->trend=0;
-    if(home) home->resizeHome();
+    if(redesignOnly) {
+      home->housingForm=form;
+      ++up;
+      continue;
+    }
+    c->development+=direction;
+    if(home) {
+      if(!c->development) home->housingForm = 0;
+      if(form) home->housingForm = form;
+      if(direction<0 && c->development==1) {
+        if(home->housingForm==GROUP_VILLA) home->housingForm=GROUP_DACHA;
+        if(home->housingForm==GROUP_RESIDENTIAL_TOWER) home->housingForm=GROUP_LUXURY_HOME;
+      }
+      home->resizeHome();
+    }
     if(direction>0) ++up; else ++down;
   }
   if(up || down) headline("Neighborhoods: "+std::to_string(up)+" buildings improved, "+

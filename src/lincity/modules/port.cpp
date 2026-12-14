@@ -117,6 +117,24 @@ Port::Port(World& world, ConstructionGroup *cstgrp) :
     }
 }
 
+long long foreignTradeQuote(const World& world, Commodity item) {
+  if(item == STUFF_HIVOLT) return 100 * gridTradePrice(world);
+  const auto& rates = portConstructionGroup.commodityRates;
+  const auto price = rates.find(item);
+  if(price == rates.end()) return 0;
+  const int base = price->second;
+  if(world.total_time < NUMOF_DAYS_IN_MONTH) return 100LL * base;
+  // World date and commodity give a shared, repeatable exchange price.
+  const unsigned month = world.total_time / NUMOF_DAYS_IN_MONTH;
+  unsigned quote = month * 2654435761u + static_cast<unsigned>(item) * 374761393u;
+  quote ^= world.evolution.regionalEventSeed;
+  quote ^= quote >> 16;
+  quote *= 2246822519u;
+  quote ^= quote >> 13;
+  const int percentage = 80 + quote % 41;
+  return 1LL * base * percentage;
+}
+
 int Port::buy_stuff(Commodity stuff)
 //fills up a PORT_IMPORT_RATE fraction of the available capacity and returns the cost
 //amount to buy must exceed PORT_TRIGGER_RATE
@@ -131,11 +149,13 @@ int Port::buy_stuff(Commodity stuff)
       // 64-bit from the first multiplication: a large order at a high tariff
       // overflows 32 bits. Rounding is unchanged (integer division, remainder
       // carried in importPence).
-      const int unitPrice = stuff == STUFF_HIVOLT ? gridTradePrice(world) : portConstructionGroup.commodityRates[stuff];
-      const long long base = static_cast<long long>(i) * unitPrice;
+      const long long quote = foreignTradeQuote(world,stuff); // cents per 100 units
       // Foreign purchases carry a 10% markup over the base export value.
       const long long tariff = std::clamp(world.money_rates.import_cost, 1, 100);
-      const long long total = 11LL * base * tariff / 10 + importPence;
+      const long long factor = 11LL * i * tariff;
+      const long long whole = factor * (quote / 100);
+      const long long fractional = factor * (quote % 100);
+      const long long total = whole / 10 + (whole % 10 * 100 + fractional) / 1000 + importPence;
       const long long charged64 = total / 100;
       // The treasury is an int, so a bill beyond that can never be paid.
       if(charged64 > std::numeric_limits<int>::max())
@@ -161,9 +181,11 @@ int Port::sell_stuff(Commodity stuff)
     i = (i * PORT_EXPORT_RATE) / 1000;
     if (i < (portConstructionGroup.commodityRuleCount[stuff].maxload / PORT_TRIGGER_RATE))
     {   return 0;}
+    const long long receipt = i * foreignTradeQuote(world,stuff) / 100;
+    if(receipt > std::numeric_limits<int>::max()) return 0;
     consumeStuff(stuff, i);
     currentTrade.exported[stuff] += i;
-    return i * (stuff == STUFF_HIVOLT ? gridTradePrice(world) : portConstructionGroup.commodityRates[stuff]);
+    return static_cast<int>(receipt);
 }
 
 void Port::trade_connection()
