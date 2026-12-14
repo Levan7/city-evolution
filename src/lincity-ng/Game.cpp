@@ -787,8 +787,7 @@ Game::setWorld(std::unique_ptr<World>&& world) {
     const auto seed = static_cast<unsigned>(SDL_GetPerformanceCounter());
     if(seed) this->world->evolution.randomState = seed;
   }
-  gameview->calendarCheck = 0;
-  gameview->holidayClock(0);
+  gameview->refreshHolidayCalendar();
 
   for(auto w : {&warnBullWater, &warnBullShanty, &warnBullMonument})
     w->onAccept.clear();

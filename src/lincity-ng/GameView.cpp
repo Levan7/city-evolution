@@ -2891,21 +2891,31 @@ void GameView::drawCircuitRaces(Painter& painter) {
   }
 }
 
-// PC calendar only. This cosmetic clock and its RNG never advance the simulation.
-void GameView::holidayClock(int elapsed) {
-  calendarCheck-=elapsed;
-  if(calendarCheck<=0) {
-    calendarCheck=30000;
-    const auto now=std::time(nullptr);
-    const auto* local=std::localtime(&now);
-    const bool wasFestive=festive;
-    festive=local && CityEvolution::holiday(local->tm_mon+1,local->tm_mday);
-    getWorld().evolution.holidaySnow=local && CityEvolution::holidaySnowDate(local->tm_mon+1,local->tm_mday);
-    if(festive!=wasFestive) { setMapDirty(); setDirty(); }
-    if(!festive) { flightTime=-1; santaWait=0; return; }
-    if(!holidaySeed) holidaySeed=static_cast<unsigned>(now)^static_cast<unsigned>(SDL_GetTicks());
-    if(!santaWait) santaWait=480000+holidaySeed%420001;
+void GameView::refreshHolidayCalendar() {
+  calendarCheck = 30000;
+  const auto now = std::time(nullptr);
+  const auto* local = std::localtime(&now);
+  const bool wasFestive = festive;
+  festive = local && CityEvolution::holiday(local->tm_mon + 1, local->tm_mday);
+  auto& holidaySnow = getWorld().evolution.holidaySnow;
+  const bool hadHolidaySnow = holidaySnow;
+  holidaySnow = local && CityEvolution::holidaySnowDate(local->tm_mon + 1, local->tm_mday);
+  if(festive != wasFestive || holidaySnow != hadHolidaySnow) {
+    setMapDirty();
+    setDirty();
   }
+  if(!festive) {
+    flightTime = -1;
+    santaWait = 0;
+    return;
+  }
+  if(!holidaySeed) holidaySeed = static_cast<unsigned>(now) ^ static_cast<unsigned>(SDL_GetTicks());
+  if(!santaWait) santaWait = 480000 + holidaySeed % 420001;
+}
+
+void GameView::holidayClock(int elapsed) {
+  calendarCheck -= elapsed;
+  if(calendarCheck <= 0) refreshHolidayCalendar();
   if(!festive) return;
   if(flightTime>=0) {
     flightTime+=elapsed;

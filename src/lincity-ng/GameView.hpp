@@ -85,6 +85,7 @@ public:
     static constexpr int layerCount=7;
     static const char* layerName(int layer);
     void chooseLayer(int layer);
+    void refreshHolidayCalendar();
     void holidayClock(int elapsed);
     void beginCityPark();
     void cancelCityPark();
