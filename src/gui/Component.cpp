@@ -175,24 +175,36 @@ Component::addChild(std::unique_ptr<Component>&& component) {
   Component *comp = component.get();
   childs.push_back(Child(std::move(component)));
   comp->parent = this;
-  comp->desktop = this->desktop;
+  comp->attachDesktop(this->desktop);
   comp->setDirty();
   return childs.back();
 }
 
 void
+Component::attachDesktop(Desktop* owner) {
+  desktop = owner;
+  for(auto& child : childs)
+    if(child.component) child.component->attachDesktop(owner);
+}
+
+void
+Component::replaceChild(Component* previous, std::unique_ptr<Component> replacement) {
+  resetChild(findChild(previous), std::move(replacement));
+}
+
+void
 Component::resetChild(Child& child, std::unique_ptr<Component>&& component)
 {
-    assert(child.component != component.get());
-
+    assert(child.component != component.get() || !component);
     delete child.component;
     child.component = component.release();
-    if(child.component != 0) {
+    child.enabled = child.component != nullptr;
+    if(child.component) {
         child.component->parent = this;
-        child.component->desktop = this->desktop;
+        child.component->attachDesktop(this->desktop);
         child.component->setDirty();
-        child.enabled = true;
     }
+    setDirty();
 }
 
 void

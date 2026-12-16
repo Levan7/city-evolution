@@ -45,7 +45,6 @@ public:
     {
         return component;
     }
-    void setComponent(std::unique_ptr<Component>&& component);
 
     void enable(bool enabled);
 

@@ -16,6 +16,11 @@ menu = (root / 'data/gui/mainmenu.xml').read_text()
 found = re.findall(r'Preview \d+(?: Hotfix \d+)?', menu)
 if found != [label]: errors.append(f'main menu shows {found}, expected [{label!r}]')
 rc = (root / 'contrib/windows/launcher.rc').read_text()
+game_rc = (root / 'contrib/windows/game.rc').read_text()
+if 'VALUE "FileDescription", "City Evolution\\0"' not in game_rc or 'VALUE "OriginalFilename", "CityEvolution.exe\\0"' not in game_rc:
+    errors.append('game.rc must identify the running City Evolution executable')
+if f'FILEVERSION 0,{number},0,0' not in game_rc or f'PRODUCTVERSION 0,{number},0,0' not in game_rc or f'VALUE "ProductVersion", "{label}' not in game_rc:
+    errors.append('game.rc version is out of date')
 if f'FILEVERSION 0,{number},0,0' not in rc or f'PRODUCTVERSION 0,{number},0,0' not in rc: errors.append('launcher.rc numeric version is out of date')
 for key in ('FileVersion', 'ProductVersion'):
     if f'VALUE "{key}", "{label}' not in rc: errors.append(f'launcher.rc {key} is not "{label}"')

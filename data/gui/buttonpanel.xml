@@ -569,7 +569,7 @@
             <Image src="images/tiles/luxuryhome.png" width="54" height="46" resizable="yes"/>
           </cell>
           <cell row="2" col="1" halign="center" valign="center">
-            <Paragraph color="#edf0df" font-size="10" halign="center">Luxury apartments</Paragraph>
+            <Paragraph color="#edf0df" font-size="10" halign="center">Luxury apts.</Paragraph>
           </cell>
         </TableLayout>
       </Panel></caption>
@@ -856,7 +856,7 @@
                             <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
                               <rowsize row="1" fixed="44" /><rowsize row="2" fixed="32" />
                               <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/football-stadium.png" width="42" height="42" resizable="yes" /></cell>
-                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Football stadium</Paragraph></cell>
+                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="10" halign="center">Football stadium</Paragraph></cell>
                             </TableLayout></Panel></caption>
                             <tooltip>Football stadium</tooltip>
                           </CheckButton>
@@ -1195,7 +1195,7 @@
                             <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
                               <rowsize row="1" fixed="44" /><rowsize row="2" fixed="32" />
                               <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/large-warehouse.png" width="42" height="42" resizable="yes" /></cell>
-                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Distribution center</Paragraph></cell>
+                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="10" halign="center">Distribution ctr.</Paragraph></cell>
                             </TableLayout></Panel></caption>
                             <tooltip>Distribution center</tooltip>
                           </CheckButton>
@@ -1583,7 +1583,7 @@
                             <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
                               <rowsize row="1" fixed="44" /><rowsize row="2" fixed="32" />
                               <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/computer-factory.png" width="42" height="42" resizable="yes" /></cell>
-                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Computer factory</Paragraph></cell>
+                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="10" halign="center">Computer factory</Paragraph></cell>
                             </TableLayout></Panel></caption>
                             <tooltip>Computer factory</tooltip>
                           </CheckButton>

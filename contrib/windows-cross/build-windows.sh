@@ -8,14 +8,14 @@ export WINPREFIX=${WINPREFIX:-$HOME/win-prefix}; W=$HOME/win-deps; mkdir -p $WIN
 sudo apt-get install -y build-essential cmake ninja-build pkg-config xsltproc gettext curl git zip \
   g++-mingw-w64-x86-64-posix gcc-mingw-w64-x86-64-posix
 TC="-DCMAKE_TOOLCHAIN_FILE=$HERE/toolchain.cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$WINPREFIX"
-get(){ [ -d "$3" ] || curl -sL "https://codeload.github.com/$1/tar.gz/$2" | tar xz; [ -d "$3" ]; }
-get madler/zlib refs/tags/v1.3.1 zlib-1.3.1
-get GNOME/libxml2 refs/tags/v2.12.9 libxml2-2.12.9
-get freetype/freetype refs/tags/VER-2-13-3 freetype-VER-2-13-3
-get libsdl-org/SDL refs/tags/release-3.4.0 SDL-release-3.4.0
-get libsdl-org/SDL_image refs/tags/release-3.2.4 SDL_image-release-3.2.4
-get libsdl-org/SDL_ttf refs/tags/release-3.2.2 SDL_ttf-release-3.2.2
-get libsdl-org/SDL_mixer refs/heads/main SDL_mixer-main
+FETCH="$SRC/contrib/build/fetch_dependency.py"
+python3 "$FETCH" zlib zlib-1.3.1
+python3 "$FETCH" libxml2 libxml2-2.12.9
+python3 "$FETCH" freetype-win freetype-VER-2-13-3
+python3 "$FETCH" SDL SDL-release-3.4.0
+python3 "$FETCH" SDL_image SDL_image-release-3.2.4
+python3 "$FETCH" SDL_ttf SDL_ttf-release-3.2.2
+python3 "$FETCH" SDL_mixer SDL_mixer-main
 B(){ local s=$1; shift; cmake -S $s -B b_$s $TC "$@" && cmake --build b_$s && cmake --install b_$s; }
 B zlib-1.3.1 -DBUILD_SHARED_LIBS=OFF -DZLIB_BUILD_EXAMPLES=OFF
 [ -f $WINPREFIX/lib/libzlibstatic.a ] && cp $WINPREFIX/lib/libzlibstatic.a $WINPREFIX/lib/libz.a

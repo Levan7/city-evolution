@@ -72,12 +72,6 @@ Child::enable(bool enabled) {
   this->enabled = enabled;
 }
 
-void
-Child::setComponent(std::unique_ptr<Component>&& component) {
-  enabled = !!component;
-  this->component = component.release();
-}
-
 //---------------------------------------------------------------------------
 
 Childs::Childs()

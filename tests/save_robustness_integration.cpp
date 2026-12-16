@@ -127,8 +127,37 @@ int main(int argc, char** argv) {
     auto trailing = tryLoad(dir / "trailing.scn.gz");
     need(trailing.outcome != Outcome::OtherException, "trailing characters threw: " + trailing.message);
 
+    // Reject an array index that has a valid numeric prefix but invalid suffix.
+    std::string invalidIndex = xml;
+    auto index = invalidIndex.find("<index_0>");
+    need(index != std::string::npos, "current save missing history array");
+    auto endIndex = invalidIndex.find("</index_0>", index);
+    need(endIndex != std::string::npos, "current save has unclosed array item");
+    invalidIndex.replace(endIndex, 10, "</index_0abc>");
+    invalidIndex.replace(index, 9, "<index_0abc>");
+    writeGz(dir / "bad-index.scn.gz", invalidIndex);
+    const auto badIndex = tryLoad(dir / "bad-index.scn.gz");
+    need(badIndex.outcome == Outcome::LoadError &&
+         badIndex.message.find("history array index") != std::string::npos,
+         "malformed history index was not rejected: " + badIndex.message);
+
+    // Failure to create a file and a failure that appears only while
+    // compressed data is flushed must both propagate to the caller.
+    auto w = World::load(dir / "current.scn.gz");
+    auto expectSaveFailure = [&](const std::filesystem::path& path) {
+      bool failed = false;
+      try { w->save(path); }
+      catch(const std::runtime_error&) { failed = true; }
+      need(failed, "save unexpectedly succeeded: " + path.string());
+    };
+    expectSaveFailure(dir / "missing-directory" / "save.scn.gz");
+#ifdef __linux__
+    if(std::filesystem::exists("/dev/full"))
+      expectSaveFailure("/dev/full");
+#endif
+
     std::filesystem::remove_all(dir);
-    std::cout << "PASS older save, round trip, accepted values, damaged-save errors, trailing text\n";
+    std::cout << "PASS older save, round trip, accepted values, damaged-save/index errors, trailing text, write/flush failure\n";
   } catch(const std::exception& e) {
     std::cerr << "FAIL: " << e.what() << "\n";
     return 1;

@@ -246,7 +246,7 @@ public:
         {
             constructionGroup->resourceID = resID;
             resourceMap[constructionGroup->resourceID] = constructionGroup;
-            new ResourceGroup(resID); //adds itself to ResourceGroup::resmap
+            ResourceGroup::ensure(resID); // Owned by the resource registry.
         }
     }
 

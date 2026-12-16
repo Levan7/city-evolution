@@ -909,6 +909,7 @@ MainMenu::newGameStartButtonClicked(Button *) {
     assert(world);
     if(world) {
       world->evolution.regionalEventSeed = newWorldSeed ? newWorldSeed : 1;
+      world->evolution.seedWeather(newWorldSeed);
       world->evolution.scenarioGoal = newWorldGoal;
       world->evolution.scenarioStart = world->total_time;
     }

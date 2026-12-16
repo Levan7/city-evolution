@@ -127,19 +127,36 @@ static void readPbar_old(xmlpp::TextReader& xmlReader,
 
 void
 World::save(const std::filesystem::path& filename) const {
-  std::string gz_name;
   gzFile gz_file = gzopen(filename.string().c_str(), "wb");
   if(!gz_file)
     throw std::runtime_error(
       std::string("failed to open file: ") + filename.string());
 
-  int xmlStatus = XML_ERR_OK;
+  // libxml2 before 2.13 does not expose xmlTextWriterClose. Always
+  // capture write and close errors in the gzip callbacks (including ENOSPC
+  // while zlib flushes its buffered data on close).
+  struct SaveOutput {
+    gzFile file;
+    bool failed = false;
+  } output{gz_file};
+  int xmlStatus = 0;
   {
   xmlOutputBufferPtr xmlWriterBuffer = xmlOutputBufferCreateIO(
-    [](void *ctx, const char *buf, int len){
-      return gzwrite((gzFile)ctx, buf, len);},
-    [](void *ctx){return gzclose((gzFile)ctx);},
-    gz_file, NULL);
+    [](void *ctx, const char *buf, int len) {
+      auto& out = *static_cast<SaveOutput*>(ctx);
+      if(gzwrite(out.file, buf, len) != len) {
+        out.failed = true;
+        return -1;
+      }
+      return len;
+    },
+    [](void *ctx) {
+      auto& out = *static_cast<SaveOutput*>(ctx);
+      if(gzclose(out.file) != Z_OK) out.failed = true;
+      out.file = nullptr;
+      return out.failed ? -1 : 0;
+    },
+    &output, nullptr);
   if(!xmlWriterBuffer) {
     gzclose(gz_file);
     throw std::runtime_error("failed to create XML output buffer");
@@ -152,7 +169,7 @@ World::save(const std::filesystem::path& filename) const {
   std::shared_ptr<xmlTextWriter> xmlWriterCloser(xmlWriter,
     [&xmlStatus](xmlTextWriterPtr xmlWriter) {
       #if LIBXML_VERSION >= 21300
-      xmlStatus = xmlTextWriterClose(xmlWriter);
+      if(xmlTextWriterClose(xmlWriter) != XML_ERR_OK) xmlStatus = -1;
       #endif
       xmlFreeTextWriter(xmlWriter);
     }
@@ -178,12 +195,11 @@ World::save(const std::filesystem::path& filename) const {
       saveMap(xmlWriter, map);
     xmlTextWriterEndElement(xmlWriter);
   xmlTextWriterEndElement(xmlWriter);
-  xmlTextWriterEndDocument(xmlWriter);
-  } // end scope closed xmlWriter and sets xmlStatus
-  if(xmlStatus) {
-    throw std::runtime_error(
-      std::string("XML parser error: ") + std::to_string(xmlStatus));
-  }
+  if(xmlTextWriterEndDocument(xmlWriter) < 0 ||
+     xmlTextWriterFlush(xmlWriter) < 0) xmlStatus = -1;
+  } // end scope: close the XML writer and gzip stream.
+  if(xmlStatus || output.failed)
+    throw std::runtime_error("Failed to write complete save: " + filename.string());
 }
 
 std::unique_ptr<World>
@@ -1581,20 +1597,16 @@ static void readArray(xmlpp::TextReader& xmlReader, A& array,
       xmlReader.next();
       continue;
     }
-    typename A::value_type *element = nullptr;
-    try {
-      element = &array.at(std::stoull(xmlReader.get_name().substr(6)));
-    } catch(std::invalid_argument ex) {
-      unexpectedXmlElement(xmlReader);
-      xmlReader.next();
-      continue;
-    } catch(std::out_of_range ex) {
-      unexpectedXmlElement(xmlReader);
+    const auto name = std::string(xmlReader.get_name());
+    const auto index = parseChecked64(name.substr(6), "history array index");
+    if(index < 0)
+      throw std::runtime_error("Save file is damaged: negative history array index.");
+    if(static_cast<unsigned long long>(index) >= array.size()) {
+      // Different versions may save differently sized histories.
       xmlReader.next();
       continue;
     }
-    assert(element);
-    readElement(xmlReader, *element);
+    readElement(xmlReader, array.at(static_cast<std::size_t>(index)));
     xmlReader.next();
   }
   assert(xmlReader.get_depth() == depth);

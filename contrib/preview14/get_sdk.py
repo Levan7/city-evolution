@@ -1,11 +1,27 @@
 from pathlib import Path
-import subprocess,concurrent.futures,tarfile
-r=Path('preview14-work').resolve(); (r/'deps').mkdir(exist_ok=True)
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+r = Path("preview14-work").resolve()
+(r / "deps").mkdir(parents=True, exist_ok=True)
+fetch = Path(__file__).resolve().parents[1] / "build" / "fetch_dependency.py"
+
+
 def get(item):
- repo,ref,folder=item; p=r/'deps'/(folder+'.tar.gz')
- subprocess.run(['curl','-fLsS','--retry','2','--max-time','150','https://codeload.github.com/'+repo+'/tar.gz/'+ref,'-o',str(p)],check=True)
- with tarfile.open(p) as t:t.extractall(r/'deps',filter='data')
- print(folder,flush=True)
-with concurrent.futures.ThreadPoolExecutor(4) as e:list(e.map(get,[('libsdl-org/SDL','refs/tags/release-3.4.0','SDL-release-3.4.0'),('libsdl-org/SDL_image','refs/tags/release-3.2.4','SDL_image-release-3.2.4'),('libsdl-org/SDL_ttf','refs/tags/release-3.2.2','SDL_ttf-release-3.2.2'),('libsdl-org/SDL_mixer','refs/heads/main','SDL_mixer-main')]))
-p=r/'appimagetool';subprocess.run(['curl','-fLsS','--retry','2','--max-time','120','https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage','-o',str(p)],check=True);p.chmod(0o755)
-subprocess.run([str(p),'--appimage-extract'],cwd=r,check=True,stdout=subprocess.DEVNULL)
+    key, folder = item
+    subprocess.run([sys.executable, str(fetch), key, str(r / "deps" / folder)],
+                   check=True)
+
+
+with ThreadPoolExecutor(4) as pool:
+    list(pool.map(get, [
+        ("SDL", "SDL-release-3.4.0"),
+        ("SDL_image", "SDL_image-release-3.2.4"),
+        ("SDL_ttf", "SDL_ttf-release-3.2.2"),
+        ("SDL_mixer", "SDL_mixer-main"),
+    ]))
+p = r / "appimagetool"
+subprocess.run([sys.executable, str(fetch), "appimagetool", str(p)], check=True)
+subprocess.run([str(p), "--appimage-extract"], cwd=r, check=True,
+               stdout=subprocess.DEVNULL)

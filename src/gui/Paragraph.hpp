@@ -24,6 +24,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #ifndef __TEXTBOX_HPP__
 #define __TEXTBOX_HPP__
 
+#include <optional>
 #include <memory>               // for unique_ptr
 #include <string>               // for string, basic_string
 #include <vector>               // for vector
@@ -93,6 +94,12 @@ public:
     const Style& getStyle() const
     {
         return style;
+    }
+
+    // Link hit-testing coordinates are relative to this paragraph.
+    std::optional<Vector2> firstLinkPoint() const {
+        if(linkrectangles.empty()) return std::nullopt;
+        return linkrectangles.front().rect.getMiddle();
     }
 
     Signal<Paragraph*, const std::string&> linkClicked;

@@ -132,6 +132,7 @@ public:
         return desktop;
     }
     Child *getParentChild() const;
+    void replaceChild(Component* previous, std::unique_ptr<Component> replacement);
 
     /**
      * Maps a relative coordinate from this component to a global one.
@@ -139,6 +140,7 @@ public:
     Vector2 relative2Global(const Vector2& pos);
 
 protected:
+    void attachDesktop(Desktop* owner);
     Childs childs;
 
     Child& addChild(std::unique_ptr<Component>&& component);

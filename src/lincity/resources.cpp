@@ -22,3 +22,17 @@
 #include "resources.hpp"
 
 std::map<std::string, ResourceGroup *> ResourceGroup::resMap;
+
+// Own each registered resource group for the lifetime of the process.
+// Declare this after resMap so its destructors can safely erase the raw views.
+namespace {
+std::map<std::string, std::unique_ptr<ResourceGroup>> ownedGroups;
+}
+ResourceGroup& ResourceGroup::ensure(const std::string& tag) {
+    auto found=ownedGroups.find(tag);
+    if(found != ownedGroups.end()) return *found->second;
+    auto group=std::unique_ptr<ResourceGroup>(new ResourceGroup(tag));
+    auto* result=group.get();
+    ownedGroups.emplace(tag,std::move(group));
+    return *result;
+}

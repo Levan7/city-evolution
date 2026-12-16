@@ -39,6 +39,7 @@
 #include "lincity/resources.hpp"  // for GraphicsInfo
 
 class Button;
+class Color;
 class Game;
 class Painter;
 class Rect2D;
@@ -170,6 +171,8 @@ private:
     int lastTransitFrame=-1;
     void updateStreetActors();
     void drawEmergencyActors(Painter& painter);
+  static void setNightTint(Texture& texture, int darkness, int cloud=0, bool powered=false);
+  static void drawLampGlow(Painter& painter, Vector2 center, Vector2 radius, Color color);
   void drawNightLayers(Painter& painter, const std::string& key, const Rect2D& rect, bool occupied, bool powered);
   void drawStreetLamps(Painter&, MapPoint);
   void drawStreetActors(Painter& painter, MapPoint tile);
@@ -235,6 +238,8 @@ private:
     std::size_t nextTileUpload = 0;
     Uint64 tileUploadBudgetNS = 0;
     unsigned int tileUploadsLeft = 0;
+    unsigned int snowLayersLeft = 0;
+    bool snowLayersPending = false;
 
     MapPoint tileUnderMouse;
     bool mouseInGameView;
@@ -270,6 +275,7 @@ private:
     std::unique_ptr<Texture> mapTexture;
     bool refreshMap;
     int lastLightLevel = -1;
+    int lastWinterFrame = -1;
 
     MapPoint realTile( MapPoint tile );
     std::string lastStatusMessage;

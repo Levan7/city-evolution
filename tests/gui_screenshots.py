@@ -23,6 +23,7 @@ def regions(width, height):
         "industry-drawer": (0, 0, 432, 466),
         "services-drawer": (0, 0, 432, 306),
         "mining-drawer": (0, 0, 432, 226),
+        "freight-drawer": (0, 0, 432, 226),
         "climate-goals": (x - 400, y - 330, x + 400, y + 330),
         "wood-farm-help": (x - 250, y - 200, x + 250, y + 200),
         "port-trade": (x - 250, y - 304, x + 250, y + 304),
@@ -87,10 +88,23 @@ def main():
             with Image.open(output / "new-neighborhood.png") as bare, Image.open(
                 output / "snowy-neighborhood.png"
             ) as winter:
-                bare_light = ImageStat.Stat(bare.convert("L").crop(neighborhood)).mean[0]
-                winter_light = ImageStat.Stat(winter.convert("L").crop(neighborhood)).mean[0]
-                if winter_light < bare_light + 20:
-                    failures.append(f"{dimensions} visible snow cover")
+                bare_l = bare.convert("L").crop(neighborhood)
+                winter_l = winter.convert("L").crop(neighborhood)
+                gain = ImageChops.subtract(winter_l, bare_l)
+                bright_pixels = sum(gain.histogram()[25:])
+                fraction = bright_pixels / (gain.width * gain.height)
+                mean_gain = ImageStat.Stat(gain).mean[0]
+                # Roof patches and sparse decorations must be visible without
+                # whitening the entire landscape. Full-map haze is a regression.
+                if fraction < 0.003 or mean_gain > 16 or fraction > 0.30:
+                    failures.append(f"{dimensions} subtle snow cover ({fraction:.1%}, gain {mean_gain:.1f})")
+                # Detect opaque snow diamonds in the terrain and at the edge
+                # of the generated map. Sparse lights/actors are allowed.
+                bare_rgb, winter_rgb = bare.convert("RGB"), winter.convert("RGB")
+                white_frost = sum(1 for (r,g,b),(rr,gg,bb) in zip(bare_rgb.getdata(),winter_rgb.getdata())
+                                  if g>r+10 and g>b+10 and min(rr,gg,bb)>175 and gg-g>65)
+                if white_frost > width*height*0.0015:
+                    failures.append(f"{dimensions} opaque frost on vegetation ({white_frost} pixels)")
             for name, bounds in regions(width, height).items():
                 path = output / f"{name}.png"
                 with Image.open(path) as screen:

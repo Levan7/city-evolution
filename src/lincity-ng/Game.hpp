@@ -107,6 +107,9 @@ private:
     bool running;
     unsigned long long autosavePlayTime = 0;
     void backToMainMenu();
+    void showSaveFailure();
+    bool exitWithoutSave = false;
+    bool saveExitDialogOpen = false;
     void testAllHelpFiles();
     void quickLoad();
     void quickSave();

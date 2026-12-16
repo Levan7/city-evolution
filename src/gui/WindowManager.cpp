@@ -246,11 +246,22 @@ WindowManager::addWindow(std::unique_ptr<Window>&& window) {
 
 void
 WindowManager::removeWindow(Window *window) {
+  if(!window) return;
+  // A callback may close a window before a queued add reaches the tree.
+  const auto pending = std::find_if(addQueue.begin(), addQueue.end(),
+    [window](const auto& entry) { return entry.get() == window; });
+  if(pending != addQueue.end()) {
+    addQueue.erase(pending);
+    return;
+  }
   if(!childLock) {
     removeWindowInternal(window);
     return;
   }
-  if(std::find(removeQueue.begin(), removeQueue.end(), window) == removeQueue.end())
+  const auto child = std::find_if(childs.begin(), childs.end(),
+    [window](const Child& entry) { return entry.getComponent() == window; });
+  if(child != childs.end() &&
+     std::find(removeQueue.begin(), removeQueue.end(), window) == removeQueue.end())
     removeQueue.push_back(window);
 }
 
@@ -283,6 +294,7 @@ void
 WindowManager::addWindowInternal(std::unique_ptr<Window>&& window) {
   Child& child = addChild(std::move(window));
   child.setPos((getSize() - child.getComponent()->getSize()) / 2);
+  setDirty();
 }
 
 void
@@ -295,24 +307,24 @@ WindowManager::removeWindowInternal(Window *window) {
         dragEdge = Edge::NONE;
         dragging = false;
         hasMoved = false;
-        desktop->tryClearCursor(this);
+        if(desktop) desktop->tryClearCursor(this);
       }
       childs.erase(i);
+      setDirty();
       return;
     }
   }
-  throw std::runtime_error(
-    "Trying to remove a component that is not a direct child");
+  // Closing an already-closed window is harmless. Never dereference it.
 }
 
 void
 WindowManager::lockChilds() {
-  childLock = true;
+  ++childLock;
 }
 
 void
 WindowManager::unlockChilds() {
-  childLock = false;
+  if(--childLock != 0) return;
 
   // process pending remove events...
   for(auto i = removeQueue.begin(); i != removeQueue.end(); ++i)

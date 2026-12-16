@@ -1,0 +1,483 @@
+/* ---------------------------------------------------------------------- *
+ * src/lincity-ng/GameUiChecks.cpp
+ * This file is part of Lincity-NG.
+ *
+ * Copyright (C) 2005      Matthias Braun <matze@braunis.de>
+ * Copyright (C) 2025      David Bears <dbear4q@gmail.com>
+ * Copyright (C) 2026      Marc Young <myoung008@gmail.com>
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with this program; if not, write to the Free Software Foundation, Inc.,
+ * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+** ---------------------------------------------------------------------- */
+
+#include <numeric>
+#include "Game.hpp"
+#include "StartupLog.hpp"
+#include "lincity/modules/civic_buildings.hpp"
+
+#include <SDL3/SDL.h>                       // for SDL_KeyCode, Uint32, SDL_...
+#include <assert.h>                         // for assert
+#include <fmt/format.h>                     // for format, native_formatter:...
+#include <stddef.h>                         // for NULL
+#include <algorithm>                        // for min
+#include <filesystem>                       // for path, operator/, director...
+#include <functional>                       // for function, bind, _1
+#include <initializer_list>                 // for initializer_list
+#include <iostream>                         // for basic_ostream, operator<<
+#include <list>                             // for list
+#include <optional>                         // for optional
+#include <stdexcept>                        // for runtime_error
+#include <typeinfo>                         // for type_info
+#include <utility>                          // for move
+
+#include "ButtonPanel.hpp"                  // for ButtonPanel
+#include "Config.hpp"                       // for getConfig, Config
+#include "Dialog.hpp"                       // for Dialog, closeAllDialogs
+#include "EconomyGraph.hpp"                 // for EconomyGraph
+#include "GameView.hpp"                     // for GameView
+#include "HelpWindow.hpp"                   // for HelpWindow
+#include "MainLincity.hpp"                  // for saveCityNG, loadCityNG
+#include "MiniMap.hpp"                      // for MiniMap
+#include "Mps.hpp"                          // for MpsMap, MpsFinance
+#include "PBar.hpp"                         // for LCPBar
+#include "Sound.hpp"                        // for getSound, Sound
+#include "TimerInterface.hpp"               // for get_real_time_with
+#include "Util.hpp"                         // for getButton
+#include "gui/Button.hpp"                   // for Button
+#include "gui/CheckButton.hpp"
+#include "gui/Component.hpp"                // for Component
+#include "gui/ComponentLoader.hpp"          // for loadGUIFile
+#include "gui/Desktop.hpp"                  // for Desktop
+#include "gui/DialogBuilder.hpp"            // for DialogBuilder
+#include "gui/Event.hpp"                    // for Event
+#include "gui/Painter.hpp"                  // for Painter
+#include "gui/Signal.hpp"                   // for Signal
+#include "gui/SwitchComponent.hpp"
+#include "gui/Window.hpp"
+#include "gui/Paragraph.hpp"
+#include "gui/WindowManager.hpp"            // for WindowManager
+#include "lincity/MapPoint.hpp"             // for MapPoint, operator<<
+#include "lincity/groups.hpp"               // for GROUP_MARKET, GROUP_MONUMENT
+#include "lincity/lin-city.hpp"             // for MAX_TECH_LEVEL, ANIMATE_D...
+#include "lincity/lintypes.hpp"             // for ConstructionGroup, Constr...
+#include "lincity/messages.hpp"             // for dynamic_message_cast, Mes...
+#include "lincity/modules/all_modules.hpp"  // for RocketPad, ParklandConstr...
+#include "lincity/world.hpp"
+#include "lincity/modules/river_industries.hpp"                // for World, Map, MapTile
+#include "main.hpp"                         // for painter, videoSizeChanged
+#include "util/gettextutil.hpp"             // for _
+#include "util/ptrutil.hpp"                 // for dynamic_unique_cast
+
+using namespace std::placeholders;
+
+#ifdef CE_UI_SCREENSHOTS
+void Game::captureUi(const std::filesystem::path& directory) {
+  // The capture sequence sets up its own weather and holiday scenes.
+  gameview->festive = false;
+  gameview->setMapDirty();
+  const auto ui = resizeUserInterface();
+  gui->resize(ui.width, ui.height);
+  DialogBuilder::setDefaultWindowManager(windowmanager);
+  const MapPoint port(23, 24);
+  for(int y = 10; y < 40; ++y) {
+    auto* tile = world->map({27,y});
+    tile->setTerrain(GROUP_WATER);
+    tile->flags |= FLAG_IS_RIVER;
+  }
+  world->buildConstruction(portConstructionGroup, port);
+  world->buildConstruction(*ConstructionGroup::getConstructionGroup(GROUP_FISHERY), {28,23});
+  world->map.connect_transport(20,20,33,31);
+  gameview->show({25,25});
+  const auto timeout = SDL_GetTicks() + 15000;
+  bool firstFrameReady = false;
+  while(!firstFrameReady || gameview->loadingTileTextures()) {
+    if(SDL_GetTicks() >= timeout)
+      throw std::runtime_error("Tile loader did not finish during the screenshot test");
+    gameview->setDirty();
+    gui->draw(*painter);
+    if(gameview->visibleTilesReady()) {
+      painter->updateScreen();
+      firstFrameReady = true;
+    }
+    SDL_Delay(1);
+  }
+  gameview->setMapDirty();
+  getMpsMap().query(world->map({28,23}));
+  world->setUpdated(World::Updatable::MONEY);
+  getCheckButton(*gui, "BPFarmButton")->clicked(getCheckButton(*gui, "BPFarmButton"), SDL_BUTTON_LEFT);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "food-drawer.png");
+  auto* farm = getCheckButton(*gui, "BPFarmButton");
+  farm->clicked(farm, SDL_BUTTON_LEFT);
+  auto* industry = getCheckButton(*gui, "BPIndustryButton");
+  industry->clicked(industry, SDL_BUTTON_LEFT);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "industry-drawer.png");
+  auto clickAt = [this](float x, float y) {
+    for(auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
+      SDL_Event event{};
+      event.type = type;
+      event.button.button = SDL_BUTTON_LEFT;
+      event.button.x = x;
+      event.button.y = y;
+      gui->event(Event(event));
+    }
+  };
+  auto clickToolAt = [this, &clickAt](float x, float y, unsigned short group) {
+    clickAt(x, y);
+    if(!userOperation.constructionGroup || userOperation.constructionGroup->group != group)
+      throw std::runtime_error("Build drawer tool was not selectable");
+  };
+  auto clickDialogButton = [this, &clickAt](const char* name) {
+    auto* button = getButton(*windowmanager, name);
+    const auto center = button->relative2Global(button->getSize() / 2);
+    clickAt(center.x, center.y);
+  };
+  clickToolAt(173, 420, GROUP_OIL_REFINERY);
+  industry->clicked(industry, SDL_BUTTON_LEFT);
+  clickToolAt(272, 420, GROUP_JEWELRY);
+  buttonpanel->selectQueryTool();
+  showCityHall(false, "WeatherPage");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "climate-goals.png");
+  clickDialogButton("PropertyDesk");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "property-desk.png");
+  clickDialogButton("PropertyMap");
+  if(gameview->analysisLayer!=1 || hallPtr)
+    throw std::runtime_error("Property map button did not open the overlay");
+  for(auto key : {SDL_SCANCODE_L,SDL_SCANCODE_V}) {
+    SDL_Event input{};
+    input.type=SDL_EVENT_KEY_UP;
+    input.key.scancode=key;
+    gameview->event(Event(input));
+    const int expected=key==SDL_SCANCODE_L ? 2 : 0;
+    if(gameview->analysisLayer!=expected) throw std::runtime_error("Map view shortcut failed");
+  }
+  showCityHall(false,"WeatherPage");
+  windowmanager->removeWindow(static_cast<Window*>(hallPtr));
+  hallPtr = nullptr;
+  auto* dialog = new Dialog(*this, EDIT_PORT, port);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "port-trade.png");
+  clickDialogButton("TradePrices");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "market-prices.png");
+  clickDialogButton("ok-button");
+  auto* tradeList = windowmanager->findComponent("PortTradeScroll");
+  auto* oilRow = tradeList->findComponent("SellCrude oil");
+  const auto beforeScroll = oilRow->relative2Global(Vector2(0,0));
+  const auto tradeCenter = tradeList->relative2Global(tradeList->getSize() / 2);
+  SDL_Event wheel{};
+  wheel.type = SDL_EVENT_MOUSE_WHEEL;
+  wheel.wheel.y = -20;
+  wheel.wheel.mouse_x = tradeCenter.x;
+  wheel.wheel.mouse_y = tradeCenter.y;
+  gui->event(Event(wheel));
+  if(oilRow->relative2Global(Vector2(0,0)).y >= beforeScroll.y)
+    throw std::runtime_error("Port trade list did not scroll");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "port-trade-bottom.png");
+  dialog->closeDialog();
+  showHelpWindow("wood-farm");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "wood-farm-help.png");
+  windowmanager->removeWindow(static_cast<Window*>(windowmanager->findComponent("HelpWindow")));
+
+  auto* freight = getCheckButton(*gui, "BPFreightButton");
+  freight->clicked(freight, SDL_BUTTON_LEFT);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "freight-drawer.png");
+  freight->clicked(freight, SDL_BUTTON_LEFT);
+
+  auto* services = getCheckButton(*gui, "BPSchoolButton");
+  services->clicked(services, SDL_BUTTON_LEFT);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "services-drawer.png");
+  services->clicked(services, SDL_BUTTON_LEFT);
+
+  auto* mining = getCheckButton(*gui, "BPMiningButton");
+  mining->clicked(mining, SDL_BUTTON_LEFT);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "mining-drawer.png");
+  const int surveyBudget = world->total_money;
+  clickToolAt(370, 100, GROUP_GOLD_MINE);
+  if(!windowmanager->hasOpenWindows() || world->goldSurveyDone)
+    throw std::runtime_error("Gold mine selection should offer a survey before charging");
+  clickDialogButton("no-button");
+  if(world->total_money != surveyBudget || world->goldSurveyDone)
+    throw std::runtime_error("Declining a survey should leave the city unchanged");
+
+  mining->clicked(mining, SDL_BUTTON_LEFT);
+  clickToolAt(370, 100, GROUP_GOLD_MINE);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "gold-survey.png");
+  clickDialogButton("yes-button");
+  if(!world->goldSurveyDone || world->oilSurveyDone ||
+     world->total_money != surveyBudget - depositSurveyCost(GROUP_GOLD_MINE))
+    throw std::runtime_error("Accepting the gold survey should unlock only gold");
+
+  world->map({23,22})->goldDeposit = true;
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "gold-deposit.png");
+  mining->clicked(mining, SDL_BUTTON_LEFT);
+  clickToolAt(370, 100, GROUP_GOLD_MINE);
+  if(windowmanager->hasOpenWindows())
+    throw std::runtime_error("Reselecting a surveyed mineral should not open a dialog");
+
+  mining->clicked(mining, SDL_BUTTON_LEFT);
+  clickToolAt(173, 180, GROUP_OIL_WELL);
+  clickDialogButton("yes-button");
+  if(!world->oilSurveyDone ||
+     world->total_money != surveyBudget - depositSurveyCost(GROUP_GOLD_MINE) - depositSurveyCost(GROUP_OIL_WELL))
+    throw std::runtime_error("Oil well selection should have a separate survey");
+  mining->clicked(mining, SDL_BUTTON_LEFT);
+  clickToolAt(173, 100, GROUP_COALMINE);
+  clickDialogButton("No");
+  if(world->coal_survey_done)
+    throw std::runtime_error("Declining the coal survey purchased it");
+  const auto coalBudget = world->total_money;
+  mining->clicked(mining, SDL_BUTTON_LEFT);
+  clickToolAt(173, 100, GROUP_COALMINE);
+  clickDialogButton("Yes");
+  if(!world->coal_survey_done || world->total_money != coalBudget - 1000000)
+    throw std::runtime_error("Coal mine selection did not buy the existing survey");
+
+  buttonpanel->selectQueryTool();
+  getMpsMap().setTile(world->map(port));
+  getMiniMap().switchView("MapMPS");
+  auto* cargoHint = getParagraph(getMpsMap(), "mps_text12");
+  if(cargoHint->getText().find("Trade History") == std::string::npos || cargoHint->getHeight() > 20)
+    throw std::runtime_error("Port cargo hint should fit one line");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "port-info.png");
+
+  announcedBuildings.erase(GROUP_COALMINE);
+  world->tech_level = coalmineConstructionGroup.tech - 1;
+  updateTech();
+  if(windowmanager->hasOpenWindows())
+    throw std::runtime_error("Coal mine was announced before its unlock");
+  ++world->tech_level;
+  updateTech();
+  if(!windowmanager->hasOpenWindows() || !announcedBuildings.count(GROUP_COALMINE))
+    throw std::runtime_error("Coal mine was not announced at its unlock");
+  clickDialogButton("ok-button");
+  updateTech();
+  if(windowmanager->hasOpenWindows())
+    throw std::runtime_error("An already announced building unlocked twice");
+  world->tech_level = MAX_TECH_LEVEL;
+
+  gameview->show({16,34});
+  for(int i = 0; i < 5; ++i)
+    gameview->zoomOut();
+  auto parkPointer = [this](Event::Type type, MapPoint tile) {
+    Event event(type);
+    event.inside = true;
+    event.mousebutton = SDL_BUTTON_LEFT;
+    event.mousepos = gameview->getScreenPoint(tile) - Vector2(0, gameview->tileHeight/2);
+    event.mousemove = Vector2(0,0);
+    gameview->event(event);
+  };
+  gameview->beginCityPark();
+  parkPointer(Event::MOUSEBUTTONDOWN, {10,34});
+  parkPointer(Event::MOUSEMOTION, {27,34});
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "park-blocked.png");
+  parkPointer(Event::MOUSEBUTTONUP, {27,34});
+  if(!world->map({10,34})->is_bare() || !world->map({27,34})->is_water())
+    throw std::runtime_error("A blocked park drag modified the map");
+  parkPointer(Event::MOUSEBUTTONDOWN, {3,35});
+  parkPointer(Event::MOUSEMOTION, {24,35});
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "park-valid.png");
+  parkPointer(Event::MOUSEBUTTONUP, {24,35});
+  if(world->map({3,35})->getGroup() != GROUP_CITY_PARK ||
+     world->map({24,35})->getGroup() != GROUP_CITY_PARK)
+    throw std::runtime_error("A valid City Park larger than 20 tiles did not build");
+  gameview->cancelCityPark();
+
+  // Exercise the live widgets at both screenshot resolutions.
+  showTransport();
+  for(int i=0;i<22;++i) clickDialogButton("FareUp4");
+  if(world->evolution.airportFare!=20) throw std::runtime_error("Flight fare ceiling");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "airport-fare.png");
+  clickDialogButton("TransitClose");
+  showCityHall(false,"CouncilPage");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "council.png");
+  clickDialogButton("CityLayers");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "layers.png");
+  clickDialogButton("ok-button");
+  clickDialogButton("CityPaper");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "city-paper.png");
+  auto* newspaper = dynamic_cast<Window*>(gui->findComponent("CityTimes"));
+  if(!newspaper) throw std::runtime_error("Newspaper did not open");
+  windowmanager->removeWindow(newspaper);
+  closeHallForMap();
+  for(int layer=0;layer<GameView::layerCount;++layer) {
+    gameview->chooseLayer(layer);
+    gui->draw(*painter);
+    if(layer==1) saveUiScreenshot(directory / "land-value.png");
+  }
+  gameview->chooseLayer(0);
+  gameview->show({16,34});
+  gameview->festive=true;
+  gameview->flightTime=8100;
+  gameview->setMapDirty();
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "winter-flight.png");
+
+  gameview->festive=false;
+  gameview->flightTime=-1;
+  auto* homesMenu=getCheckButton(*gui,"BPResidenceButton");
+  homesMenu->clicked(homesMenu,SDL_BUTTON_LEFT);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "homes-drawer.png");
+  auto* tower=getCheckButton(*gui,"BuildResidentialTower");
+  const auto centre=tower->relative2Global(tower->getSize()/2);
+  clickToolAt(centre.x,centre.y,GROUP_RESIDENTIAL_TOWER);
+  buttonpanel->selectQueryTool();
+
+  ConstructionGroup* layouts[] = {&dachaGroup,&villaGroup,&luxuryHomeGroup,&residentialTowerGroup,&cinemaGroup};
+  world->total_money=3000000;
+  for(int i=0;i<5;++i) world->buildConstruction(*layouts[i],{7+i*4,19});
+  for(int x=7;x<=26;++x) world->buildConstruction(roadConstructionGroup,{x,22});
+  for(int y=23;y<28;++y) for(int x=12;x<17;++x) {
+    const MapPoint tile(x,y);
+    world->buildConstruction(cityParkGroup,tile);
+    static_cast<Parkland*>(world->map(tile)->construction)->setParkTile(
+      x==14 && y==25 ? 4 : x==14 ? 1 : y==25 ? 2 : 0);
+  }
+  gameview->resetZoom();
+  gameview->zoomOut();
+  gameview->zoomOut();
+  gameview->show({16,21});
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "new-neighborhood.png");
+  world->evolution.weatherMode=5;
+  world->evolution.snowCover=12000;
+  for(int i=0;i<100 && (i==0 || gameview->snowLayersPending);++i) {
+    gameview->setMapDirty();
+    gameview->setDirty();
+    gui->draw(*painter);
+  }
+  saveUiScreenshot(directory / "snowy-neighborhood.png");
+  world->evolution.skyMode=2;
+  gameview->festive=true;
+  gameview->setMapDirty();
+  gameview->setDirty();
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "holiday-park.png");
+  gameview->flightTime=9400;
+  gameview->setDirty();
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "holiday-sleigh.png");
+
+  // Real SDL mouse events test the previously crashing advisor-style path,
+  // and a synthetic re-entrant signal proves that only one action runs.
+  auto* manager = windowmanager;
+  int actions = 0;
+  Window* target = nullptr;
+  Paragraph* link = nullptr;
+  DialogBuilder()
+    .titleText("Window lifecycle regression")
+    .messageAddAction("Go to the city", [&] {
+      ++actions;
+      manager->removeWindow(target);  // same window already queued to close
+      link->linkClicked(link, "0");   // re-entrant delivery of the same action
+      DialogBuilder().titleText("Follow-up").messageAddText("Opened once")
+        .buttonSet(DialogBuilder::ButtonSet::OK).build();
+    })
+    .buttonSet(DialogBuilder::ButtonSet::OK).build();
+  link = dynamic_cast<Paragraph*>(manager->findComponent("dialog-action-0"));
+  if(!link || !link->firstLinkPoint())
+    throw std::runtime_error("Dialog link did not lay out");
+  for(Component* parent=link; parent; parent=parent->getParent()) {
+    if(auto* found=dynamic_cast<Window*>(parent)) { target=found; break; }
+  }
+  if(!target) throw std::runtime_error("Dialog link has no owning window");
+  link->linkClicked(link, "0abc"); // malformed links must not navigate
+  if(actions != 0) throw std::runtime_error("Malformed dialog action executed");
+  const auto linkPoint=link->relative2Global(*link->firstLinkPoint());
+  clickAt(linkPoint.x, linkPoint.y);
+  if(actions != 1 || manager->findComponent("dialog-action-0"))
+    throw std::runtime_error("Dialog action did not close exactly once");
+  clickDialogButton("ok-button");
+  if(manager->hasOpenWindows())
+    throw std::runtime_error("Follow-up window did not close");
+  manager->removeWindow(nullptr);
+  auto detached=std::make_unique<Window>();
+  manager->removeWindow(detached.get()); // never a child
+
+  // Exercise actual City Hall / City Layers hyperlinks and reopening.
+  for(int cycle=0; cycle<3; ++cycle) {
+    showCityHall(false, "CouncilPage");
+    clickDialogButton("CityLayers");
+    auto* layerLink = dynamic_cast<Paragraph*>(manager->findComponent("dialog-action-0"));
+    if(!layerLink || !layerLink->firstLinkPoint())
+      throw std::runtime_error("City Layers link unavailable");
+    const auto pos=layerLink->relative2Global(*layerLink->firstLinkPoint());
+    clickAt(pos.x, pos.y);
+    if(manager->findComponent("dialog-action-0"))
+      throw std::runtime_error("City Layers link failed to close");
+    closeHallForMap();
+    if(manager->hasOpenWindows())
+      throw std::runtime_error("Council window did not close");
+  }
+  // Actual City Advisors "Go to" link (the original reported crash).
+  showCityHall(false, "CouncilPage");
+  clickDialogButton("AllAdvice");
+  auto* advisorLink=dynamic_cast<Paragraph*>(manager->findComponent("dialog-action-0"));
+  if(!advisorLink || !advisorLink->firstLinkPoint())
+    throw std::runtime_error("Advisor did not provide a location action");
+  Component* scroll=advisorLink->getParent()->getParent();
+  const auto viewport=scroll->relative2Global(Vector2());
+  const auto viewportCenter=scroll->relative2Global(scroll->getSize()/2);
+  for(int attempt=0; attempt<200; ++attempt) {
+    const auto pos=advisorLink->relative2Global(*advisorLink->firstLinkPoint());
+    if(pos.y >= viewport.y && pos.y < viewport.y+scroll->getHeight()) break;
+    SDL_Event wheel{};
+    wheel.type=SDL_EVENT_MOUSE_WHEEL;
+    wheel.wheel.mouse_x=viewportCenter.x;
+    wheel.wheel.mouse_y=viewportCenter.y;
+    wheel.wheel.y=pos.y < viewport.y ? 1 : -1;
+    wheel.wheel.integer_y=static_cast<int>(wheel.wheel.y);
+    gui->event(Event(wheel));
+  }
+  const auto advisorPoint=advisorLink->relative2Global(*advisorLink->firstLinkPoint());
+  clickAt(advisorPoint.x, advisorPoint.y);
+  if(manager->hasOpenWindows())
+    throw std::runtime_error("City advisor navigation did not close both windows");
+
+  // The real quicksave UI must report a filesystem failure and keep the
+  // previously committed save. The screenshot runner uses a fresh user dir.
+  quickSave();
+  const auto save=getConfig()->userDataDir.get() / "quicksave.scn.gz";
+  const auto previousSize=std::filesystem::file_size(save);
+  auto pending=save;
+  pending += ".tmp";
+  std::filesystem::create_directory(pending);
+  quickSave();
+  if(!manager->hasOpenWindows() || std::filesystem::file_size(save)!=previousSize)
+    throw std::runtime_error("Failed quicksave did not report error or preserve previous save");
+  clickDialogButton("ok-button");
+  if(manager->hasOpenWindows())
+    throw std::runtime_error("Save failure dialog did not close");
+  std::cout << "PASS live window lifecycle, advisor navigation and failed quicksave" << std::endl;
+
+}
+#endif

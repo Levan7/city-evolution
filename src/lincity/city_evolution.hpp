@@ -147,7 +147,7 @@ struct CityEvolution {
   int weatherElapsed = 0;
   int weatherDuration = 24000;
   static constexpr int maxWeatherDuration = 480000;
-  bool holidaySnow = false; // Local calendar, never stored in a save.
+  int snowRemainder = 0; // fractional snow/melt milliseconds, transient
   int snowCover = 0; // 0..12000, rises while snowing and melts after the storm
   bool quickSeasons = false;
   int quickSeasonClock = 0;
@@ -179,11 +179,13 @@ struct CityEvolution {
   std::vector<unsigned char> land;
   int landSide = 0, season = 0, lastPopulation = -1;
   int autonomyMonth = -1, lastEdition = -1;
-  static constexpr bool holidaySnowDate(int month, int day) {
-    return (month == 11 && day >= 15) || month == 12;
-  }
   static constexpr bool holiday(int month, int day) {
-    return holidaySnowDate(month, day) || (month == 1 && day == 1);
+    return (month == 11 && day >= 15) || month == 12 || (month == 1 && day == 1);
+  }
+  // Use the world seed once at generation. Loaded cities keep their saved RNG state.
+  void seedWeather(uint32_t seed) {
+    randomState = seed ^ 0x9e3779b9u;
+    if(!randomState) randomState = 173831;
   }
   static int seasonAt(int days);
   static const char* seasonName(int index);
@@ -213,26 +215,35 @@ struct CityEvolution {
     if(quickSeasons) quickSeasonClock = (quickSeasonClock + milliseconds) % 480000;
     const int outdoorSeason = displaySeason();
     weatherElapsed += milliseconds;
-    if(weatherSeason != outdoorSeason || weatherElapsed >= weatherDuration) {
+    // The simulation calendar sets the odds at the start of each event.
+    // Do not interrupt storms on every change of season at fast game speeds.
+    if(weatherSeason == -1 || weatherElapsed >= weatherDuration) {
       weatherSeason = outdoorSeason;
       weatherElapsed = 0;
       const int roll = random()%100;
-      static constexpr int clear[] = {20, 34, 65, 35}, cloud[] = {39, 57, 84, 63};
+      static constexpr int clear[] = {34, 42, 65, 40};
+      static constexpr int cloud[] = {63, 65, 83, 65};
+      static constexpr int snow[]  = {91, 70, 83, 70};
       weather = roll < clear[outdoorSeason] ? 0 :
-        roll < cloud[outdoorSeason] ? 1 : outdoorSeason == 0 ? 4 :
-        roll < (outdoorSeason == 3 ? 88 : 94) ? 2 : 3;
+        roll < cloud[outdoorSeason] ? 1 :
+        roll < snow[outdoorSeason] ? 4 :
+        roll < (outdoorSeason == 0 ? 98 : 95) ? 2 : 3;
       const int minimum = weather == 4 ? 300000 : 180000;
       weatherDuration = minimum + random()%180001;
     }
-    // Maintain visible cover through a short break in winter snowfall.
-    const int weatherNow = currentWeather();
-    const int target = weatherNow == 4 ? 12000 : outdoorSeason == 0 && weatherMode == 0 ?
-      std::min(snowCover,4800) : 0;
-    if(snowCover < target) snowCover = std::min(target,snowCover + milliseconds);
-    if(snowCover > target && milliseconds > 0) {
-      const int melt = std::max(1, milliseconds / (outdoorSeason == 0 ? 16 : 8));
-      snowCover = std::max(target, snowCover - melt);
-    }
+    if(outdoorSeason == 2 && weather == 4) weather = 1;
+    // Roughly 48 seconds to settle, 2–4 minutes to thaw. Winter retains
+    // some snow between showers; warmer seasons clear it naturally.
+    const int target = currentWeather() == 4 ? 12000 :
+      outdoorSeason == 0 && weatherMode == 0 ? std::min(snowCover,3000) : 0;
+    if(snowCover != target) {
+      const int divisor = snowCover < target ? 4 : (outdoorSeason == 0 ? 20 : 10);
+      snowRemainder += milliseconds;
+      const int change = snowRemainder / divisor;
+      snowRemainder %= divisor;
+      snowCover = snowCover < target ? std::min(target,snowCover+change) :
+                                       std::max(target,snowCover-change);
+    } else snowRemainder = 0;
   }
   int darkness() const {
     if(skyMode == 1) return 0;
@@ -244,7 +255,7 @@ struct CityEvolution {
   }
   int currentWeather() const {
     if(weatherMode) return weatherMode - 1;
-    return holidaySnow ? 4 : weather;
+    return weather;
   }
   int lightningFlash() const {
     return currentWeather() == 3 && visualTime % 19000 < 180 ? visualTime / 19000 : -1;

@@ -106,9 +106,9 @@ void initializeModules() {
     ConstructionGroup::addResourceID("office-charcoal-bronze",&bronzeOfficeGroup);
     ConstructionGroup::addResourceID("office-art-deco",&decoOfficeGroup);
     ConstructionGroup::addResourceID("GeorgianChurch",&churchConstructionGroup);
-    new ResourceGroup("HorseTraffic"); ResourceGroup::resMap["HorseTraffic"]->is_vehicle=true;
-    new ResourceGroup("CommuneVariant1"); new ResourceGroup("CommuneVariant2");
-    for(const char* id:{"ResidentialLowLow","ResidentialMedLow","ResidentialHighLow","ResidentialLow","ResidentialMedHigh","ResidentialHighHigh"})new ResourceGroup(std::string(id)+"Variant1");
+    ResourceGroup::ensure("HorseTraffic"); ResourceGroup::resMap["HorseTraffic"]->is_vehicle=true;
+    ResourceGroup::ensure("CommuneVariant1"); ResourceGroup::ensure("CommuneVariant2");
+    for(const char* id:{"ResidentialLowLow","ResidentialMedLow","ResidentialHighLow","ResidentialLow","ResidentialMedHigh","ResidentialHighHigh"})ResourceGroup::ensure(std::string(id)+"Variant1");
     ConstructionGroup::addResourceID("TransitBusStop",&busStopGroup);
     ConstructionGroup::addResourceID("TransitBusTerminal",&busTerminalGroup);
     ConstructionGroup::addResourceID("TransitRail",&railStationGroup);
@@ -143,27 +143,27 @@ void initializeModules() {
     ConstructionGroup::addResourceID("Pottery", &potteryConstructionGroup);
     //ConstructionGroup::addResourceID("Monument", &monumentFinishedConstructionGroup);
     ConstructionGroup::addResourceID("MonumentConstruction", &monumentConstructionGroup);
-    new ResourceGroup("Monument");
+    ResourceGroup::ensure("Monument");
     ConstructionGroup::addResourceID("Waterwell", &waterwellConstructionGroup);
     ConstructionGroup::addResourceID("Commune", &communeConstructionGroup);
     ConstructionGroup::addResourceID("WindMill", &windmillConstructionGroup);
     ConstructionGroup::addResourceID("WindMillHTech", &windpowerConstructionGroup);
-    new ResourceGroup("WindMillHTechRG");
-    new ResourceGroup("WindMillHTechG");
+    ResourceGroup::ensure("WindMillHTechRG");
+    ResourceGroup::ensure("WindMillHTechG");
 //  ConstructionGroup::addResourceID("WindMillHTechRG", &windpower_RG_ConstructionGroup);
 //  ConstructionGroup::addResourceID("WindMillHTechG", &windpower_G_ConstructionGroup);
     ConstructionGroup::addResourceID("PowerCoalEmpty", &coal_powerConstructionGroup);
-    new ResourceGroup("PowerCoalLow");
-    new ResourceGroup("PowerCoalMed");
-    new ResourceGroup("PowerCoalFull");
+    ResourceGroup::ensure("PowerCoalLow");
+    ResourceGroup::ensure("PowerCoalMed");
+    ResourceGroup::ensure("PowerCoalFull");
     //ConstructionGroup::addResourceID("PowerCoalLow", &coal_power_low_ConstructionGroup);
     //ConstructionGroup::addResourceID("PowerCoalMed", &coal_power_med_ConstructionGroup);
     //ConstructionGroup::addResourceID("PowerCoalFull", &coal_power_full_ConstructionGroup);
     ConstructionGroup::addResourceID("PowerSolar", &solarPowerConstructionGroup);
-    new ResourceGroup("Substation");
+    ResourceGroup::ensure("Substation");
     ConstructionGroup::addResourceID("SubstationOff", &substationConstructionGroup);
     //ConstructionGroup::addResourceID("Substation", &substation_RG_ConstructionGroup);
-    new ResourceGroup("SubstationOn");
+    ResourceGroup::ensure("SubstationOn");
     //ConstructionGroup::addResourceID("SubstationOn", &substation_G_ConstructionGroup);
     ConstructionGroup::addResourceID("Mill", &millConstructionGroup);
     ConstructionGroup::addResourceID("Farm", &organic_farmConstructionGroup);
@@ -191,9 +191,9 @@ void initializeModules() {
     ConstructionGroup::addResourceID("ParklandLake", &parkpondConstructionGroup);
     ConstructionGroup::addResourceID("OreMine", &oremineConstructionGroup);
     ConstructionGroup::addResourceID("CoalMine", &coalmineConstructionGroup);
-    new ResourceGroup("CoalMineLow");
-    new ResourceGroup("CoalMineMed");
-    new ResourceGroup("CoalMineFull");
+    ResourceGroup::ensure("CoalMineLow");
+    ResourceGroup::ensure("CoalMineMed");
+    ResourceGroup::ensure("CoalMineFull");
     //ConstructionGroup::addResourceID("CoalMineLow", &coalmine_L_ConstructionGroup);
     //ConstructionGroup::addResourceID("CoalMineMed", &coalmine_M_ConstructionGroup);
     //ConstructionGroup::addResourceID("CoalMineFull", &coalmine_H_ConstructionGroup);
@@ -201,28 +201,28 @@ void initializeModules() {
     ConstructionGroup::addResourceID("Recycle", &recycleConstructionGroup);
     ConstructionGroup::addResourceID("Harbor", &portConstructionGroup);
     ConstructionGroup::addResourceID("Fire", &fireConstructionGroup);
-    new ResourceGroup("FireWasteLand");
+    ResourceGroup::ensure("FireWasteLand");
     //ConstructionGroup::addResourceID("FireWasteLand", &fireWasteLandConstructionGroup);
     ConstructionGroup::addResourceID("IndustryLight", &industryLightConstructionGroup);
-    new ResourceGroup("IndustryLightQ");
-    new ResourceGroup("IndustryLightL");
-    new ResourceGroup("IndustryLightM");
-    new ResourceGroup("IndustryLightH");
+    ResourceGroup::ensure("IndustryLightQ");
+    ResourceGroup::ensure("IndustryLightL");
+    ResourceGroup::ensure("IndustryLightM");
+    ResourceGroup::ensure("IndustryLightH");
     //ConstructionGroup::addResourceID("IndustryLightQ", &industryLight_Q_ConstructionGroup);
     //ConstructionGroup::addResourceID("IndustryLightL", &industryLight_L_ConstructionGroup);
     //ConstructionGroup::addResourceID("IndustryLightM", &industryLight_M_ConstructionGroup);
     //ConstructionGroup::addResourceID("IndustryLightH", &industryLight_H_ConstructionGroup);
     ConstructionGroup::addResourceID("IndustryHigh", &industryHeavyConstructionGroup);
-    new ResourceGroup("IndustryHighL");
-    new ResourceGroup("IndustryHighM");
-    new ResourceGroup("IndustryHighH");
+    ResourceGroup::ensure("IndustryHighL");
+    ResourceGroup::ensure("IndustryHighM");
+    ResourceGroup::ensure("IndustryHighH");
     //ConstructionGroup::addResourceID("IndustryHighL", &industryHeavy_L_ConstructionGroup);
     //ConstructionGroup::addResourceID("IndustryHighM", &industryHeavy_M_ConstructionGroup);
     //ConstructionGroup::addResourceID("IndustryHighH", &industryHeavy_H_ConstructionGroup);
     ConstructionGroup::addResourceID("MarketEmpty", &marketConstructionGroup);
-    new ResourceGroup("MarketLow");
-    new ResourceGroup("MarketMed");
-    new ResourceGroup("MarketFull");
+    ResourceGroup::ensure("MarketLow");
+    ResourceGroup::ensure("MarketMed");
+    ResourceGroup::ensure("MarketFull");
     //ConstructionGroup::addResourceID("MarketLow", &market_low_ConstructionGroup);
     //ConstructionGroup::addResourceID("MarketMed", &market_med_ConstructionGroup);
     //ConstructionGroup::addResourceID("MarketFull", &market_full_ConstructionGroup);
@@ -230,12 +230,12 @@ void initializeModules() {
     ConstructionGroup::addResourceID("Shanty", &shantyConstructionGroup);
 
     //resources for extra sprites
-    new ResourceGroup("ChildOnSwing"); //used at School
-    new ResourceGroup("BlackSmoke");   //used at Coalpower Station
-    new ResourceGroup("GraySmoke");    //used at light Industry
+    ResourceGroup::ensure("ChildOnSwing"); //used at School
+    ResourceGroup::ensure("BlackSmoke");   //used at Coalpower Station
+    ResourceGroup::ensure("GraySmoke");    //used at light Industry
 
     //resources for vehicles
-    new ResourceGroup("Bluecar");
+    ResourceGroup::ensure("Bluecar");
     ResourceGroup::resMap["Bluecar"]->is_vehicle = true;
 
 

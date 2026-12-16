@@ -31,9 +31,10 @@ public:
   ~Signal() {}
 
   void operator()(Args... args) const {
-    for(auto cb : callbacks) {
-      cb(args...);
-    }
+    // A callback may close the widget that owns this signal, or modify
+    // the registered callbacks. Keep emission independent of that storage.
+    const auto snapshot = callbacks;
+    for(const auto& cb : snapshot) cb(args...);
   }
 
   void connect(std::function<void(Args...)> callback) {

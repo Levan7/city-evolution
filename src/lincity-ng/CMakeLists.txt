@@ -11,8 +11,11 @@ add_executable(lincity-ng
   EconomyGraph.cpp
   EconomyGraph.hpp
   Game.cpp
+  GameCouncil.cpp
+  GameUiChecks.cpp
   Game.hpp
   GameView.cpp
+  GameViewEffects.cpp
   GameView.hpp
   HelpWindow.cpp
   HelpWindow.hpp
@@ -39,6 +42,13 @@ add_executable(lincity-ng
   Util.cpp
   Util.hpp
 )
+
+if(WIN32)
+  enable_language(RC)
+  set_target_properties(lincity-ng PROPERTIES OUTPUT_NAME CityEvolution)
+  target_sources(lincity-ng PRIVATE "${CMAKE_SOURCE_DIR}/contrib/windows/game.rc")
+  target_include_directories(lincity-ng PRIVATE "${CMAKE_SOURCE_DIR}/data")
+endif()
 
 target_link_libraries(lincity-ng
   PUBLIC

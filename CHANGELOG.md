@@ -1,5 +1,19 @@
 # Changelog
 
+## City Evolution — Preview 34
+
+- Lighter patchy rooftop snow, faint frost on park lawns and readable roads; keep wilderness colors unchanged. Cover includes village buildings, public services and industrial sprites. Snow masks are decoded and uploaded only when needed on visible tiles, within the rendering budget.
+- Dated Christmas decorations no longer force snowfall. Automatic weather is seeded from the world seed, varies across seasons, and events survive season boundaries. Snow accumulates and thaws gradually. Existing saves retain their cover and weather RNG.
+- More lights near occupied neighborhoods during snowy weather, smaller roadside trees, and animated children playing in snow on park lawns and residential frontages. Santa remains a rare real-calendar holiday visitor.
+- Windows now identifies the running game as City Evolution with executable and version metadata, keeping existing portable save paths.
+- Own module resource groups for the lifetime of the process and reuse them on repeated registration, avoiding leaked duplicate allocations.
+- Index four missing help guides, reduce cramped build captions and extend tests for seeded weather, gradual snow and screenshot readability.
+- Make closing a window idempotent, and allow each dialog action to run only once. The City Advisor navigation and related window reopen paths now have native SDL regression coverage.
+- Detect failed gzip/XML writes and flushes, preserve the previous save, report quicksave failures and require explicit confirmation before quitting without saving. Reject malformed history indices.
+- Replace leaked dialog placeholders and tooltips with correctly owned components; preserve parent relationships for accurate event coordinates.
+- Show release compiler warnings and fail CI on enabled first-party warnings. Pin SDL_mixer and verify source archives and AppImage tooling against SHA-256 before use.
+- Separate council, interface regression tests, and map effects into focused source files. Wrap unusually long GUI implementation lines.
+
 ## City Evolution — Preview 33
 
 ### Hotfix 3

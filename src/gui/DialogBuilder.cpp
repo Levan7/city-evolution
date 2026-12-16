@@ -21,6 +21,7 @@
 
 #include "DialogBuilder.hpp"
 
+#include <charconv>
 #include <filesystem>           // for path
 #include <map>                  // for map
 #include <memory>               // for unique_ptr
@@ -72,6 +73,7 @@ DialogBuilder::messageAddAction(const std::string& label, std::function<void()> 
   auto paragraph = std::make_unique<Paragraph>();
   auto style = styleRegistry.at("messagebold");
   style.href = std::to_string(messageActions.size());
+  paragraph->setName("dialog-action-" + style.href);
   style.text_color = Color(115, 215, 246);
   paragraph->setText(label, style);
   _message->addParagraph(std::move(paragraph));
@@ -146,18 +148,20 @@ DialogBuilder::build() {
   std::unique_ptr<Window> dialog = dynamic_unique_cast<Window>(
     loadGUIFile("gui/dialog.xml"));
   Paragraph *title = dynamic_cast<Paragraph *>(dialog->findComponent("title"));
-  Child *messageChild = dialog->findComponent("message")->getParentChild();
-  Child *imageChild = dialog->findComponent("image")->getParentChild();
+  Component* oldMessage = dialog->findComponent("message");
+  Component* oldImage = dialog->findComponent("image");
   SwitchComponent *buttonSwitch = dynamic_cast<SwitchComponent *>(
     dialog->findComponent("buttons"));
 
   title->setText(_titleText);
 
   auto* message = _message.get();
-  messageChild->setComponent(std::move(_message));
+  message->setName("message");
+  oldMessage->getParent()->replaceChild(oldMessage, std::move(_message));
 
   if(_image) {
-    imageChild->setComponent(std::move(_image));
+    _image->setName("image");
+    oldImage->getParent()->replaceChild(oldImage, std::move(_image));
   }
 
   if(!_windowManager)
@@ -165,46 +169,44 @@ DialogBuilder::build() {
   if(!_windowManager)
     throw std::runtime_error("no window manager to display dialog");
 
-  std::function<void(Button *)> closeAction =
-    std::bind(&WindowManager::removeWindow, _windowManager, dialog.get());
-
-  if(!messageActions.empty())
-    message->linkClicked.connect([actions=std::move(messageActions),closeAction]
+  // All exit routes share one guard, including re-entrant link callbacks.
+  // Signal copies individual functors during emission, so use shared state.
+  auto closed = std::make_shared<bool>(false);
+  auto closeOnce = [closed, manager=_windowManager, window=dialog.get()] {
+    if(std::exchange(*closed, true)) return false;
+    manager->removeWindow(window);
+    return true;
+  };
+  if(!messageActions.empty()) {
+    message->linkClicked.connect([actions=std::move(messageActions), closeOnce]
       (Paragraph*, const std::string& href) {
-        auto action = actions.at(std::stoul(href));
-        closeAction(nullptr);
-        action();
+        std::size_t index = 0;
+        const auto parsed = std::from_chars(href.data(), href.data()+href.size(), index);
+        if(parsed.ec != std::errc{} || parsed.ptr != href.data()+href.size() ||
+           index >= actions.size()) return;
+        auto action = actions[index];
+        if(closeOnce()) action();
       });
+  }
 
+  auto connectButton = [&closeOnce](Button* button, auto callbacks) {
+    button->clicked.connect([closeOnce, callbacks=std::move(callbacks)](Button*) {
+      if(!closeOnce()) return;
+      for(const auto& callback : callbacks) callback();
+    });
+  };
   switch(_buttonSet) {
-  case DialogBuilder::ButtonSet::OK: {
+  case ButtonSet::OK:
     buttonSwitch->switchComponent("ok-buttonset");
-
-    Button *okButton = dynamic_cast<Button *>(
-      buttonSwitch->getActiveComponent()->findComponent("ok-button"));
-    okButton->clicked.connect(closeAction);
-    for(std::function<void()>& okcb : okCallbacks) {
-      okButton->clicked.connect(std::bind(okcb));
-    }
-  }
+    connectButton(dynamic_cast<Button*>(
+      buttonSwitch->getActiveComponent()->findComponent("ok-button")), std::move(okCallbacks));
     break;
-
-  case DialogBuilder::ButtonSet::YESNO: {
+  case ButtonSet::YESNO:
     buttonSwitch->switchComponent("yesno-buttonset");
-
-    Button *yesButton = dynamic_cast<Button *>(
-      buttonSwitch->getActiveComponent()->findComponent("yes-button"));
-    Button *noButton = dynamic_cast<Button *>(
-      buttonSwitch->getActiveComponent()->findComponent("no-button"));
-    yesButton->clicked.connect(closeAction);
-    noButton->clicked.connect(closeAction);
-    for(std::function<void()>& yescb : yesCallbacks) {
-      yesButton->clicked.connect(std::bind(yescb));
-    }
-    for(std::function<void()>& nocb : noCallbacks) {
-      noButton->clicked.connect(std::bind(nocb));
-    }
-  }
+    connectButton(dynamic_cast<Button*>(
+      buttonSwitch->getActiveComponent()->findComponent("yes-button")), std::move(yesCallbacks));
+    connectButton(dynamic_cast<Button*>(
+      buttonSwitch->getActiveComponent()->findComponent("no-button")), std::move(noCallbacks));
     break;
   }
 

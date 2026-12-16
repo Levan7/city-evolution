@@ -482,8 +482,9 @@ Paragraph::event(const Event& event)
         if(i->rect.inside(event.mousepos)) {
             if(event.type == Event::MOUSEMOTION) {
                 // TODO change mouse cursor
-            } else if(event.type == Event::MOUSEBUTTONDOWN) {
+            } else if(event.type == Event::MOUSEBUTTONDOWN && event.mousebutton == SDL_BUTTON_LEFT) {
                 linkClicked(this, i->span->style.href);
+                return;
             }
         }
     }

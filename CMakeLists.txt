@@ -78,17 +78,17 @@ if(NOT CMAKE_BUILD_TYPE)
 	message(STATUS "No build type specified, defaulting to ${CMAKE_BUILD_TYPE}.")
 endif()
 string(TOUPPER "${CMAKE_BUILD_TYPE}" BUILD_TYPE_UPPER)
-set(CMAKE_CXX_FLAGS_RELEASE        "-O3 -w -DNDEBUG")
-set(CMAKE_CXX_FLAGS_MINSIZEREL     "-Os -w -DNDEBUG")
+set(CMAKE_CXX_FLAGS_RELEASE        "-O3 -DNDEBUG")
+set(CMAKE_CXX_FLAGS_MINSIZEREL     "-Os -DNDEBUG")
 set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O3 -g -DNDEBUG")
-set(CMAKE_CXX_FLAGS_BETATEST       "-O3 -g -w")
+set(CMAKE_CXX_FLAGS_BETATEST       "-O3 -g")
 set(CMAKE_CXX_FLAGS_DEBUG          "-O0 -g -DDEBUG")
 set(CMAKE_CXX_FLAGS_DEBUGOPT       "-O2 -g -DDEBUG")
 foreach(BType ${BUILD_TYPES})
 	string(TOUPPER ${BType} BTYPE)
 	set(CMAKE_CXX_FLAGS_${BTYPE} ${CMAKE_CXX_FLAGS_${BTYPE}}
 		CACHE STRING "Flags used by the CXX compiler for ${BTYPE} builds.")
-	set(CMAKE_C_FLAGS_${BCONFIG} ${CMAKE_CXX_FLAGS_${BTYPE}}
+	set(CMAKE_C_FLAGS_${BTYPE} ${CMAKE_CXX_FLAGS_${BTYPE}}
 		CACHE STRING "Flags used by the C compiler for ${BTYPE} builds.")
 endforeach()
 
@@ -102,6 +102,15 @@ if(ENABLE_NLS AND NOT (Intl_FOUND AND Gettext_FOUND))
 endif()
 set(LINCITYNG_RELOCATABLE "NO" CACHE BOOL "Build a relocatable binary")
 
+
+option(LINCITYNG_STRICT_WARNINGS "Treat enabled first-party compiler warnings as errors" OFF)
+if(LINCITYNG_STRICT_WARNINGS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  # Existing style debt is left visible. Return-type/format-security errors
+  # in game targets are never silently ignored.
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Wformat>
+                      $<$<COMPILE_LANGUAGE:CXX>:-Wformat-security>
+                      $<$<COMPILE_LANGUAGE:CXX>:-Werror>)
+endif()
 
 ### compilation options
 set(CMAKE_CXX_STANDARD 17 CACHE STRING "C++ standard")

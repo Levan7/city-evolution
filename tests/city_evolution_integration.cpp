@@ -12,6 +12,11 @@ static void require(bool ok,const char* text) { ++checks;if(!ok)throw std::runti
 int main(int argc,char**argv) {
  try {
   initializeModules();
+  const auto resourceCount=ResourceGroup::resMap.size();
+  auto* green=ResourceGroup::resMap.at("Green");
+  initializeModules();
+  require(ResourceGroup::resMap.size()==resourceCount && ResourceGroup::resMap.at("Green")==green,
+          "module reinitialization must reuse resource groups");
   auto w=new_barren_city(50);
   CityEvolution sky;
   for(int i=0;i<4*60*60*4;++i) { // four active hours at 250ms/tick
@@ -22,30 +27,40 @@ int main(int argc,char**argv) {
    if(sky.skyPhase==2) require(sky.skyDuration>=180000&&sky.skyDuration<=360000,"night too short");
   }
   CityEvolution winter;
-  require(!CityEvolution::holidaySnowDate(11,14) && CityEvolution::holidaySnowDate(11,15) &&
-          CityEvolution::holidaySnowDate(12,31) && !CityEvolution::holidaySnowDate(1,1),
-          "holiday snowfall date boundaries");
-  bool openingWeather[3]={};
-  for(unsigned seed : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}) {
-   CityEvolution automatic;
-   automatic.randomState=seed;
-   automatic.advance(250);
+  require(!CityEvolution::holiday(11,14) && CityEvolution::holiday(11,15) &&
+          CityEvolution::holiday(12,31) && CityEvolution::holiday(1,1) &&
+          !CityEvolution::holiday(1,2), "holiday decoration date boundaries");
+  bool openingWeather[5]={};
+  for(unsigned seed=1; seed<=100; ++seed) {
+   CityEvolution automatic, repeat, summer;
+   automatic.seedWeather(seed); repeat.seedWeather(seed); summer.seedWeather(seed);
+   summer.season=2;
+   automatic.advance(250); repeat.advance(250); summer.advance(250);
    const int weather=automatic.currentWeather();
-   openingWeather[weather==4?2:weather==1?1:0]=true;
+   openingWeather[weather]=true;
    require(automatic.weatherDuration >= (weather==4?300000:180000), "weather event too short");
+   require(automatic.weather==repeat.weather && automatic.weatherDuration==repeat.weatherDuration &&
+           automatic.randomState==repeat.randomState, "world seed must reproduce weather");
+   require(summer.currentWeather()!=4, "automatic summer snow");
+   automatic.season=1;
+   const int elapsed=automatic.weatherElapsed;
+   automatic.advance(250);
+   require(automatic.weatherElapsed==elapsed+250, "season change restarted active weather");
   }
-  require(openingWeather[0] && openingWeather[1] && openingWeather[2], "winter openings must vary");
-  winter.holidaySnow=true;
+  require(openingWeather[0] && openingWeather[1] && openingWeather[4], "winter openings must vary");
+  winter.weatherMode=5;
   winter.advance(250);
-  require(winter.currentWeather()==4,"holiday snowfall missing");
+  require(winter.currentWeather()==4,"manual snowfall missing");
   for(int i=0;i<48;++i) winter.advance(250);
+  require(winter.snowCover>0 && winter.snowCover<4000,"snow accumulated too quickly");
+  for(int i=0;i<144;++i) winter.advance(250);
   require(winter.snowCover==12000,"snow cover did not accumulate");
   winter.weatherMode=1;
   winter.season=1;
-  for(int i=0;i<100;++i) winter.advance(250);
+  for(int i=0;i<6250;++i) winter.advance(16);
   require(winter.currentWeather()==0 && winter.snowCover>0,"clear override or gradual thaw failed");
-  for(int i=0;i<310;++i) winter.advance(250);
-  require(winter.snowCover==0,"clear warm weather did not melt snow");
+  for(int i=0;i<1500;++i) winter.advance(16);
+  require(winter.snowCover==0,"clear warm weather did not melt snow at 60 FPS");
   winter.quickSeasons=true;
   winter.quickSeasonClock=119750;
   winter.advance(250);
@@ -114,12 +129,11 @@ int main(int argc,char**argv) {
   w->evolution.snowCover=8700;
   w->evolution.weatherSeason=1;
   w->evolution.weatherDuration=420000;
-  w->evolution.holidaySnow=true;
   w->save(file);auto copy=World::load(file);
   require(copy->evolution.quickSeasons && copy->evolution.quickSeasonClock==193000 &&
           copy->evolution.weatherMode==5 && copy->evolution.snowCover==8700 &&
           copy->evolution.weatherSeason==1 && copy->evolution.weatherDuration==420000 &&
-          !copy->evolution.holidaySnow,
+          copy->evolution.randomState==w->evolution.randomState,
           "Winter display settings did not survive save and load");
   require(copy->stats.groupCount[GROUP_WAREHOUSE]==1,"warehouse saved");
   require(copy->stats.groupCount[GROUP_TECH_CAMPUS]==1,"campus saved");

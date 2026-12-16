@@ -62,7 +62,7 @@ private:
   std::string _titleText;
   std::unique_ptr<Document> _message;
   std::unique_ptr<Image> _image;
-  ButtonSet _buttonSet;
+  ButtonSet _buttonSet = ButtonSet::OK;
   // std::filesystem::path template;
   WindowManager *_windowManager;
   std::vector<std::function<void()>> messageActions;

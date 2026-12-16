@@ -79,7 +79,7 @@ private:
   void removeWindowInternal(Window *window);
   std::vector<Window *> removeQueue;
   std::vector<std::unique_ptr<Window>> addQueue;
-  bool childLock = false;
+  unsigned int childLock = 0;
   void lockChilds();
   void unlockChilds();
 };

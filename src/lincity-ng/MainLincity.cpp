@@ -77,7 +77,7 @@ std::unique_ptr<World> loadCityNG(const std::filesystem::path& filename) {
   try {
     world = World::load(filename);
     std::cout << "loaded game from " << filename << std::endl;
-  } catch(std::runtime_error& err) {
+  } catch(const std::exception& err) {
     std::cerr << "error: failed to load game from " << filename
       << ": " << err.what() << std::endl;
     DialogBuilder()

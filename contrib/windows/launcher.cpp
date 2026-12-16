@@ -10,7 +10,7 @@
 static std::wstring quote(const std::filesystem::path&p){return L"\""+p.wstring()+L"\"";}
 int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int){try{
  wchar_t path[32768];DWORD length=GetModuleFileNameW(nullptr,path,32768);if(!length||length>=32768)return 1;
- auto root=std::filesystem::path(path).parent_path(),data=root/L"PortableData",exe=root/L"Game/bin/lincity-ng.exe",config=data/L"config.xml";
+ auto root=std::filesystem::path(path).parent_path(),data=root/L"PortableData",exe=root/L"Game/bin/CityEvolution.exe",config=data/L"config.xml";
  std::filesystem::create_directories(data);
  if(!std::filesystem::exists(config)&&std::filesystem::exists(root/L"Settings/default.xml"))std::filesystem::copy_file(root/L"Settings/default.xml",config);
  SECURITY_ATTRIBUTES sa{sizeof(sa),nullptr,TRUE};HANDLE log=CreateFileW((data/L"launch.log").c_str(),GENERIC_WRITE,FILE_SHARE_READ,&sa,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);HANDLE input=CreateFileW(L"NUL",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_EXISTING,0,nullptr);

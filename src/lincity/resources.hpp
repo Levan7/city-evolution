@@ -32,10 +32,13 @@
 
 #include "gui/Texture.hpp"  // for Texture
 
+enum class SnowMaterial { None, Ground, Paving, Roof };
+
 struct TileSprite {
     std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> image{nullptr, SDL_DestroySurface};
     std::unique_ptr<Texture> texture;
-    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> snowImage{nullptr, SDL_DestroySurface};
+    std::string snowSource; // Decode only when a visible sprite first needs snow.
+    SnowMaterial snowMaterial = SnowMaterial::None;
     std::unique_ptr<Texture> snowTexture;
 };
 
@@ -49,6 +52,9 @@ struct GraphicsInfo {
 class ResourceGroup {
 public:
 
+    static ResourceGroup& ensure(const std::string& tag);
+
+private:
     ResourceGroup(const std::string &tag)
     {
         graphicsInfoVector.clear();
@@ -63,6 +69,7 @@ public:
         else
         {   resMap[tag] = this;}
     }
+public:
     ~ResourceGroup()
     {
         if ( resMap.count(resourceID))
