@@ -399,17 +399,18 @@ namespace {
 // Classify terrain and moving objects explicitly. All remaining resource
 // groups are stationary structures, including village variants and new art.
 SnowMaterial snowMaterial(const std::string& group) {
-  // Keep wild grass, forests and sand unchanged. Only cultivated ground
-  // and park lawns get a little frost.
-  if(group=="Green" || group=="Desert" || group.rfind("Tree",0)==0)
-    return SnowMaterial::None;
-  if(group=="CityPark" || group=="ParklandPlane" || group=="Farm" ||
-     group=="CityVineyard")
+  if(group=="Green" || group=="Desert")
     return SnowMaterial::Ground;
+  if(group.rfind("Tree",0)==0)
+    return SnowMaterial::Trees;
+  if(group=="Water" || group=="ParklandLake")
+    return SnowMaterial::Water;
+  if(group=="Farm" || group=="CityVineyard")
+    return SnowMaterial::Farm;
   if(group=="Road" || group=="Track" || group=="Rail" || group=="RoadBridge" ||
      group=="TrackBridge" || group=="RailBridge")
     return SnowMaterial::Paving;
-  if(group=="Water" || group=="ParklandLake" || group=="PowerLine" ||
+  if(group=="PowerLine" ||
      group=="Fire" || group=="FireWasteLand" || group=="GraySmoke" ||
      group=="BlackSmoke" || group=="ChildOnSwing" || group=="SportsCroud" ||
      group=="Bluecar" || group=="HorseTraffic" || group=="Rocket" ||
@@ -419,74 +420,129 @@ SnowMaterial snowMaterial(const std::string& group) {
   return SnowMaterial::Roof;
 }
 
-// Build an alpha mask over each original sprite so snow follows its silhouette.
-// Its opacity is driven independently by precipitation and thaw.
+// Smooth, deterministic snow patches in sprite space. Blend between noise
+// samples instead of stamping rectangular blocks across roof textures.
+float snowEase(float t) {
+  t=std::clamp(t,0.f,1.f);
+  return t*t*(3.f-2.f*t);
+}
+
+float snowMix(float a,float b,float t) { return a+(b-a)*t; }
+
+float snowNoise(int x,int y,int scale) {
+  const auto hash=[](int a,int b) {
+    unsigned n=unsigned(a)*1664525u ^ unsigned(b)*2246822519u;
+    n=(n^(n>>16))*3266489917u;
+    return float((n^(n>>15))&255u)/255.f;
+  };
+  const float u=snowEase(float(x%scale)/scale);
+  const float v=snowEase(float(y%scale)/scale);
+  return snowMix(snowMix(hash(x/scale,y/scale),hash(x/scale+1,y/scale),u),
+    snowMix(hash(x/scale,y/scale+1),hash(x/scale+1,y/scale+1),u),v);
+}
+
+// A translucent, luminance-preserving layer, drawn with the original sprite.
+// Each material has a different maximum accumulation, so roads and buildings
+// are readable even when the simulation reports its maximum snow cover.
 SDL_Surface* makeSnowLayer(SDL_Surface* source,SnowMaterial material) {
   if(!source || material==SnowMaterial::None) return nullptr;
   auto* mask=SDL_ConvertSurface(source,SDL_PIXELFORMAT_RGBA32);
   if(!mask) return nullptr;
   if(!SDL_LockSurface(mask)) { SDL_DestroySurface(mask); return nullptr; }
-  // Locate the top of each non-foliage silhouette. Limiting the mask to
-  // this band avoids whitening an entire tall apartment facade.
-  std::vector<int> roofTop(mask->w,mask->h);
-  if(material==SnowMaterial::Roof) {
+
+  // Measure distance from the upper silhouette and the isometric footprint.
+  // The latter lets lawns, soil and gardens in composite building art collect
+  // snow too, rather than bleaching only a narrow strip at the top of a roof.
+  std::vector<int> top(mask->w,mask->h);
+  if(material==SnowMaterial::Roof || material==SnowMaterial::Farm) {
     for(int y=0;y<mask->h;++y) {
       const auto* row=static_cast<const Uint8*>(mask->pixels)+y*mask->pitch;
       for(int x=0;x<mask->w;++x) {
-        const auto* p=row+x*4;
-        if(roofTop[x]==mask->h && p[3]>96 && !(p[1]>p[0]+5 && p[1]>p[2]+8))
-          roofTop[x]=y;
+        if(top[x]==mask->h && row[x*4+3]>96) top[x]=y;
       }
     }
   }
-  const float roofBand=std::max(8.f,std::min(mask->w*.16f,mask->h*.42f));
+  const float roofBand=std::max(10.f,std::min(mask->w*.18f,mask->h*.50f));
+  const int patchSize=std::max(10,mask->w/12);
   for(int y=0;y<mask->h;++y) {
     auto* row=static_cast<Uint8*>(mask->pixels)+y*mask->pitch;
     for(int x=0;x<mask->w;++x) {
       auto* pixel=row+x*4;
       if(pixel[3]==0) continue;
-      const int luma=(3*pixel[0]+6*pixel[1]+pixel[2])/10;
-      const unsigned patch=(unsigned(x/5)*1664525u ^ unsigned(y/4)*2246822519u);
-      const int texture=int((patch^(patch>>13))%29)-14;
-      int alpha=0;
-      const float h=float(y)/mask->h;
       const int r=pixel[0],g=pixel[1],b=pixel[2];
-      const int brightness=std::max({r,g,b});
-      const int spread=brightness-std::min({r,g,b});
-      const bool vegetation=g>r+5 && g>b+8;
+      const int luma=(3*r+6*g+b)/10;
+      const int spread=std::max({r,g,b})-std::min({r,g,b});
+      const float patch=.65f*snowNoise(x,y,patchSize)+.35f*snowNoise(x,y,5);
+      const float light=snowEase((luma-24.f)/110.f);
+      const float green=snowEase((g-r+4.f)/16.f)*snowEase((g-b)/18.f);
+      const float soil=snowEase((r-b-8.f)/34.f)*snowEase((g-b-3.f)/20.f);
+      const float halfWidth=mask->w*.5f;
+      const float distance=std::abs(x-halfWidth);
+      const float groundTop=mask->h-halfWidth+distance*.5f;
+      const float onGround=snowEase((y-groundTop+8.f)/24.f);
+      const float groundBottom=mask->h-distance*.5f;
+      const float rim=std::max(1.f-snowEase((y-groundTop)/30.f),
+        1.f-snowEase((groundBottom-y)/30.f));
+      const float grassLight=snowEase((luma-40.f)/85.f);
+      float alpha=0.f;
       switch(material) {
-        // A trace of frost on terrain, never an opaque white blanket.
-        case SnowMaterial::Ground: alpha=vegetation ? 4 : 12; break;
-        case SnowMaterial::Paving: {
-          const float edge=std::abs(float(x)/mask->w-.5f);
-          alpha=5+int(16*edge);
+        case SnowMaterial::Ground:
+          // Mostly settled snow, with patches and the grass/soil underneath
+          // still showing. The original texture supplies the fine detail.
+          alpha=150.f+70.f*patch;
           break;
-        }
+        case SnowMaterial::Trees:
+          // Frost the branches, but retain dark foliage and trunks. The
+          // exposed grass beneath trees collects a deeper layer of snow.
+          alpha=(24.f+96.f*light)*(0.6f+0.4f*patch);
+          alpha=snowMix(alpha,155.f+55.f*patch,
+            onGround*green*std::max(rim,grassLight));
+          break;
+        case SnowMaterial::Paving:
+          // Lighter snow than surrounding ground. Keep pavement, tracks,
+          // markings and bridge railings fully legible.
+          alpha=31.f+42.f*patch;
+          if(luma<55) alpha*=.55f;
+          break;
+        case SnowMaterial::Water:
+          // Snow on the land/vegetation at the riverbanks, never the water.
+          alpha=(120.f+55.f*patch)*std::max(green,soil);
+          break;
+        case SnowMaterial::Farm:
         case SnowMaterial::Roof: {
-          // Isometric footprints have most of their ground in the lower
-          // diamond. Prefer gray, slate, teal and terracotta in the upper
-          // sprite. Keep brickwork, vegetation and dark openings readable.
-          const float heightFade=std::clamp((.72f-h)*5.f,0.f,1.f);
-          const float depthFade=std::clamp(2.f-2.f*(y-roofTop[x])/roofBand,0.f,1.f);
-          const float upper=heightFade*depthFade;
-          const bool slate=spread<42 || (b>=r && g>=r);
-          const bool tile=r>g+16 && g>b+8 && spread>37 && g<155;
-          const bool roofColor=!vegetation && (slate || tile);
-          alpha=roofColor ? int((75+luma/3+texture)*upper) : 0;
-          if(brightness<65) alpha/=4;
+          const float exposed=1.f-snowEase((y-top[x]-3.f)/roofBand);
+          // Desaturated slate and cool roof tiles, and red terracotta.
+          // Soft color weights avoid hard white speckles and flat roof bands.
+          const float slate=1.f-snowEase((spread-18.f)/45.f);
+          const float cool=snowEase((b-r+3.f)/24.f);
+          const float tile=snowEase((r-g-4.f)/24.f)*
+            (1.f-snowEase((g-b-22.f)/36.f));
+          const float roof=std::max({slate,cool,tile})*(1.f-green);
+          const float roofFrost=(50.f+75.f*exposed)*roof*
+            (.30f+.70f*light)*(.65f+.35f*patch);
+          const float lawn=(145.f+50.f*patch)*onGround*green*
+            std::max(rim,grassLight);
+          // Tan soil and footpaths near the footprint, rather than the
+          // vertical façades of the buildings.
+          const float edge=snowEase((distance/halfWidth-.35f)/.45f);
+          const float front=snowEase((float(y)/mask->h-.76f)/.20f);
+          const float yard=(85.f+55.f*patch)*soil*onGround*
+            (material==SnowMaterial::Farm ? .85f : std::max({edge,front,rim*.8f}));
+          const float leafFrost=(20.f+65.f*light)*green;
+          alpha=std::max({roofFrost,lawn,yard,leafFrost});
           break;
         }
         case SnowMaterial::None: break;
       }
-      pixel[0]=static_cast<Uint8>(190+luma/5);
-      pixel[1]=static_cast<Uint8>(206+luma/6);
-      pixel[2]=static_cast<Uint8>(219+luma/8);
-      pixel[3]=static_cast<Uint8>(pixel[3]*std::clamp(alpha,0,235)/255);
+      // Retain source shading (including roof tile relief and road texture)
+      // rather than stamping flat white on the scene.
+      pixel[0]=static_cast<Uint8>(184+luma*65/255);
+      pixel[1]=static_cast<Uint8>(193+luma*60/255);
+      pixel[2]=static_cast<Uint8>(201+luma*52/255);
+      pixel[3]=static_cast<Uint8>(pixel[3]*std::clamp(alpha,0.f,210.f)/255.f);
     }
   }
   SDL_UnlockSurface(mask);
-  // RGB sprites with a PNG color key can otherwise produce an opaque mask
-  // when SDL inherits their no-blend setting.
   SDL_SetSurfaceColorKey(mask,false,0);
   SDL_SetSurfaceBlendMode(mask,SDL_BLENDMODE_BLEND);
   return mask;

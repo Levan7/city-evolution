@@ -82,29 +82,48 @@ def main():
                     "--size", dimensions, "--app-data", str(args.data.resolve()),
                     "--user-data", str(user), "--config", str(user / "config.xml"),
                 ], env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
-            # Compare the same neighborhood before and after snow settles.
+            # Fixed camera and daylight in the early-village fixture. Each
+            # rectangle is a distinct surface at the default tile zoom,
+            # relative to the center at both resolutions. Check that cover
+            # visibly accumulates, leaves fine detail, and vanishes on thaw.
             x, y = width // 2, height // 2
-            neighborhood = (x - 140, y - 100, x + 140, y + 40)
-            with Image.open(output / "new-neighborhood.png") as bare, Image.open(
-                output / "snowy-neighborhood.png"
-            ) as winter:
-                bare_l = bare.convert("L").crop(neighborhood)
-                winter_l = winter.convert("L").crop(neighborhood)
-                gain = ImageChops.subtract(winter_l, bare_l)
-                bright_pixels = sum(gain.histogram()[25:])
-                fraction = bright_pixels / (gain.width * gain.height)
-                mean_gain = ImageStat.Stat(gain).mean[0]
-                # Roof patches and sparse decorations must be visible without
-                # whitening the entire landscape. Full-map haze is a regression.
-                if fraction < 0.003 or mean_gain > 16 or fraction > 0.30:
-                    failures.append(f"{dimensions} subtle snow cover ({fraction:.1%}, gain {mean_gain:.1f})")
-                # Detect opaque snow diamonds in the terrain and at the edge
-                # of the generated map. Sparse lights/actors are allowed.
-                bare_rgb, winter_rgb = bare.convert("RGB"), winter.convert("RGB")
-                white_frost = sum(1 for (r,g,b),(rr,gg,bb) in zip(bare_rgb.getdata(),winter_rgb.getdata())
-                                  if g>r+10 and g>b+10 and min(rr,gg,bb)>175 and gg-g>65)
-                if white_frost > width*height*0.0015:
-                    failures.append(f"{dimensions} opaque frost on vegetation ({white_frost} pixels)")
+            captures = []
+            for stage in ("clear", "half-snow", "snow", "thawed"):
+                with Image.open(output / f"village-{stage}.png") as screen:
+                    captures.append(screen.convert("L"))
+            # min/max luminance gain at full cover; ground should be snowier
+            # than pavement and rooftops, while open water stays open.
+            samples = {
+                "grass": (128, -240, 24, 18, 48, 110),
+                "soil": (-256, 0, 16, 8, 18, 65),
+                "road": (0, 0, 14, 7, 7, 34),
+                "tree canopy": (-384, 20, 30, 35, 12, 65),
+                "market roof": (-80, 25, 25, 10, 8, 44),
+                "farm field": (222, -40, 28, 15, 10, 60),
+                "open water": (64, -96, 8, 4, -3, 8),
+            }
+            stats = {}
+            for surface, (dx, dy, rx, ry, lower, upper) in samples.items():
+                bounds = (x + dx - rx, y + dy - ry, x + dx + rx, y + dy + ry)
+                before, half, full, thawed = [image.crop(bounds) for image in captures]
+                old, partial, winter = [ImageStat.Stat(image) for image in (before, half, full)]
+                gain = winter.mean[0] - old.mean[0]
+                halfway = partial.mean[0] - old.mean[0]
+                stats[surface] = winter.mean[0]
+                if not lower <= gain <= upper:
+                    failures.append(f"{dimensions} {surface} snow gain {gain:.1f}")
+                if surface != "open water" and not 0.30 * gain <= halfway <= 0.70 * gain:
+                    failures.append(f"{dimensions} {surface} accumulation {halfway:.1f}/{gain:.1f}")
+                if surface in ("grass", "road", "market roof", "farm field", "tree canopy"):
+                    if winter.stddev[0] < old.stddev[0] * 0.45:
+                        failures.append(f"{dimensions} {surface} texture obscured")
+                if ImageStat.Stat(ImageChops.difference(before, thawed)).mean[0] > 1:
+                    failures.append(f"{dimensions} {surface} snow remained after thaw")
+            if stats["grass"] - stats["road"] < 8:
+                failures.append(f"{dimensions} snowy road blends into terrain")
+            print(f"PASS {dimensions} snow surface checks" if not any(
+                failure.startswith(dimensions) for failure in failures
+            ) else f"FAIL {dimensions} snow surface checks")
             for name, bounds in regions(width, height).items():
                 path = output / f"{name}.png"
                 with Image.open(path) as screen:

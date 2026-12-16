@@ -397,6 +397,54 @@ void Game::captureUi(const std::filesystem::path& directory) {
   gui->draw(*painter);
   saveUiScreenshot(directory / "holiday-sleigh.png");
 
+  // A closer, representative early village on grass, soil and trees.
+  // Keep this fixture unchanged across the clear, accumulating, fully snowy,
+  // and thawed captures so the image regression checks measure surface snow.
+  gameview->festive=false;
+  gameview->flightTime=-1;
+  auto& weather=world->evolution;
+  weather.setHolidaySnow(false);
+  weather.skyMode=1;
+  weather.weatherMode=1;
+  weather.snowCover=0;
+  weather.pedestrians=false;
+  for(int x=29;x<=42;++x) for(int y=29;y<=42;++y)
+    world->map({x,y})->setTerrain(GROUP_BARE);
+  auto terrain=[&](int x,int y,unsigned short type) {
+    world->map({x,y})->setTerrain(type);
+  };
+  terrain(33,36,GROUP_DESERT);
+  terrain(33,38,GROUP_TREE);
+  terrain(32,38,GROUP_TREE2);
+  terrain(34,39,GROUP_TREE3);
+  terrain(34,32,GROUP_WATER);
+  world->buildConstruction(*ConstructionGroup::getConstructionGroup(GROUP_RESIDENCE_LL),{31,31});
+  world->buildConstruction(*ConstructionGroup::getConstructionGroup(GROUP_ORGANIC_FARM),{35,30});
+  world->buildConstruction(*ConstructionGroup::getConstructionGroup(GROUP_MARKET),{35,35});
+  world->buildConstruction(*ConstructionGroup::getConstructionGroup(GROUP_COMMUNE),{38,35});
+  for(int x=29;x<=42;++x) world->buildConstruction(roadConstructionGroup,{x,34});
+  world->map.connect_transport(29,29,42,42);
+  gameview->resetZoom();
+  gameview->show({35,34});
+  auto captureSnow=[&](const char* filename) {
+    for(int i=0;i<150 && (i==0 || gameview->snowLayersPending);++i) {
+      gameview->setMapDirty();
+      gameview->setDirty();
+      gui->draw(*painter);
+    }
+    if(gameview->snowLayersPending)
+      throw std::runtime_error("Snow textures did not finish loading");
+    saveUiScreenshot(directory / filename);
+  };
+  captureSnow("village-clear.png");
+  // Hold cloud lighting constant when showing snow accumulation and thaw.
+  weather.snowCover=6000;
+  captureSnow("village-half-snow.png");
+  weather.snowCover=12000;
+  captureSnow("village-snow.png");
+  weather.snowCover=0;
+  captureSnow("village-thawed.png");
+
   // Real SDL mouse events test the previously crashing advisor-style path,
   // and a synthetic re-entrant signal proves that only one action runs.
   auto* manager = windowmanager;

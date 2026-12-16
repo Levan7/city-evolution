@@ -32,7 +32,7 @@
 
 #include "gui/Texture.hpp"  // for Texture
 
-enum class SnowMaterial { None, Ground, Paving, Roof };
+enum class SnowMaterial { None, Ground, Trees, Paving, Water, Farm, Roof };
 
 struct TileSprite {
     std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> image{nullptr, SDL_DestroySurface};

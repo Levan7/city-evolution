@@ -2,6 +2,11 @@
 
 ## City Evolution — Preview 34
 
+### Hotfix 2
+
+- Restore visible accumulated snow on grass, bare terrain, trees, gardens and cultivated land. Use material-specific snow coverage with translucent, textured frost on trees, roofs and streets so buildings, roads and rail tracks remain recognizable.
+- Keep open water, moving actors, map analysis layers and holiday/seasonal weather rules unchanged. Add visual checks for winter terrain, roads, and thawed terrain.
+
 ### Hotfix 1
 
 - Restore continuous snowfall and immediate settled roof snow from November 15 through January 1 according to the computer's local date, for new and loaded cities. City Outlook displays Holiday snow during the override; normal manual and seeded seasonal weather resume on January 2.
