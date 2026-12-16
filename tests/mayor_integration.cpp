@@ -120,6 +120,56 @@ int main(int argc,char**argv) {
         else { require(re.mayorRoadsMonth>=10&&added==re.mayorRoadsMonth,"fast pace lays a whole road in one month");
                for(int m=0;m<3;++m) re.runMayor(*r);
                require(re.mayorRoadsMonth==0,"once connected he stops building roads"); } } }
+    { // Ranked road repairs: important missing connections win, not pointer order.
+      auto repairCity=[]() {
+        auto town=new_barren_city(50);
+        town->tech_level=MAX_TECH_LEVEL;
+        town->total_money=5000000;
+        for(int x=3;x<=40;++x) town->buildConstruction(roadConstructionGroup,{x,8});
+        auto& e=town->evolution;
+        e.fullAutonomy=true;e.mayorMode=2;e.mayorRoads=true;
+        e.mayorServices=false;e.mayorParks=false;
+        return town;
+      };
+      auto repair=[](World& town) {
+        town.total_money=500000; // Isolate road priority from fixture setup expense.
+        std::string report;bool built=false;
+        const int result=town.evolution.autonomousStep(town,false,true,built,report);
+        if(result!=1 || !built) throw std::runtime_error("Mayor did not start repairing a missing road connection: "+report);
+        return report;
+      };
+      {
+        auto town=repairCity();
+        town->buildConstruction(industryLightConstructionGroup,{6,20});
+        town->buildConstruction(residenceLLConstructionGroup,{28,20});
+        auto& home=static_cast<Residence&>(*town->map({28,20})->construction);
+        home.local_population=100;home.commodityCount[STUFF_FOOD]=0;home.flags&=~FLAG_FED;
+        require(repair(*town).find("priority: hungry residents")!=std::string::npos,
+          "Mayor connected an isolated low-impact factory before hungry residents");
+      }
+      {
+        auto town=repairCity();
+        town->buildConstruction(residenceLLConstructionGroup,{6,20});
+        town->buildConstruction(marketConstructionGroup,{28,20});
+        auto& market=*town->map({28,20})->construction;
+        market.commodityCount[STUFF_FOOD]=10000;
+        require(repair(*town).find("priority: food supply and distribution")!=std::string::npos,
+          "Empty housing outranked an isolated stocked market");
+      }
+      {
+        auto town=repairCity();
+        town->buildConstruction(residenceLLConstructionGroup,{6,31});
+        town->buildConstruction(residenceLLConstructionGroup,{28,12});
+        for(auto tile:{MapPoint(6,31),MapPoint(28,12)}) {
+          auto& home=static_cast<Residence&>(*town->map(tile)->construction);
+          home.local_population=80;home.flags&=~FLAG_FED;
+        }
+        repair(*town);
+        bool nearby=false;
+        for(int x=27;x<=31;++x) nearby |= town->map({x,9})->is_transport();
+        require(nearby,"Mayor did not favor a much shorter route for equal household need");
+      }
+    }
     { auto cw=new_barren_city(30);auto& ce=cw->evolution;ce.renameCity("  თბილისი | Test  ");
       require(ce.cityName=="თბილისი  Test","city name cleaned");
       auto cf=std::filesystem::path(argc>1?std::string(argv[1])+".city.scn.gz":"city-check.scn.gz");cw->save(cf);auto cl=World::load(cf);std::filesystem::remove(cf);

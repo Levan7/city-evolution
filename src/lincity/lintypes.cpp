@@ -279,9 +279,15 @@ Construction::loadMember(xmlpp::TextReader& xmlReader, unsigned int ldsv_version
 }
 
 void Construction::place(MapPoint point) {
-  unsigned short size = constructionGroup->size;
-  if(!world.map.is_inside(point) || !world.map.is_inside(point.s(size).e(size)))
+  const int size = constructionGroup->size;
+  const int side = world.map.len();
+  if(size <= 0 || point.x < 0 || point.y < 0 ||
+     point.x >= side-size || point.y >= side-size)
     throw std::runtime_error("cannot place a Construction outside the map");
+  for(int y=point.y; y<point.y+size; ++y)
+    for(int x=point.x; x<point.x+size; ++x)
+      if(world.map({x,y})->reportingConstruction)
+        throw std::runtime_error("cannot place overlapping Constructions");
 
   this->point = point;
 
@@ -300,7 +306,6 @@ void Construction::place(MapPoint point) {
         tile.setTerrain(GROUP_DESERT);
       }
     }
-    assert(!tile.reportingConstruction);
     tile.reportingConstruction = this;
   }
   world.map(point)->construction = this;

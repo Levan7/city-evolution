@@ -151,7 +151,8 @@ void Game::showCityHall(bool mayor, const char* page) {
     const char* focus=e.planFocus==1?"Livable city":e.planFocus==2?"Skills / education":e.planFocus==3?"Technology hub":"None";
     getButton(*w,"PlanFocus")->setCaptionText(e.planState==CityEvolution::PLAN_PROPOSED ? std::string("Focus: ")+focus : std::string("Focus locked: ")+focus);
     getButton(*w,"SeasonTempo")->setCaptionText(e.quickSeasons ? "Seasons: quick (2 min each)" : "Seasons: city calendar");
-    getButton(*w,"WeatherControl")->setCaptionText(e.weatherMode==5 ? "Weather: Snow" :
+    getButton(*w,"WeatherControl")->setCaptionText(e.holidaySnow ? "Weather: Holiday snow" :
+      e.weatherMode==5 ? "Weather: Snow" :
       e.weatherMode==1 ? "Weather: Clear" : "Weather: Automatic");
     getButton(*w,"PedestrianControl")->setCaptionText(e.pedestrians?"People visible - hide":"People hidden - show");
     getParagraph(*w,"CivicSummary")->setText("Happy people: " + std::to_string(e.approval)
@@ -321,7 +322,9 @@ void Game::showCityHall(bool mayor, const char* page) {
     getGameView().setDirty();
   });
   getButton(*w,"WeatherControl")->clicked.connect([this,refresh](Button*) {
-    auto& mode=world->evolution.weatherMode;
+    auto& climate=world->evolution;
+    if(climate.holidaySnow) { refresh(); return; }
+    auto& mode=climate.weatherMode;
     mode=mode==0 ? 5 : mode==5 ? 1 : 0;
     refresh();
     getGameView().setMapDirty();

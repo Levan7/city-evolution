@@ -29,6 +29,7 @@
 #include <libxml++/parsers/textreader.h>  // for TextReader
 #include <libxml/xmlwriter.h>             // for xmlTextWriterWriteElement
 #include <algorithm>
+#include <limits>
 #include <stdlib.h>                       // for rand
 #include <iostream>                       // for basic_ostream, operator<<
 #include <string>                         // for basic_string, char_traits
@@ -206,7 +207,10 @@ void Residence::resizeHome() {
 
 Residence::~Residence() {
   //everyone survives demolition
-  world.people_pool += local_population;
+  world.people_pool = static_cast<int>(std::clamp(
+    static_cast<long long>(world.people_pool) + local_population,
+    static_cast<long long>(std::numeric_limits<int>::min()),
+    static_cast<long long>(std::numeric_limits<int>::max())));
 }
 
 void Residence::update()

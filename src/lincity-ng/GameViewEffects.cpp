@@ -786,6 +786,7 @@ void GameView::refreshHolidayCalendar() {
   const auto* local = std::localtime(&now);
   const bool wasFestive = festive;
   festive = local && CityEvolution::holiday(local->tm_mon + 1, local->tm_mday);
+  getWorld().evolution.setHolidaySnow(festive);
   if(festive != wasFestive) {
     setMapDirty();
     setDirty();

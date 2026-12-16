@@ -139,6 +139,7 @@ struct CityEvolution {
   uint32_t regionalEventSeed = 0;
   int scenarioGoal = 0, scenarioStart = 0, achievementFlags = 0;
   int visitorDemand = 0, tourismProviders = 0;
+  bool holidaySnow = false; // Runtime computer calendar; never serialized.
   int weatherMode = 0; // 0 changing, 1 clear, 2 clouds, 3 rain, 4 storm, 5 snow
   int skyPhase = 0; // daylight, dusk, night, dawn
   int skyElapsed = 0;
@@ -181,6 +182,16 @@ struct CityEvolution {
   int autonomyMonth = -1, lastEdition = -1;
   static constexpr bool holiday(int month, int day) {
     return (month == 11 && day >= 15) || month == 12 || (month == 1 && day == 1);
+  }
+  // The live computer calendar takes precedence over the city calendar and
+  // weather preference. Preserve the underlying preference and seeded events.
+  void setHolidaySnow(bool active) {
+    if(active && !holidaySnow) {
+      // A city opened during the holidays should already look wintry.
+      snowCover = 12000;
+      snowRemainder = 0;
+    }
+    holidaySnow = active;
   }
   // Use the world seed once at generation. Loaded cities keep their saved RNG state.
   void seedWeather(uint32_t seed) {
@@ -254,6 +265,7 @@ struct CityEvolution {
     return skyPhase == 1 ? fade : 1000 - fade;
   }
   int currentWeather() const {
+    if(holidaySnow) return 4;
     if(weatherMode) return weatherMode - 1;
     return weather;
   }

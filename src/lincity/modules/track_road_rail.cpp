@@ -30,6 +30,7 @@
 #include <string>                     // for basic_string, operator<
 #include <vector>                     // for vector
 #include <random>
+#include <stdexcept>
 
 #include "fire.hpp"                   // for FIRE_ANIMATION_SPEED
 #include "lincity-ng/Mps.hpp"         // for Mps
@@ -370,6 +371,8 @@ void Transport::init_resources() {
 }
 
 void Transport::place(MapPoint point) {
+  if(!world.map.is_inside(point))
+    throw std::runtime_error("cannot place Transport outside the map");
   // set the constructionGroup to build bridges iff over water
   if(world.map(point)->is_water()) {
     switch (constructionGroup->group) {

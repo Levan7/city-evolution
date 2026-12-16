@@ -194,8 +194,100 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
  while(!q.empty()){auto[d,id]=q.top();q.pop();if(d!=dist[id]||d>80)continue;int x=id%n,y=id/n;for(int k=0;k<4;++k){int xx=x+dx[k],yy=y+dy[k];if(!free(xx,yy))continue;int ni=yy*n+xx,nd=d+(w.map({xx,yy})->is_water()?8:1);if(nd<dist[ni]){dist[ni]=nd;parent[ni]=id;q.push({nd,ni});}}}
  auto ring=[&](MapPoint p,int size){int best=-1;for(int a=0;a<size;++a)for(auto t:{p.e(a).n(),p.e(a).s(size),p.s(a).w(),p.s(a).e(size)})if(inside(t.x,t.y)&&dist[t.y*n+t.x]<inf&&(best<0||dist[t.y*n+t.x]<dist[best]))best=t.y*n+t.x;return best;};
  auto path=[&](int id){std::vector<MapPoint> route;while(id>=0&&dist[id]>0&&route.size()<80){route.emplace_back(id%n,id/n);id=parent[id];}std::reverse(route.begin(),route.end());return route;};
- // Repair access before duplicating idle workplaces or services.
- if(allowRoad)for(auto*c:existing){if(c->flags&FLAG_IS_TRANSPORT || c->constructionGroup->group==GROUP_CITY_PARK)continue;int id=ring(c->point,c->constructionGroup->size);if(id<0||dist[id]==0)continue;auto route=path(id);if(route.empty())continue;MapPoint p=route.front();if(road.can_build_here(w,p,message)){int before=w.total_money;w.buildConstruction(road,p);account(before,road,p,"connect isolated "+c->constructionGroup->name,0);builtRoad=true;return 1;}}
+ // Rank isolated sites by current benefit per weighted route effort.
+ // Preserve the existing district, budget, road allowance, and build rules.
+ if(allowRoad) {
+   int medicalCalls=0, fireCalls=0, policeCalls=0;
+   for(const auto& incident:w.civic.incidents) {
+     if(incident.target<0 || incident.target>=n*n ||
+        !inside(incident.target%n,incident.target/n)) continue;
+     if(incident.kind==CivicServices::MEDICAL_CALL) ++medicalCalls;
+     else if(incident.kind==CivicServices::FIRE_CALL) ++fireCalls;
+     else if(incident.kind==CivicServices::CRIME_CALL ||
+             incident.kind==CivicServices::ZOMBIE_CALL) ++policeCalls;
+   }
+   Construction* target=nullptr;
+   MapPoint firstTile;
+   std::string bestReason;
+   long long bestScore=-1;
+   for(auto* c:existing) {
+     const int group=c->constructionGroup->group;
+     if(c->flags&FLAG_IS_TRANSPORT || group==GROUP_CITY_PARK) continue;
+     const int id=ring(c->point,c->constructionGroup->size);
+     if(id<0 || dist[id]==0 || dist[id]>80) continue;
+     const auto route=path(id);
+     if(route.empty() || !road.can_build_here(w,route.front(),message)) continue;
+     long long benefit=90;
+     const char* reason="restore access";
+     if(GROUP_IS_RESIDENCE(group)) {
+       const auto* home=static_cast<const Residence*>(c);
+       const int residents=std::clamp(home->local_population,0,1000);
+       benefit=45; // Empty housing is below occupied homes and working suppliers.
+       if(residents>0) {
+         benefit=200+std::min(300,residents*2);
+         reason="occupied homes";
+         if(!(c->flags&FLAG_FED)) {
+           benefit+=240;
+           reason="hungry residents";
+         }
+         if(c->commodityCount[STUFF_WATER]<residents) {
+           benefit+=120;
+           if(c->flags&FLAG_FED) reason="water shortage";
+         }
+         if(!home->hasElectricity()) {
+           benefit+=75;
+           if((c->flags&FLAG_FED) && c->commodityCount[STUFF_WATER]>=residents)
+             reason="homes without power";
+         }
+       }
+     } else if(group==GROUP_MARKET || group==GROUP_ORGANIC_FARM || group==GROUP_FISHERY) {
+       const long long stock=std::max(0,c->commodityCount[STUFF_FOOD]);
+       const long long production=std::max({0,c->commodityProd[STUFF_FOOD],c->commodityProdPrev[STUFF_FOOD]});
+       benefit=150+std::min(180LL,(stock+production)/50);
+       if(unfed || food<pop*3LL) benefit+=160;
+       reason="food supply and distribution";
+     } else if(group==GROUP_HOSPITAL || group==GROUP_HEALTH ||
+               group==GROUP_FIRESTATION || group==GROUP_POLICE) {
+       const bool health=group==GROUP_HOSPITAL || group==GROUP_HEALTH;
+       const int calls=health?medicalCalls:group==GROUP_FIRESTATION?fireCalls:policeCalls;
+       benefit=180+std::min(430LL,100LL*calls);
+       if(health && w.flu.active>0) benefit+=100;
+       reason=calls>0?"emergency service demand":"public service access";
+     } else if(group==GROUP_WATERWELL || group==GROUP_SUBSTATION ||
+               group==GROUP_WINDMILL || group==GROUP_WIND_POWER ||
+               group==GROUP_COAL_POWER || group==GROUP_SOLAR_POWER ||
+               group==GROUP_NUCLEAR_POWER || group==GROUP_SOLAR_FARM ||
+               group==GROUP_WASTE_ENERGY) {
+       benefit=160+std::min(230LL,30LL*(group==GROUP_WATERWELL?shortWater:unpowered));
+       reason="essential utility access";
+     } else if(c->constructionGroup->commodityRuleCount[STUFF_LABOR].take) {
+       const long long need=std::max(0,dailyNeed(*c,STUFF_LABOR));
+       const long long shortage=std::max(0LL,need-c->commodityCount[STUFF_LABOR]);
+       benefit=110+std::min(180LL,shortage);
+       reason="employment and production";
+     }
+     // Dijkstra's cost includes a bridge/water penalty. A short, useful
+     // connection can beat a much longer one; no full-route spending occurs.
+     const long long score=benefit*1024/(8+dist[id]);
+     if(score>bestScore ||
+        (score==bestScore && target &&
+         (c->point.y<target->point.y ||
+          (c->point.y==target->point.y && c->point.x<target->point.x)))) {
+       target=c;
+       firstTile=route.front();
+       bestReason=reason;
+       bestScore=score;
+     }
+   }
+   if(target) {
+     const int before=w.total_money;
+     w.buildConstruction(road,firstTile);
+     account(before,road,firstTile,"connect isolated "+target->constructionGroup->name+
+       " (priority: "+bestReason+")",0);
+     builtRoad=true;
+     return 1;
+   }
+ }
  if(!allowBuilding){report="Monthly building allowance used; next assessment after this month.";return 0;}
  struct Need{ConstructionGroup*g;std::string why;bool planned=false;};std::vector<Need> needs;
  auto want=[&](bool yes,ConstructionGroup&g,const char*why){if(yes)needs.push_back({&g,why});};

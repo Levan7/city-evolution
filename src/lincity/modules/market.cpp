@@ -90,7 +90,7 @@ Market::Market(World& world, ConstructionGroup *cstgrp) :
 }
 
 Market::~Market() {
-  world.map(point)->killframe(waste_fire_frit);
+  if(wasteFireFrameReady) world.map(point)->killframe(waste_fire_frit);
 }
 
 void Market::update()
@@ -293,6 +293,7 @@ void Market::init_resources() {
   Construction::init_resources();
 
   waste_fire_frit = world.map(point)->createframe();
+  wasteFireFrameReady = true;
   waste_fire_frit->resourceGroup = ResourceGroup::resMap["Fire"];
   waste_fire_frit->move_x = 0;
   waste_fire_frit->move_y = 0;

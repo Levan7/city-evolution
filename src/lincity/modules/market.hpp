@@ -123,6 +123,7 @@ public:
     int market_ratio;
     bool start_burning_waste;
     std::list<ExtraFrame>::iterator waste_fire_frit;
+    bool wasteFireFrameReady = false;
     int waste_fire_anim;
 };
 

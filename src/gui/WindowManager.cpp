@@ -324,6 +324,7 @@ WindowManager::lockChilds() {
 
 void
 WindowManager::unlockChilds() {
+  if(childLock == 0) return; // Never underflow on an unmatched unlock.
   if(--childLock != 0) return;
 
   // process pending remove events...

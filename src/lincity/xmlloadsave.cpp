@@ -43,6 +43,7 @@
 #include <functional>                     // for function
 #include <iostream>                       // for basic_ostream, operator<<
 #include <list>                           // for list, _List_iterator
+#include <limits>
 #include <memory>                         // for allocator, unique_ptr, shar...
 #include <regex>                          // for operator==, regex_match, regex
 #include <set>                            // for set
@@ -93,6 +94,28 @@ static long long parseChecked64(const xmlpp::ustring& s, const char* field) {
     throw std::runtime_error(fmt::format(
       "Save file is damaged: {} is not a valid number ({:?}).", field, text));
   return value;
+}
+
+// Validate save dimensions before Map allocates side*side tile storage.
+static int checkedMapSize(const xmlpp::ustring& text) {
+  const auto side = parseChecked64(text, "map size");
+  if(side < WorldSetup::sizes.front().side || side > WorldSetup::sizes.back().side)
+    throw std::runtime_error("Save file is damaged: map size must be between 50 and 400.");
+  return static_cast<int>(side);
+}
+
+static int checkedSaveInt(const xmlpp::ustring& text, const char* field) {
+  const auto value = parseChecked64(text, field);
+  if(value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max())
+    throw std::runtime_error(fmt::format("Save file is damaged: {} is out of range.", field));
+  return static_cast<int>(value);
+}
+
+static int checkedLegacyDifference(int value, int diff) {
+  const auto previous = static_cast<long long>(value) - diff;
+  if(previous < std::numeric_limits<int>::min() || previous > std::numeric_limits<int>::max())
+    throw std::runtime_error("Save file is damaged: legacy pbar difference is out of range.");
+  return static_cast<int>(previous);
 }
 
 static void saveGlobals(xmlTextWriterPtr xmlWriter, const World& world);
@@ -259,6 +282,7 @@ World::load(const std::filesystem::path& filename) {
   std::unique_ptr<World> world(new World());
 
   // parse sections
+  bool seenGlobals = false, seenMap = false;
   assert(xmlReader.get_node_type() == xmlpp::TextReader::NodeType::Element);
   assert(xmlReader.get_name() == "lc-game");
   [[used_in_assert]] int depth = xmlReader.get_depth();
@@ -272,9 +296,15 @@ World::load(const std::filesystem::path& filename) {
     }
 
     if(xmlReader.get_name() == "globals") {
+      if(seenGlobals || (seenMap && ldsv_version <= 2130))
+        throw std::runtime_error("Save file is damaged: repeated or misplaced globals section.");
+      seenGlobals = true;
       loadGlobals(xmlReader, *world, ldsv_version);
     }
     else if(xmlReader.get_name() == "map") {
+      if(seenMap || (!seenGlobals && ldsv_version <= 2130))
+        throw std::runtime_error("Save file is damaged: repeated or misplaced map section.");
+      seenMap = true;
       loadMap(xmlReader, *world, ldsv_version);
     }
     else {
@@ -284,6 +314,9 @@ World::load(const std::filesystem::path& filename) {
   }
   assert(xmlReader.get_name() == "lc-game");
   assert(xmlReader.get_depth() == depth);
+
+  if(!seenGlobals || !seenMap)
+    throw std::runtime_error("Save file is damaged: missing globals or map section.");
 
   // warn about other elements in the file
   while(xmlReader.next()) {
@@ -1176,7 +1209,7 @@ static void loadGlobals_v2130(xmlpp::TextReader& xmlReader, World& world,
     if(xml_tag == "given_scene")                      world.given_scene = xml_val;
     else if(xml_tag == "global_aridity")              ; // removed
     else if(xml_tag == "global_mountainity")          ; // removed
-    else if(xml_tag == "world_side_len")              world.map = Map(p<int>(xml_val));
+    else if(xml_tag == "world_side_len")              world.map = Map(checkedMapSize(xml_val));
     else if(xml_tag == "world_id")                    ; // removed
     else if(xml_tag == "old_setup_ground")            ; // removed
     else if(xml_tag == "climate")                     ; // removed
@@ -1383,13 +1416,16 @@ static void loadMap(xmlpp::TextReader& xmlReader, World& world,
 ) {
   Map& map = world.map;
   const bool hasMineralDeposits = xmlReader.get_attribute("mineral-deposits") == "1";
-  std::list<std::pair<Construction *, MapPoint>> constructions;
+  std::list<std::pair<std::unique_ptr<Construction>, MapPoint>> constructions;
 
   if(ldsv_version > 2130) {
-    int mapSize = p<int>(xmlReader.get_attribute("size"));
-    map = Map(mapSize);
+    map = Map(checkedMapSize(xmlReader.get_attribute("size")));
   }
 
+  // Legacy dimensions were read in globals. Track all construction footprints
+  // before invoking module-specific load/place code, which may assume valid tiles.
+  const int side = map.len();
+  std::vector<unsigned char> occupied(static_cast<size_t>(side)*side, 0);
   assert(xmlReader.get_node_type() == xmlpp::TextReader::NodeType::Element);
   assert(xmlReader.get_name() == "map");
   [[used_in_assert]] int depth = xmlReader.get_depth();
@@ -1402,11 +1438,13 @@ static void loadMap(xmlpp::TextReader& xmlReader, World& world,
     }
 
     if(xmlReader.get_name() == "MapTile") {
-      unsigned short group = p<int>(xmlReader.get_attribute("group"));
+      const int group = checkedSaveInt(xmlReader.get_attribute("group"), "map tile group");
       MapPoint point(
-        p<int>(xmlReader.get_attribute("map-x")),
-        p<int>(xmlReader.get_attribute("map-y"))
+        checkedSaveInt(xmlReader.get_attribute("map-x"), "map tile x"),
+        checkedSaveInt(xmlReader.get_attribute("map-y"), "map tile y")
       );
+      if(group < 0 || group >= NUM_OF_GROUPS)
+        throw std::runtime_error("Save file is damaged: invalid map tile group.");
       if(!map.is_inside(point))
         throw std::runtime_error("a MapTile seems to be outside the map");
       MapTile& tile = *map(point);
@@ -1414,18 +1452,33 @@ static void loadMap(xmlpp::TextReader& xmlReader, World& world,
       loadMapTile(xmlReader, tile, ldsv_version);
     }
     else if(xmlReader.get_name() == "Construction") {
-      int group = p<int>(xmlReader.get_attribute("group"));
+      const int group = checkedSaveInt(xmlReader.get_attribute("group"), "construction group");
       MapPoint point(
-        p<int>(xmlReader.get_attribute("map-x")),
-        p<int>(xmlReader.get_attribute("map-y"))
+        checkedSaveInt(xmlReader.get_attribute("map-x"), "construction x"),
+        checkedSaveInt(xmlReader.get_attribute("map-y"), "construction y")
       );
-      ConstructionGroup *cstgrp =
-        ConstructionGroup::getConstructionGroup(group);
+      ConstructionGroup* cstgrp = group >= 0 && group < NUM_OF_GROUPS ?
+        ConstructionGroup::getConstructionGroup(group) : nullptr;
       if(!cstgrp)
-        throw std::runtime_error("invalid group");
-      Construction *cst = cstgrp->createConstruction(world);
+        throw std::runtime_error("Save file is damaged: invalid construction group.");
+      const int size = cstgrp->size;
+      // Match Construction::place: one tile beyond the footprint must be in
+      // the map. Check with subtraction to avoid signed-coordinate overflow.
+      if(size <= 0 || point.x < 0 || point.y < 0 ||
+         point.x >= side-size || point.y >= side-size)
+        throw std::runtime_error("Save file is damaged: construction outside the map.");
+      for(int y=point.y; y<point.y+size; ++y)
+        for(int x=point.x; x<point.x+size; ++x) {
+          auto& used=occupied[y*side+x];
+          if(used)
+            throw std::runtime_error("Save file is damaged: overlapping constructions.");
+          used=1;
+        }
+      std::unique_ptr<Construction> cst(cstgrp->createConstruction(world));
+      if(!cst)
+        throw std::runtime_error("Save file is damaged: could not create construction.");
       cst->load(xmlReader, ldsv_version);
-      constructions.emplace_back(cst, point);
+      constructions.emplace_back(std::move(cst), point);
     }
     else if(xmlReader.get_name() == "recentPoint" && ldsv_version > 2130) {
       bool found_x = false, found_y = false;
@@ -1459,9 +1512,17 @@ static void loadMap(xmlpp::TextReader& xmlReader, World& world,
   assert(xmlReader.get_depth() == depth);
 
   for(auto& cst : constructions) {
-    cst.first->place(cst.second);
-    // A mine or well in an earlier test save may have exhausted its deposit.
+    // Pending constructions are owned until placement registers them with
+    // their map tile. On an exception after registration the map owns them.
+    try {
+      cst.first->place(cst.second);
+    } catch(...) {
+      if(map(cst.second)->construction == cst.first.get()) cst.first.release();
+      throw;
+    }
     const auto group = cst.first->constructionGroup->group;
+    cst.first.release();
+    // A mine or well in an earlier test save may have exhausted its deposit.
     if(group == GROUP_GOLD_MINE) map(cst.second)->goldDeposit = true;
     if(group == GROUP_OIL_WELL) map(cst.second)->oilDeposit = true;
   }
@@ -1643,7 +1704,7 @@ static void readPbar_old(xmlpp::TextReader& xmlReader, std::deque<int>& array) {
     }
 
     if(xmlReader.get_name() == "diff")
-      diff = p<int>(xmlReader.read_inner_xml());
+      diff = checkedSaveInt(xmlReader.read_inner_xml(), "legacy pbar diff");
     else if(xmlReader.get_name() == "data") {
       const std::string str = xmlReader.read_inner_xml();
       const char *s = str.data();
@@ -1657,7 +1718,10 @@ static void readPbar_old(xmlpp::TextReader& xmlReader, std::deque<int>& array) {
           throw std::system_error(std::make_error_code(r.ec));
         s = r.ptr;
         array.push_front(v);
+        if(array.size() > arraySize) array.pop_back();
       }
+      if(array.empty())
+        throw std::runtime_error("Save file is damaged: empty legacy pbar data.");
     }
     else
       unexpectedXmlElement(xmlReader);
@@ -1667,8 +1731,9 @@ static void readPbar_old(xmlpp::TextReader& xmlReader, std::deque<int>& array) {
   assert(xmlReader.get_name() == "pbar");
   assert(xmlReader.get_depth() == depth);
 
-  assert(!array.empty());
-  array.push_back(array.front() - diff);
+  if(array.empty())
+    throw std::runtime_error("Save file is damaged: empty legacy pbar data.");
+  array.push_back(checkedLegacyDifference(array.front(), diff));
   array.resize(arraySize);
 }
 
@@ -1689,7 +1754,7 @@ static void readPbar_old(xmlpp::TextReader& xmlReader,
     }
 
     if(xmlReader.get_name() == "diff")
-      diff = p<int>(xmlReader.read_inner_xml());
+      diff = checkedSaveInt(xmlReader.read_inner_xml(), "legacy pbar diff");
     else if(xmlReader.get_name() == "data") {
       const std::string str = xmlReader.read_inner_xml();
       const char *s = str.data();
@@ -1703,7 +1768,10 @@ static void readPbar_old(xmlpp::TextReader& xmlReader,
           throw std::system_error(std::make_error_code(r.ec));
         s = r.ptr;
         array.push_front((Stats::Inventory<>){.amount = v, .capacity = 1000});
+        if(array.size() > arraySize) array.pop_back();
       }
+      if(array.empty())
+        throw std::runtime_error("Save file is damaged: empty legacy pbar data.");
     }
     else
       unexpectedXmlElement(xmlReader);
@@ -1713,9 +1781,10 @@ static void readPbar_old(xmlpp::TextReader& xmlReader,
   assert(xmlReader.get_name() == "pbar");
   assert(xmlReader.get_depth() == depth);
 
-  assert(!array.empty());
+  if(array.empty())
+    throw std::runtime_error("Save file is damaged: empty legacy pbar data.");
   array.push_back((Stats::Inventory<>){
-    .amount = array.front().amount - diff,
+    .amount = checkedLegacyDifference(array.front().amount, diff),
     .capacity = 1000
   });
   array.resize(arraySize);

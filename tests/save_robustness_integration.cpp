@@ -42,6 +42,31 @@ std::string withTagValue(std::string xml, const std::string& tag, const std::str
   return xml.substr(0, a + open.size()) + value + xml.substr(b);
 }
 
+std::string withAttribute(std::string xml, const std::string& tag,
+                          const std::string& attribute, const std::string& value) {
+  const auto start = xml.find("<" + tag + " ");
+  need(start != std::string::npos, "missing XML element " + tag);
+  const auto tagEnd = xml.find('>',start);
+  const auto key = attribute + "=\"";
+  const auto pos = xml.find(key,start);
+  need(pos != std::string::npos && pos < tagEnd, "missing attribute " + attribute);
+  const auto begin = pos + key.size();
+  const auto end = xml.find('"',begin);
+  need(end != std::string::npos && end < tagEnd, "unterminated attribute " + attribute);
+  xml.replace(begin,end-begin,value);
+  return xml;
+}
+
+std::string withPbarValue(std::string xml, int id, const std::string& tag, const std::string& value) {
+  const auto start = xml.find("<pbar id=\"" + std::to_string(id) + "\"");
+  need(start != std::string::npos, "missing legacy pbar");
+  const auto end = xml.find("</pbar>",start);
+  need(end != std::string::npos, "unterminated legacy pbar");
+  const auto len=end+7-start;
+  xml.replace(start,len,withTagValue(xml.substr(start,len),tag,value));
+  return xml;
+}
+
 enum class Outcome { Loaded, LoadError, OtherException };
 
 struct Attempt { Outcome outcome; std::string message; long long exportsThisYear = 0; };
@@ -141,6 +166,66 @@ int main(int argc, char** argv) {
          badIndex.message.find("history array index") != std::string::npos,
          "malformed history index was not rejected: " + badIndex.message);
 
+    // 6. Validate dimensions before allocating the map in current and legacy formats.
+    auto expectLoadError = [&](const std::string& damaged, const std::string& detail) {
+      writeGz(dir / "malformed.scn.gz", damaged);
+      const auto r=tryLoad(dir / "malformed.scn.gz");
+      need(r.outcome==Outcome::LoadError && r.message.find(detail)!=std::string::npos,
+           "expected readable " + detail + " error, got: " + r.message);
+    };
+    const auto openings = defaultFixture.lexically_normal().parent_path().parent_path().parent_path() / "data" / "opening";
+    const auto legacyFile = openings / "good_times.scn.gz";
+    const auto legacy = readGz(legacyFile);
+    for(const auto& file : std::filesystem::directory_iterator(openings))
+      if(file.path().extension()==".gz" && file.path().stem().extension()==".scn") {
+        const auto r=tryLoad(file.path());
+        need(r.outcome==Outcome::Loaded, "bundled legacy scenario failed: " + file.path().string() + ": " + r.message);
+      }
+    for(const char* bad : {"0","-1","49","401","2147483647","9223372036854775808","100abc",""}) {
+      expectLoadError(withAttribute(xml,"map","size",bad),"map size");
+      expectLoadError(withTagValue(legacy,"world_side_len",bad),"map size");
+    }
+    // Both the scalar and inventory legacy pbar overloads previously read
+    // front() on an empty deque.
+    for(int id : {1,3}) {
+      expectLoadError(withPbarValue(legacy,id,"data",""),"empty legacy pbar");
+      expectLoadError(withPbarValue(legacy,id,"data","   "),"empty legacy pbar");
+      expectLoadError(withPbarValue(withPbarValue(legacy,id,"data","2147483647"),id,"diff","-1"),
+                      "legacy pbar difference");
+    }
+
+    // 7. Validate a complete footprint before invoking even Transport::place,
+    // and reject overlapping objects before registering any of them. Include a
+    // market and school to exercise destruction of unplaced pending objects.
+    {
+      auto town=new_barren_city(50);
+      town->tech_level=MAX_TECH_LEVEL;
+      town->total_money=10000000;
+      town->buildConstruction(marketConstructionGroup,{6,6});
+      town->buildConstruction(schoolConstructionGroup,{15,6});
+      town->buildConstruction(roadConstructionGroup,{25,6});
+      town->save(dir/"footprints.scn.gz");
+      const auto valid=readGz(dir/"footprints.scn.gz");
+      need(tryLoad(dir/"footprints.scn.gz").outcome==Outcome::Loaded,"valid footprint save failed");
+      for(const char* bad : {"-1","50","2147483647"})
+        expectLoadError(withAttribute(valid,"Construction","map-x",bad),"construction outside the map");
+      // Select the road explicitly rather than relying on pointer iteration order.
+      const auto roadTag=std::string("<Construction group=\"")+std::to_string(GROUP_ROAD)+"\"";
+      const auto road=valid.find(roadTag);
+      need(road!=std::string::npos,"missing road construction in fixture");
+      expectLoadError(valid.substr(0,road)+withAttribute(valid.substr(road),"Construction","map-y","-1"),
+                      "construction outside the map");
+      const auto first=valid.find("<Construction ");
+      const auto last=valid.find("</Construction>",first)+15;
+      need(first!=std::string::npos && last>first,"missing construction in fixture");
+      const auto duplicate=valid.substr(first,last-first);
+      expectLoadError(valid.substr(0,last)+duplicate+valid.substr(last),"overlapping constructions");
+      const auto map=valid.find("<map ");
+      const auto endMap=valid.find("</map>",map);
+      need(map!=std::string::npos && endMap!=std::string::npos,"missing map in fixture");
+      expectLoadError(valid.substr(0,map)+valid.substr(endMap+6),"missing globals or map");
+    }
+
     // Failure to create a file and a failure that appears only while
     // compressed data is flushed must both propagate to the caller.
     auto w = World::load(dir / "current.scn.gz");
@@ -157,7 +242,7 @@ int main(int argc, char** argv) {
 #endif
 
     std::filesystem::remove_all(dir);
-    std::cout << "PASS older save, round trip, accepted values, damaged-save/index errors, trailing text, write/flush failure\n";
+    std::cout << "PASS modern and legacy scenarios, strict map dimensions, construction bounds and overlap, empty legacy history, round trip, numeric validation and write/flush failure\n";
   } catch(const std::exception& e) {
     std::cerr << "FAIL: " << e.what() << "\n";
     return 1;

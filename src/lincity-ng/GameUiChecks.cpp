@@ -83,7 +83,14 @@ using namespace std::placeholders;
 
 #ifdef CE_UI_SCREENSHOTS
 void Game::captureUi(const std::filesystem::path& directory) {
+  // Game::setWorld must apply today's real calendar before the first frame.
+  if(world->evolution.holidaySnow != gameview->festive ||
+      (gameview->festive && (world->evolution.currentWeather()!=4 ||
+                            world->evolution.snowCover!=12000)))
+    throw std::runtime_error("Holiday calendar did not initialize city snowfall");
   // The capture sequence sets up its own weather and holiday scenes.
+  world->evolution.setHolidaySnow(false);
+  world->evolution.snowCover=0;
   gameview->festive = false;
   gameview->setMapDirty();
   const auto ui = resizeUserInterface();
@@ -368,8 +375,11 @@ void Game::captureUi(const std::filesystem::path& directory) {
   gameview->show({16,21});
   gui->draw(*painter);
   saveUiScreenshot(directory / "new-neighborhood.png");
-  world->evolution.weatherMode=5;
-  world->evolution.snowCover=12000;
+  // Exercise the real holiday override even when the test runs in summer.
+  world->evolution.season=2;
+  world->evolution.setHolidaySnow(true);
+  if(world->evolution.currentWeather()!=4 || world->evolution.snowCover!=12000)
+    throw std::runtime_error("Holiday snow override did not settle snow");
   for(int i=0;i<100 && (i==0 || gameview->snowLayersPending);++i) {
     gameview->setMapDirty();
     gameview->setDirty();

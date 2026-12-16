@@ -2,8 +2,19 @@
 
 ## City Evolution — Preview 34
 
+### Hotfix 1
+
+- Restore continuous snowfall and immediate settled roof snow from November 15 through January 1 according to the computer's local date, for new and loaded cities. City Outlook displays Holiday snow during the override; normal manual and seeded seasonal weather resume on January 2.
+- Keep the preference and saved weather event separate from the real-date override; add regression checks across every city season and weather setting.
+- Reject invalid current and legacy save map dimensions, out-of-bounds or overlapping construction footprints, and empty or overflowing legacy history data before they reach unsafe engine operations. Ensure pending constructions can be safely cleaned up on load failure.
+- Guard window manager unlock against counter underflow.
+- Rank missing-road connection projects by occupied households' needs, food supply, essential services, employment and weighted route effort, keeping the existing budget, district and construction rules. Explain the chosen priority in the Mayor report.
+- Add targeted corrupted-save and mayor prioritization regression cases, including valid bundled legacy scenarios.
+
+
+
 - Lighter patchy rooftop snow, faint frost on park lawns and readable roads; keep wilderness colors unchanged. Cover includes village buildings, public services and industrial sprites. Snow masks are decoded and uploaded only when needed on visible tiles, within the rendering budget.
-- Dated Christmas decorations no longer force snowfall. Automatic weather is seeded from the world seed, varies across seasons, and events survive season boundaries. Snow accumulates and thaws gradually. Existing saves retain their cover and weather RNG.
+- Outside the real-calendar holiday period, automatic weather is seeded from the world seed, varies across seasons, and events survive season boundaries. Snow accumulates and thaws gradually. Existing saves retain their cover and weather RNG.
 - More lights near occupied neighborhoods during snowy weather, smaller roadside trees, and animated children playing in snow on park lawns and residential frontages. Santa remains a rare real-calendar holiday visitor.
 - Windows now identifies the running game as City Evolution with executable and version metadata, keeping existing portable save paths.
 - Own module resource groups for the lifetime of the process and reuse them on repeated registration, avoiding leaked duplicate allocations.

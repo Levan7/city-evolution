@@ -30,6 +30,28 @@ int main(int argc,char**argv) {
   require(!CityEvolution::holiday(11,14) && CityEvolution::holiday(11,15) &&
           CityEvolution::holiday(12,31) && CityEvolution::holiday(1,1) &&
           !CityEvolution::holiday(1,2), "holiday decoration date boundaries");
+  // The real holiday period overrides all city seasons and weather preferences.
+  // It is transient, not a mutation of the weather setting or random event.
+  for(int season=0; season<4; ++season) for(int mode=0; mode<=5; ++mode) {
+   CityEvolution festive;
+   festive.season=season;
+   festive.weatherMode=mode;
+   festive.setHolidaySnow(CityEvolution::holiday(11,15));
+   require(festive.currentWeather()==4 && festive.snowCover==12000,
+           "holiday snow and settled cover must be present on opening a city");
+   for(int i=0;i<2000;++i) festive.advance(250);
+   require(festive.currentWeather()==4 && festive.snowCover==12000 &&
+           festive.weatherMode==mode, "continuous holiday snowfall must survive weather events");
+   festive.setHolidaySnow(CityEvolution::holiday(1,2));
+   require(!festive.holidaySnow &&
+           festive.currentWeather()==(mode ? mode-1 : festive.weather),
+           "normal weather must resume after holidays");
+   if(mode==1) {
+    festive.advance(250);
+    require(festive.snowCover<12000 && festive.snowCover>0,
+            "holiday snow must thaw gradually after the date ends");
+   }
+  }
   bool openingWeather[5]={};
   for(unsigned seed=1; seed<=100; ++seed) {
    CityEvolution automatic, repeat, summer;
@@ -126,11 +148,13 @@ int main(int argc,char**argv) {
   w->evolution.quickSeasons=true;
   w->evolution.quickSeasonClock=193000;
   w->evolution.weatherMode=5;
+  w->evolution.setHolidaySnow(true);
   w->evolution.snowCover=8700;
   w->evolution.weatherSeason=1;
   w->evolution.weatherDuration=420000;
   w->save(file);auto copy=World::load(file);
   require(copy->evolution.quickSeasons && copy->evolution.quickSeasonClock==193000 &&
+          !copy->evolution.holidaySnow &&
           copy->evolution.weatherMode==5 && copy->evolution.snowCover==8700 &&
           copy->evolution.weatherSeason==1 && copy->evolution.weatherDuration==420000 &&
           copy->evolution.randomState==w->evolution.randomState,

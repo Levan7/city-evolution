@@ -102,6 +102,7 @@ public:
     virtual bool loadMember(xmlpp::TextReader& xmlReader, unsigned int ldsv_version) override;
 
     std::list<ExtraFrame>::iterator frit;
+    bool swingFrameReady = false;
     int anim;
     int anim2;
     // bool animate_enable;
