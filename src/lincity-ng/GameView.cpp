@@ -484,6 +484,9 @@ SDL_Surface* makeSnowLayer(SDL_Surface* source,SnowMaterial material) {
       const float rim=std::max(1.f-snowEase((y-groundTop)/30.f),
         1.f-snowEase((groundBottom-y)/30.f));
       const float grassLight=snowEase((luma-40.f)/85.f);
+      // Snow catches on brighter leaves and branches in irregular clumps;
+      // dark gaps and trunks retain their original depth and color.
+      const float canopyFrost=(40.f+115.f*light+60.f*patch)*green;
       float alpha=0.f;
       switch(material) {
         case SnowMaterial::Ground:
@@ -494,7 +497,7 @@ SDL_Surface* makeSnowLayer(SDL_Surface* source,SnowMaterial material) {
         case SnowMaterial::Trees:
           // Frost the branches, but retain dark foliage and trunks. The
           // exposed grass beneath trees collects a deeper layer of snow.
-          alpha=(24.f+96.f*light)*(0.6f+0.4f*patch);
+          alpha=canopyFrost;
           alpha=snowMix(alpha,155.f+55.f*patch,
             onGround*green*std::max(rim,grassLight));
           break;
@@ -528,7 +531,7 @@ SDL_Surface* makeSnowLayer(SDL_Surface* source,SnowMaterial material) {
           const float front=snowEase((float(y)/mask->h-.76f)/.20f);
           const float yard=(85.f+55.f*patch)*soil*onGround*
             (material==SnowMaterial::Farm ? .85f : std::max({edge,front,rim*.8f}));
-          const float leafFrost=(20.f+65.f*light)*green;
+          const float leafFrost=canopyFrost*.78f;
           alpha=std::max({roofFrost,lawn,yard,leafFrost});
           break;
         }
@@ -1415,26 +1418,51 @@ void GameView::uploadTileTextures() {
   startuplog::mark("tile textures created");
 }
 
+// Visible sprites are a correctness requirement, not background uploads.
+// Finish a newly requested snow layer before drawing its matching frame.
+void GameView::ensureSnowTexture(TileSprite& sprite) {
+  if(sprite.snowSource.empty()) return;
+  const auto start=SDL_GetTicksNS();
+  std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> decoded(
+    sprite.image ? nullptr : IMG_Load(sprite.snowSource.c_str()), SDL_DestroySurface);
+  auto* source=sprite.image ? sprite.image.get() : decoded.get();
+  std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> mask(
+    makeSnowLayer(source,sprite.snowMaterial), SDL_DestroySurface);
+  if(mask) {
+    sprite.snowTexture.reset(texture_manager->create(mask.get()));
+    if(sprite.snowTexture)
+      sprite.snowTexture->setScaleMode(Texture::ScaleMode::NEAREST);
+  }
+  if(!sprite.snowTexture)
+    fmt::println(stderr,"warning: failed to prepare snow texture {}",sprite.snowSource);
+  // Attempt once, even if an asset is damaged. Never re-decode every frame.
+  sprite.snowSource.clear();
+  tileUploadBudgetNS-=std::min(tileUploadBudgetNS,SDL_GetTicksNS()-start);
+  if(tileUploadsLeft) --tileUploadsLeft;
+}
+
 void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo *graphicsInfo, unsigned char opacity)
 {
-    Rect2D tilerect( 0, 0, tileWidth, tileHeight );
-    Vector2 tileOnScreenPoint = getScreenPoint( tile );
     auto& sprite = *graphicsInfo->sprite;
-    if(sprite.image && tileUploadBudgetAvailable())
-        uploadTileSprite(sprite);
-    if(sprite.image)
-        visibleTileFrameReady = false;
+    if(!sprite.texture && !sprite.image) return;
+    const int width=sprite.texture ? sprite.texture->getWidth() : sprite.image->w;
+    const int height=sprite.texture ? sprite.texture->getHeight() : sprite.image->h;
+    Vector2 tileOnScreenPoint=getScreenPoint(tile)-Vector2(graphicsInfo->x,graphicsInfo->y)*zoom;
+    const Rect2D tilerect(tileOnScreenPoint,tileOnScreenPoint+Vector2(width,height)*zoom);
+    const bool visible=tilerect.overlap(Rect2D(0,0,getWidth(),getHeight()));
+    const auto& e=getWorld().evolution;
+    const bool snow=e.snowCover>0 && !analysisLayer && opacity==255 && visible;
+    // Prepare the actual selected frame (including animation variants) and
+    // its mask together. Background upload budgets must never expose a bare
+    // animation frame in a settled snowy city.
+    if(snow) ensureSnowTexture(sprite);
+    if(sprite.image && (visible || tileUploadBudgetAvailable()))
+      uploadTileSprite(sprite);
     const auto& texture = sprite.texture;
     if(texture)
     {
-        tileOnScreenPoint.x -= graphicsInfo->x * zoom;
-        tileOnScreenPoint.y -= graphicsInfo->y * zoom;
-        tilerect.move( tileOnScreenPoint );
-        tilerect.setSize(texture->getWidth() * zoom,
-            texture->getHeight() * zoom);
         // Light sprites in the map render pass instead of painting a veil over
         // the completed scene. Terrain, powered buildings and UI stay distinct.
-        const auto& e = getWorld().evolution;
         const int dark = (graphicsInfo->nightKey.rfind("Fire:",0)==0 || graphicsInfo->nightKey.rfind("FireWasteLand:",0)==0)?0:(e.darkness()/25)*25;
         bool powered = false;
         if(inCity(tile)) {
@@ -1448,33 +1476,10 @@ void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo 
         painter.drawStretchTexture(texture.get(), tilerect);
         if(opacity != 255) texture->setOpacity(255);
         texture->setLighting(255,255,255);
-        if(e.snowCover>0 && !analysisLayer && opacity==255 &&
-           tilerect.overlap(Rect2D(0,0,getWidth(),getHeight()))) {
-          if(!sprite.snowSource.empty()) {
-            if(tileUploadBudgetAvailable() && snowLayersLeft>0) {
-              const auto start=SDL_GetTicksNS();
-              std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> original(
-                IMG_Load(sprite.snowSource.c_str()), SDL_DestroySurface);
-              std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> mask(
-                makeSnowLayer(original.get(),sprite.snowMaterial), SDL_DestroySurface);
-              // Try each sprite at most once. A missing mask must never
-              // prevent its normal texture from being shown.
-              sprite.snowSource.clear();
-              if(mask) {
-                sprite.snowTexture.reset(texture_manager->create(mask.get()));
-                if(sprite.snowTexture)
-                  sprite.snowTexture->setScaleMode(Texture::ScaleMode::NEAREST);
-              }
-              tileUploadBudgetNS-=std::min(tileUploadBudgetNS,SDL_GetTicksNS()-start);
-              --tileUploadsLeft;
-              --snowLayersLeft;
-            } else snowLayersPending = true;
-          }
-          if(sprite.snowTexture) {
-            setNightTint(*sprite.snowTexture,dark,cloud,powered);
-            sprite.snowTexture->setOpacity(static_cast<Uint8>(std::clamp(e.snowCover*255/12000,0,255)));
-            painter.drawStretchTexture(sprite.snowTexture.get(),tilerect);
-          }
+        if(snow && sprite.snowTexture) {
+          setNightTint(*sprite.snowTexture,dark,cloud,powered);
+          sprite.snowTexture->setOpacity(static_cast<Uint8>(std::clamp(e.snowCover*255/12000,0,255)));
+          painter.drawStretchTexture(sprite.snowTexture.get(),tilerect);
         }
         bool occupied=true;
         if(inCity(tile)) {
@@ -1870,9 +1875,6 @@ void GameView::markTile(Painter& painter, MapPoint point) {
 void GameView::draw(Painter& painter)
 {
     publishTileImages();
-    if(snowLayersPending) refreshMap = true;
-    snowLayersPending = false;
-    snowLayersLeft = 3;
     tileUploadsLeft = 24;
     tileUploadBudgetNS = 6'000'000;
     if(loadingTileTextures() || !visibleTileFrameReady)

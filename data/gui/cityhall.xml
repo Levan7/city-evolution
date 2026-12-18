@@ -102,11 +102,34 @@
               <cell row="7" col="1" colspan="2" halign="left" valign="top">
                 <Paragraph name="AdviceHead" color="#7fd6e8" font-size="18" />
               </cell>
-              <cell row="8" col="1" colspan="2" halign="left" valign="top">
-                <Paragraph name="Advice1" color="#ffffff" font-size="17" />
-              </cell>
-              <cell row="9" col="1" colspan="2" halign="left" valign="top">
-                <Paragraph name="Advice2" color="#ffffff" font-size="17" />
+              <cell row="8" col="1" rowspan="2" colspan="2">
+                <ScrollView name="CouncilAdviceScroll">
+                  <scrollbar width="20">
+			<button1>
+				<image src="images/gui/buttons/round/button-round-20.png"/>
+				<image-hover src="images/gui/buttons/round/button-round-hover-20.png"/>
+				<image-clicked src="images/gui/buttons/round/button-round-checked-20.png"/>
+				<image-caption src="images/gui/scrollbar/arrow_up.png"/>
+			</button1>
+			<button2>
+				<image src="images/gui/buttons/round/button-round-20.png"/>
+				<image-hover src="images/gui/buttons/round/button-round-hover-20.png"/>
+				<image-clicked src="images/gui/buttons/round/button-round-checked-20.png"/>
+				<image-caption src="images/gui/scrollbar/arrow_down.png"/>
+			</button2>
+			<scroller>
+				<image src="images/gui/buttons/round/button-round-20.png"/>
+				<image-hover src="images/gui/buttons/round/button-round-hover-20.png"/>
+				<image-clicked src="images/gui/buttons/round/button-round-checked-20.png"/>
+			</scroller>
+		</scrollbar>
+                  <contents>
+                    <Document name="CouncilAdvice">
+                      <Paragraph name="Advice1" color="#ffffff" font-size="17" margin-bottom="3"/>
+                      <Paragraph name="Advice2" color="#ffffff" font-size="17" margin-bottom="3"/>
+                    </Document>
+                  </contents>
+                </ScrollView>
               </cell>
               <cell row="10" col="1" halign="center" valign="center">
                 <Button name="CityPaper" width="320" height="34">

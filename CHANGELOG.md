@@ -2,6 +2,13 @@
 
 ## City Evolution — Preview 34
 
+### Hotfix 3
+
+- Prepare the base sprite and snow layer together for every visible animation frame, preventing communes and other animated buildings from flashing back to summer colors while background texture uploads are budgeted.
+- Strengthen snow on tree crowns and add denser, depth-varied falling snow scaled to viewport size.
+- Make the Council overview advice area scrollable, and recursively create missing configuration and save directories; failures to write configuration no longer abort gameplay or shutdown.
+- Report unexpected input operations and update stale asset/menu checks for the current interface (including the intentionally separated Windmill and Wind Power tools). Re-enable these checks in Linux CI and protect the reviewed menu hashes.
+
 ### Hotfix 2
 
 - Restore visible accumulated snow on grass, bare terrain, trees, gardens and cultivated land. Use material-specific snow coverage with translucent, textured frost on trees, roofs and streets so buildings, roads and rail tracks remain recognizable.

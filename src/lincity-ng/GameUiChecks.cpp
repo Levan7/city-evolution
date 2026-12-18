@@ -25,6 +25,7 @@
 #include "Game.hpp"
 #include "StartupLog.hpp"
 #include "lincity/modules/civic_buildings.hpp"
+#include "lincity/resources.hpp"
 
 #include <SDL3/SDL.h>                       // for SDL_KeyCode, Uint32, SDL_...
 #include <assert.h>                         // for assert
@@ -66,6 +67,7 @@
 #include "gui/SwitchComponent.hpp"
 #include "gui/Window.hpp"
 #include "gui/Paragraph.hpp"
+#include "gui/ScrollView.hpp"
 #include "gui/WindowManager.hpp"            // for WindowManager
 #include "lincity/MapPoint.hpp"             // for MapPoint, operator<<
 #include "lincity/groups.hpp"               // for GROUP_MARKET, GROUP_MONUMENT
@@ -324,6 +326,27 @@ void Game::captureUi(const std::filesystem::path& directory) {
   showCityHall(false,"CouncilPage");
   gui->draw(*painter);
   saveUiScreenshot(directory / "council.png");
+  // Long advice must scroll; the button row must stay outside the viewport.
+  auto* adviceScroll=dynamic_cast<ScrollView*>(gui->findComponent("CouncilAdviceScroll"));
+  if(!adviceScroll) throw std::runtime_error("Council advice scroll area missing");
+  auto* advice2=getParagraph(*gui,"Advice2");
+  std::string longAdvice;
+  for(int i=0;i<12;++i) longAdvice+="Connect occupied neighborhoods to essential services. ";
+  advice2->setText(longAdvice);
+  adviceScroll->refreshContent();
+  const auto adviceBottom=advice2->relative2Global(Vector2(0,advice2->getHeight())).y;
+  const auto adviceCenter=adviceScroll->relative2Global(adviceScroll->getSize()/2);
+  SDL_Event adviceWheel{};
+  adviceWheel.type=SDL_EVENT_MOUSE_WHEEL;
+  adviceWheel.wheel.mouse_x=adviceCenter.x;
+  adviceWheel.wheel.mouse_y=adviceCenter.y;
+  adviceWheel.wheel.y=-100;
+  adviceWheel.wheel.integer_y=-100;
+  gui->event(Event(adviceWheel));
+  if(advice2->relative2Global(Vector2(0,advice2->getHeight())).y >= adviceBottom)
+    throw std::runtime_error("Long Council advice cannot be scrolled");
+  saveUiScreenshot(directory / "council-advice-scrolled.png");
+  refreshHall();
   clickDialogButton("CityLayers");
   gui->draw(*painter);
   saveUiScreenshot(directory / "layers.png");
@@ -380,11 +403,9 @@ void Game::captureUi(const std::filesystem::path& directory) {
   world->evolution.setHolidaySnow(true);
   if(world->evolution.currentWeather()!=4 || world->evolution.snowCover!=12000)
     throw std::runtime_error("Holiday snow override did not settle snow");
-  for(int i=0;i<100 && (i==0 || gameview->snowLayersPending);++i) {
-    gameview->setMapDirty();
-    gameview->setDirty();
-    gui->draw(*painter);
-  }
+  gameview->setMapDirty();
+  gameview->setDirty();
+  gui->draw(*painter);
   saveUiScreenshot(directory / "snowy-neighborhood.png");
   world->evolution.skyMode=2;
   gameview->festive=true;
@@ -427,13 +448,9 @@ void Game::captureUi(const std::filesystem::path& directory) {
   gameview->resetZoom();
   gameview->show({35,34});
   auto captureSnow=[&](const char* filename) {
-    for(int i=0;i<150 && (i==0 || gameview->snowLayersPending);++i) {
-      gameview->setMapDirty();
-      gameview->setDirty();
-      gui->draw(*painter);
-    }
-    if(gameview->snowLayersPending)
-      throw std::runtime_error("Snow textures did not finish loading");
+    gameview->setMapDirty();
+    gameview->setDirty();
+    gui->draw(*painter);
     saveUiScreenshot(directory / filename);
   };
   captureSnow("village-clear.png");
@@ -442,6 +459,25 @@ void Game::captureUi(const std::filesystem::path& directory) {
   captureSnow("village-half-snow.png");
   weather.snowCover=12000;
   captureSnow("village-snow.png");
+  // Exercise cold animation variants with the background budget already
+  // exhausted. A single draw must prepare the exact visible snow frame.
+  for(const char* name : {"Commune","CommuneVariant1","CommuneVariant2","Farm","MarketLow","MarketMed","MarketFull"}) {
+    auto* resource=ResourceGroup::resMap.at(name);
+    for(auto& frame : resource->graphicsInfoVector) {
+      if(frame.sprite->snowMaterial==SnowMaterial::None) continue;
+      gameview->tileUploadsLeft=0;
+      gameview->tileUploadBudgetNS=0;
+      gameview->drawTexture(*painter,{35,34},&frame);
+      if(!frame.sprite->texture || !frame.sprite->snowTexture || !frame.sprite->snowSource.empty())
+        throw std::runtime_error("Visible animation frame is missing its snow texture");
+    }
+  }
+  // A genuine snowfall screenshot, with particles on top of the settled city.
+  weather.weatherMode=2;
+  captureSnow("village-cloudy.png");
+  weather.weatherMode=5;
+  captureSnow("village-snowfall.png");
+  weather.weatherMode=1;
   weather.snowCover=0;
   captureSnow("village-thawed.png");
 
@@ -526,6 +562,11 @@ void Game::captureUi(const std::filesystem::path& directory) {
   quickSave();
   const auto save=getConfig()->userDataDir.get() / "quicksave.scn.gz";
   const auto previousSize=std::filesystem::file_size(save);
+  // The parent is a regular file. Config writes must warn instead of
+  // throwing or touching this existing save.
+  getConfig()->save(save / "blocked" / "settings.xml");
+  if(std::filesystem::file_size(save)!=previousSize)
+    throw std::runtime_error("Failed configuration write damaged a save");
   auto pending=save;
   pending += ".tmp";
   std::filesystem::create_directory(pending);

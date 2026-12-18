@@ -57,11 +57,13 @@ def compare(expected, actual):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("executable", type=Path)
-    parser.add_argument("data", type=Path)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("executable", type=Path, nargs="?", default=REFERENCE.parent.parent / "build/linux/bin/lincity-ng")
+    parser.add_argument("data", type=Path, nargs="?", default=REFERENCE.parent.parent / "build/linux/share/lincity-ng")
+    parser.add_argument("output", type=Path, nargs="?", default=REFERENCE.parent.parent / "build/ui-screenshots")
     parser.add_argument("--update-baselines", action="store_true")
     args = parser.parse_args()
+    if not args.executable.is_file():
+        parser.error(f"game not built at {args.executable}; build first or pass the executable")
     failures = []
     with tempfile.TemporaryDirectory(prefix="city-evolution-ui-") as tmp:
         for width, height in RESOLUTIONS:
@@ -76,12 +78,27 @@ def main():
             output.mkdir(parents=True, exist_ok=True)
             env = dict(os.environ, LC_ALL="C", SDL_VIDEO_DRIVER="offscreen", SDL_RENDER_DRIVER="software",
                        SDL_AUDIO_DRIVER="dummy", CE_UI_SCREENSHOT_DIR=str(output))
+            # Test both portable settings and a new XDG home with missing
+            # parent paths. The latter must create config and save folders.
+            if (width, height) == RESOLUTIONS[0]:
+                paths = ["--user-data", str(user), "--config", str(user / "config.xml")]
+            else:
+                env.update(HOME=str(user), XDG_CONFIG_HOME=str(user / "config" / "nested"),
+                           XDG_DATA_HOME=str(user / "data" / "nested"))
+                for key in ("LINCITYNG_CONFIG_FILE", "LINCITYNG_USER_DATA_DIR"):
+                    env.pop(key, None)
+                paths = []
             with (output / "launch.log").open("w") as log:
                 subprocess.run([
                     str(args.executable.resolve()), "--sdl", "--window", "--mute",
                     "--size", dimensions, "--app-data", str(args.data.resolve()),
-                    "--user-data", str(user), "--config", str(user / "config.xml"),
+                    *paths,
                 ], env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
+            if not paths:
+                if not list((user / "config" / "nested").glob("*.conf")):
+                    failures.append(f"{dimensions} config file not created on first run")
+                if not list((user / "data" / "nested").rglob("quicksave.scn.gz")):
+                    failures.append(f"{dimensions} save directory not created on first run")
             # Fixed camera and daylight in the early-village fixture. Each
             # rectangle is a distinct surface at the default tile zoom,
             # relative to the center at both resolutions. Check that cover
@@ -97,7 +114,7 @@ def main():
                 "grass": (128, -240, 24, 18, 48, 110),
                 "soil": (-256, 0, 16, 8, 18, 65),
                 "road": (0, 0, 14, 7, 7, 34),
-                "tree canopy": (-384, 20, 30, 35, 12, 65),
+                "tree canopy": (-384, 20, 30, 35, 25, 85),
                 "market roof": (-80, 25, 25, 10, 8, 44),
                 "farm field": (222, -40, 28, 15, 10, 60),
                 "open water": (64, -96, 8, 4, -3, 8),
@@ -121,6 +138,15 @@ def main():
                     failures.append(f"{dimensions} {surface} snow remained after thaw")
             if stats["grass"] - stats["road"] < 8:
                 failures.append(f"{dimensions} snowy road blends into terrain")
+            # Clouds and snow use the same lighting. At full cover the
+            # only relevant difference is the falling flakes, not the ground.
+            with Image.open(output / "village-cloudy.png") as cloudy, Image.open(
+                output / "village-snowfall.png"
+            ) as falling:
+                gain = ImageChops.subtract(falling.convert("L"), cloudy.convert("L"))
+                fraction = sum(gain.histogram()[25:]) / (width * height)
+                if not 0.0004 <= fraction <= 0.008:
+                    failures.append(f"{dimensions} snowfall visibility {fraction:.3%}")
             print(f"PASS {dimensions} snow surface checks" if not any(
                 failure.startswith(dimensions) for failure in failures
             ) else f"FAIL {dimensions} snow surface checks")

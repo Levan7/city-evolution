@@ -20,6 +20,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 ** ---------------------------------------------------------------------- */
 
+#include <iostream>
 #include "Mps.hpp"
 
 #include <assert.h>                         // for assert
@@ -258,7 +259,8 @@ MpsMap::scroll() {
     page = MpsMap::Page::GROUND;
     break;
   default:
-    assert(false);
+    std::cerr << "internal: unexpected panel page\n";
+    break;
   }
   refresh();
 }

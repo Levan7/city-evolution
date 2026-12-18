@@ -3,4 +3,4 @@
 // it verifies the main menu text, the Windows version resource and the changelog agree with this file.
 #pragma once
 #define CE_RELEASE_NUMBER 34
-#define CE_RELEASE_LABEL "Preview 34 Hotfix 2"
+#define CE_RELEASE_LABEL "Preview 34 Hotfix 3"

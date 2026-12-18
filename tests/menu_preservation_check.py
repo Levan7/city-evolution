@@ -1,14 +1,13 @@
-"""Protect audited menus outside the explicit Preview 15 change list."""
+"""Protect the reviewed Preview 34 Hotfix 3 menu layouts.
+
+Update the hash manifest only when a menu change has been reviewed.
+"""
 from pathlib import Path
 import hashlib,json,xml.etree.ElementTree as E
 s=Path(__file__).resolve().parents[1]
 manifest=json.loads((s/'tests/fixtures/Preview12-protected-menu-hashes.json').read_text())
-authorized = {'data/gui/mps.xml','data/gui/minimap.xml','data/gui/buttonpanel.xml','data/gui/pbar.xml',
- 'data/gui/pbar2nd.xml','data/gui/app.xml','data/gui/mainmenu.xml','data/gui/savegame.xml','data/gui/loadgame.xml','data/gui/transport.xml'}
 for f,sha in manifest.items():
- if f in authorized: continue
  data=(s/f).read_bytes()
- if f=='data/gui/mainmenu.xml':data=data.replace(b'Preview 14',b'Preview 12')
  assert hashlib.sha256(data).hexdigest()==sha,f+' changed'
 expected=json.loads((s/'tests/fixtures/Preview12-cityhall-pages.json').read_text())
 pages=E.parse(s/'data/gui/cityhall.xml').findall('.//SwitchComponent/Panel')

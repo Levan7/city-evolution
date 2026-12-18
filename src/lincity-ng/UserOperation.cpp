@@ -22,6 +22,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 ** ---------------------------------------------------------------------- */
 
+#include <iostream>
 #include "UserOperation.hpp"
 
 #include <assert.h>                       // for assert
@@ -59,7 +60,7 @@ UserOperation::isAllowed(World& world, Message::ptr& message) const {
   case ACTION_FLOOD:
     return true;
   default:
-    assert(false);
+    std::cerr << "internal: unexpected user operation " << int(action) << "\n";
     return false;
   }
 }
@@ -105,7 +106,7 @@ UserOperation::isAllowedHere(World& world, MapPoint point, Message::ptr& message
     return bare;
   }
   default:
-    assert(false);
+    std::cerr << "internal: unexpected user operation " << int(action) << "\n";
     return false;
   }
 }
@@ -164,8 +165,8 @@ UserOperation::execute(World& world, MapPoint point) {
     break;
   }
 
-  default: {
-    assert(false);
-  }
+  default:
+    std::cerr << "internal: unexpected user operation " << int(action) << "\n";
+    break;
   }
 }

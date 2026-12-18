@@ -193,6 +193,7 @@ private:
     void publishTileImages();
     void uploadTileTextures();
     void uploadTileSprite(TileSprite& sprite);
+    void ensureSnowTexture(TileSprite& sprite);
     bool tileUploadBudgetAvailable() const;
 
     float tileWidth, tileHeight, zoom;
@@ -238,8 +239,6 @@ private:
     std::size_t nextTileUpload = 0;
     Uint64 tileUploadBudgetNS = 0;
     unsigned int tileUploadsLeft = 0;
-    unsigned int snowLayersLeft = 0;
-    bool snowLayersPending = false;
 
     MapPoint tileUnderMouse;
     bool mouseInGameView;

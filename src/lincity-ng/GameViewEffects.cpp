@@ -324,12 +324,21 @@ void GameView::drawCityLife(Painter& painter) {
   auto& e = world.evolution;
   const int weather=e.currentWeather();
   if(weather==4) {
-    painter.setFillColor(Color(233,243,250,175));
-    for(int i=0;i<105;++i) {
-      const float x=std::fmod(i*131.71f+e.visualTime*.023f,getWidth()+20)-10;
-      const float y=std::fmod(i*89.03f+e.visualTime*(.035f+(i%5)*.01f),getHeight()+20)-10;
-      const float size=1.0f+(i%4)*.52f;
-      painter.fillRectangle(Rect2D(x,y,x+size,y+size));
+    // Scale by viewport area, not map size. Three depth layers keep the
+    // flakes soft and varied, with a gentle wind rather than a white veil.
+    const int flakes=std::clamp(int(getWidth()*getHeight()/4400.f),150,650);
+    for(int layer=0;layer<3;++layer) {
+      painter.setFillColor(Color(236,245,251,125+layer*45));
+      for(int i=layer;i<flakes;i+=3) {
+        const float time=e.visualTime;
+        const float drift=std::sin(time*.0009f+i*.77f)*7.f;
+        const float x=std::fmod(i*131.71f+time*(.015f+layer*.009f)+drift+20,
+          getWidth()+32)-16;
+        const float y=std::fmod(i*89.03f+time*(.027f+layer*.016f+(i%5)*.004f),
+          getHeight()+32)-16;
+        const float size=1.1f+layer*.75f+(i%3)*.23f;
+        painter.fillRectangle(Rect2D(x,y,x+size,y+size));
+      }
     }
   } else if(weather==2 || weather==3) {
     const int drops=weather==3 ? 200 : 100;

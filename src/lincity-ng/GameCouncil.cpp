@@ -66,6 +66,7 @@
 #include "gui/SwitchComponent.hpp"
 #include "gui/Window.hpp"
 #include "gui/Paragraph.hpp"
+#include "gui/ScrollView.hpp"
 #include "gui/WindowManager.hpp"            // for WindowManager
 #include "lincity/MapPoint.hpp"             // for MapPoint, operator<<
 #include "lincity/groups.hpp"               // for GROUP_MARKET, GROUP_MONUMENT
@@ -239,6 +240,8 @@ void Game::showCityHall(bool mayor, const char* page) {
       if(i<int(advice.size())) para->setText(std::string(tags[std::clamp(advice[i].severity,0,2)])+advice[i].title+": "+advice[i].text);
       else para->setText("");
     }
+    if(auto* scroll=dynamic_cast<ScrollView*>(w->findComponent("CouncilAdviceScroll")))
+      scroll->refreshContent();
 
   };
   refresh();

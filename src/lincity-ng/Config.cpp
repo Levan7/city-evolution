@@ -254,11 +254,15 @@ void Config::load(std::filesystem::path configFile) {
 }
 
 void
-Config::save(std::filesystem::path configFile) {
+Config::save(std::filesystem::path configFile) try {
   if(configFile.empty())
     configFile = this->configFile.get();
 
+  if(configFile.empty()) throw std::runtime_error("no configuration file path");
+  if(!configFile.parent_path().empty())
+    std::filesystem::create_directories(configFile.parent_path());
   int xmlStatus = XML_ERR_OK;
+  int endStatus = 0;
   {
   xmlTextWriterPtr xmlWriter =
     xmlNewTextWriterFilename(configFile.string().c_str(), false);
@@ -302,12 +306,16 @@ Config::save(std::filesystem::path configFile) {
       xmlTextWriterWriteElement(xmlWriter, (xmlStr)"userDataDir", xmlFormatConfig<std::filesystem::path>(userDataDir.config));
     xmlTextWriterEndElement(xmlWriter);
   xmlTextWriterEndElement(xmlWriter);
-  xmlTextWriterEndDocument(xmlWriter);
+  endStatus=xmlTextWriterEndDocument(xmlWriter);
   }
-  if(xmlStatus) {
+  if(xmlStatus || endStatus < 0) {
     throw std::runtime_error(
       std::string("XML parser error: ") + std::to_string(xmlStatus));
   }
+} catch(const std::exception& error) {
+  // A preferences file failure must not abort city creation, settings
+  // changes or an otherwise successful shutdown.
+  fmt::println(stderr,"warning: could not write configuration {}: {}",configFile,error.what());
 }
 
 void
@@ -394,11 +402,15 @@ Config::init(int argc, char** argv) {
     );
   }
 
-  if(!std::filesystem::is_directory(userDataDir.get())) {
-    fmt::println(stderr, "error: user data location is not a directory: {}"
-      "\n  Use `--user-data` to set the correct app data location.",
-      userDataDir.get()
-    );
+  // cfgpath's legacy single mkdir cannot create missing parents (such
+  // as ~/.local/share). Honor overrides and create the whole directory.
+  std::error_code dataError;
+  if(!userDataDir.get().empty())
+    std::filesystem::create_directories(userDataDir.get(),dataError);
+  if(dataError || !std::filesystem::is_directory(userDataDir.get(),dataError)) {
+    fmt::println(stderr, "warning: could not create user data directory {}: {}"
+      "\n  Use `--user-data` to set a writable save folder.",
+      userDataDir.get(), dataError ? dataError.message() : "not a directory");
   }
 
 #ifdef DISABLE_GL_MODE
