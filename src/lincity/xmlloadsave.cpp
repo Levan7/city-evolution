@@ -432,6 +432,7 @@ static void saveGlobals(xmlTextWriterPtr xmlWriter, const World& world) {
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_lastVote", f(world.evolution.lastVote));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_nextElection", f(world.evolution.nextElection));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_pedestrians", f(world.evolution.pedestrians));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_district_outlines", f(world.evolution.districtOutlines));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_poweredHomes", f(world.evolution.poweredHomes));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_homes", f(world.evolution.homes));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_amenities", f(world.evolution.amenities));
@@ -799,7 +800,7 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
         CityEvolution::District d; size_t pos = 0; int field = 0; int vals[5] = {0, 0, 0, 0, 0};
         while(field < 5) { size_t bar = row.find('|', pos); if(bar == std::string::npos) break; try { vals[field] = std::stoi(row.substr(pos, bar - pos)); } catch(...) {} pos = bar + 1; ++field; }
         if(field == 5) { d.type = vals[0]; d.x0 = vals[1]; d.y0 = vals[2]; d.x1 = vals[3]; d.y1 = vals[4]; d.name = row.substr(pos);
-          if(d.type >= CityEvolution::DIST_INDUSTRIAL && d.type <= CityEvolution::DIST_HERITAGE && d.x1 >= d.x0 && d.y1 >= d.y0 && d.x0 >= 0 && d.y0 >= 0) world.evolution.districts.push_back(d); }
+          if(d.type >= CityEvolution::DIST_INDUSTRIAL && d.type <= CityEvolution::DIST_RESIDENTIAL && d.x1 >= d.x0 && d.y1 >= d.y0 && d.x0 >= 0 && d.y0 >= 0) world.evolution.districts.push_back(d); }
       }
     }
     else if(xml_tag == "flu_state") world.flu.pendingLoad=xmlReader.read_string2().value_or("");
@@ -850,6 +851,7 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
     else if(xml_tag == "evolution_lastVote") world.evolution.lastVote = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_nextElection") world.evolution.nextElection = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_pedestrians") world.evolution.pedestrians = p<bool>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_district_outlines") world.evolution.districtOutlines = p<bool>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_poweredHomes") world.evolution.poweredHomes = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_homes") world.evolution.homes = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_amenities") world.evolution.amenities = p<int>(xmlReader.read_inner_xml());

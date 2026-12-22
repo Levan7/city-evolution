@@ -33,6 +33,7 @@
 #include "lincity/modules/health_centre.hpp"
 #include "lincity/modules/firestation.hpp"
 #include "lincity/modules/residence.hpp"
+#include "lincity/modules/civic_buildings.hpp"
 #include "lincity/traffic_era.hpp"
 
 #include <SDL3/SDL.h>                     // for SDL_Scancode, SDL_BUTTON_LEFT
@@ -368,7 +369,18 @@ void GameView::drawNightLayers(Painter& painter,const std::string& key,const Rec
     painter.fillRectangle(Rect2D(p - Vector2(1.5f, 1) * zoom,
                                  p + Vector2(1.5f, 1) * zoom));
   };
-  if(powered && key == "Airport:0") {
+  if(key=="GothicCityHall:0") {
+    for(Vector2 fixture : {Vector2(214,360),Vector2(286,353)})
+      venueLamp(fixture, Color(255,221,154,int(amount*25)));
+  } else if(key=="ModernCityHall:0") {
+    for(Vector2 fixture : {Vector2(195,262),Vector2(304,262)})
+      venueLamp(fixture, Color(255,221,154,int(amount*25)));
+  } else if(key=="ModernParliament:0") {
+    for(Vector2 fixture : {Vector2(220,252),Vector2(292,252)})
+      venueLamp(fixture, Color(255,221,154,int(amount*25)));
+  } else if(key=="GothicHome:0") {
+    venueLamp(Vector2(185,230), Color(255,221,154,int(amount*20)));
+  } else if(powered && key == "Airport:0") {
     for(Vector2 fixture : {Vector2(492, 164), Vector2(588, 162), Vector2(519, 255),
                            Vector2(340, 284), Vector2(409, 285)})
       venueLamp(fixture, Color(255, 223, 156, int(amount * 33)));
@@ -424,6 +436,34 @@ void GameView::drawEmergencyActors(Painter& painter) {
        painter.fillRectangle(Rect2D(p.x+i*4*zoom,p.y-10*zoom,p.x+(i*4+3)*zoom,p.y));
    }
  }
+ // Demonstrators occupy the landmark's foreground plaza. They are visual
+ // actors only, and never block a road or change inventory/traffic.
+ if(w.evolution.pedestrians &&
+    (w.stats.groupCount[GROUP_CITY_HALL] || w.stats.groupCount[GROUP_PARLIAMENT]))
+   for(const auto* building:w.map.constructions) {
+     if(building->isDead() || !isCivicLandmarkGroup(building->constructionGroup->group)) continue;
+     const auto* landmark=static_cast<const CivicLandmark*>(building);
+     if(!landmark->protesting()) continue;
+     const int edge=landmark->constructionGroup->size-1;
+     const auto center=getScreenPoint(landmark->point.e(edge).s(edge))-Vector2(0,tileHeight*.7f);
+     if(center.x < -120*zoom || center.x > getWidth()+120*zoom ||
+        center.y < -100*zoom || center.y > getHeight()+100*zoom) continue;
+     for(int i=0;i<12;++i) {
+       const auto p=center+Vector2((i%6-2.5f)*15*zoom,(i/6-1)*9*zoom);
+       const auto file=i%2?"images/transit/pedestrian-SW-00.png":"images/transit/woman-SE-00.png";
+       auto actor=texture_manager->load(file);
+       int dark=w.evolution.darkness();
+       actor->setLighting(255-dark*110/1000,255-dark*95/1000,255-dark*65/1000);
+       painter.drawStretchTexture(actor,Rect2D(p.x-8*zoom,p.y-21*zoom,p.x+8*zoom,p.y+3*zoom));
+       actor->setLighting(255,255,255);
+       if(i%3==0) {
+         painter.setFillColor(Color(120,91,63));
+         painter.fillRectangle(Rect2D(p.x+2*zoom,p.y-29*zoom,p.x+3*zoom,p.y-11*zoom));
+         painter.setFillColor(Color(230-dark*70/1000,222-dark*60/1000,197-dark*45/1000));
+         painter.fillRectangle(Rect2D(p.x-3*zoom,p.y-31*zoom,p.x+9*zoom,p.y-24*zoom));
+       }
+     }
+   }
  for(const auto& u:w.civic.units) {
   if(u.path.empty() || u.step>=int(u.path.size())) continue;
   int id=u.path[u.step];

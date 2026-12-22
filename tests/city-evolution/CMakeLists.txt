@@ -71,3 +71,7 @@ target_include_directories(airport-checks PRIVATE ../../src)
 add_executable(river-industries-checks ../river_industries_integration.cpp headless_adapters.cpp)
 target_link_libraries(river-industries-checks PRIVATE LinCity::lib fmt::fmt)
 target_include_directories(river-industries-checks PRIVATE ../../src)
+
+add_executable(preview35-checks ../preview35_integration.cpp headless_adapters.cpp)
+target_link_libraries(preview35-checks PRIVATE LinCity::lib fmt::fmt)
+target_include_directories(preview35-checks PRIVATE ../../src)

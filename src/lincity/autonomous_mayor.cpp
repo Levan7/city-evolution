@@ -494,7 +494,17 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
    int cost=g.getCosts(w)+int(route.size())*road.getCosts(w);if(cost > available || (need.planned && cost > planBudgetYear - mayorSpent)) continue;
    int score=distance*2+int(route.size())*5+roadReserve*18;
    if(g.group==GROUP_ORGANIC_FARM)score+=dry*10;
-   if(GROUP_IS_RESIDENCE(g.group))score+=w.map(p)->pollution/20+(100-valueAt(p))/4;
+   if(GROUP_IS_RESIDENCE(g.group)) {
+     score+=w.map(p)->pollution/20+(100-valueAt(p))/4;
+     if(!isDistrict(p,DIST_RESIDENTIAL)) score+=20;
+   } else if(g.group==GROUP_INDUSTRY_H || g.group==GROUP_COAL_POWER ||
+             g.group==GROUP_OIL_REFINERY || g.group==GROUP_TIP) {
+     bool inResidential=false;
+     for(int dy=0;dy<g.size;++dy)
+       for(int dx=0;dx<g.size;++dx)
+         inResidential |= isDistrict(p.e(dx).s(dy),DIST_RESIDENTIAL);
+     if(inResidential) continue;
+   }
    // Avoid merging all new bus coverage onto one stop.
    if(g.group==GROUP_BUS_STOP)for(auto*c:existing)if(c->constructionGroup->group==GROUP_BUS_STOP&&std::abs(c->point.x-x)+std::abs(c->point.y-y)<10)score+=1000;
    if(score<bestScore){best=p;bestScore=score;bestRoute=std::move(route);}

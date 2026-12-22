@@ -83,7 +83,7 @@
           </cell>
           <cell row="6" col="1" halign="left">
             <Paragraph name="pbar_title6" style="ptitle" translatable="yes">
-          Goods</Paragraph>
+          Goods ready</Paragraph>
           </cell>
           <cell row="6" col="2" halign="right">
             <BarView name="pbar_barview6a" width="16" height="16" dir="-1" />

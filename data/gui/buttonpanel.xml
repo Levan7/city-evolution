@@ -17,6 +17,7 @@
     <tool name="BPMIvoryButton" grpid="64" help="ivory-homes" />
     <tool name="BPMBrickButton" grpid="65" help="brick-homes" />
     <tool name="BPMSandButton" grpid="66" help="sand-homes" />
+    <tool name="BuildGothicHome" grpid="106" help="gothic-home" />
     <tool name="BuildDacha" grpid="101" help="dacha" />
     <tool name="BuildVilla" grpid="102" help="villa" />
     <tool name="BuildLuxuryHome" grpid="103" help="luxury-apartments" />
@@ -125,6 +126,8 @@
       <tool name="BPMCityHotelButton" grpid="90" help="city-hotel" />
     <tool name="BPMConventionCenterButton" grpid="91" help="convention-center" />
     <tool name="BPMCityMuseumButton" grpid="92" help="city-museum" />
+    <tool name="BuildCityHall" grpid="107" help="city-hall" />
+    <tool name="BuildParliament" grpid="108" help="parliament" />
     <tool name="BPMCinemaButton" grpid="105" help="cinema" />
   </menu>
   <content>
@@ -596,6 +599,27 @@
       <tooltip>Residential skyscraper</tooltip>
     </CheckButton>
   </cell>
+<cell row="5" col="2" halign="center" valign="center">
+    <CheckButton name="BuildGothicHome" width="88" height="76" auto-uncheck="false">
+      <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+      <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+      <image-clicked src="images/readable/plate-72-clicked.png" width="88" height="76" resizable="yes"/>
+      <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+      <caption><Panel width="88" height="76">
+        <TableLayout rows="2" cols="1">
+          <rowsize row="1" fixed="51"/><rowsize row="2" fixed="25"/>
+          <cell row="1" col="1" halign="center" valign="center">
+            <Image src="images/tiles/gothic-home.png" width="54" height="46" resizable="yes"/>
+          </cell>
+          <cell row="2" col="1" halign="center" valign="center">
+            <Paragraph color="#edf0df" font-size="10" halign="center">Gothic home</Paragraph>
+          </cell>
+        </TableLayout>
+      </Panel></caption>
+      <tooltip>Gothic home (before 25% technology)</tooltip>
+    </CheckButton>
+  </cell>
+
 </TableLayout>
 </DrawerGrid>
                     </cell>
@@ -1901,6 +1925,47 @@
       <tooltip>Cinema</tooltip>
     </CheckButton>
   </cell>
+<cell row="4" col="2" halign="center" valign="center">
+    <CheckButton name="BuildCityHall" width="88" height="76" auto-uncheck="false">
+      <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+      <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+      <image-clicked src="images/readable/plate-72-clicked.png" width="88" height="76" resizable="yes"/>
+      <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+      <caption><Panel width="88" height="76">
+        <TableLayout rows="2" cols="1">
+          <rowsize row="1" fixed="51"/><rowsize row="2" fixed="25"/>
+          <cell row="1" col="1" halign="center" valign="center">
+            <Image src="images/tiles/gothic-city-hall.png" width="54" height="46" resizable="yes"/>
+          </cell>
+          <cell row="2" col="1" halign="center" valign="center">
+            <Paragraph color="#edf0df" font-size="10" halign="center">City hall</Paragraph>
+          </cell>
+        </TableLayout>
+      </Panel></caption>
+      <tooltip>City hall (Gothic or modern, according to technology)</tooltip>
+    </CheckButton>
+  </cell>
+<cell row="4" col="3" halign="center" valign="center">
+    <CheckButton name="BuildParliament" width="88" height="76" auto-uncheck="false">
+      <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+      <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+      <image-clicked src="images/readable/plate-72-clicked.png" width="88" height="76" resizable="yes"/>
+      <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+      <caption><Panel width="88" height="76">
+        <TableLayout rows="2" cols="1">
+          <rowsize row="1" fixed="51"/><rowsize row="2" fixed="25"/>
+          <cell row="1" col="1" halign="center" valign="center">
+            <Image src="images/tiles/parliament.png" width="54" height="46" resizable="yes"/>
+          </cell>
+          <cell row="2" col="1" halign="center" valign="center">
+            <Paragraph color="#edf0df" font-size="10" halign="center">Parliament</Paragraph>
+          </cell>
+        </TableLayout>
+      </Panel></caption>
+      <tooltip>Modern Parliament</tooltip>
+    </CheckButton>
+  </cell>
+
 </TableLayout>
 </DrawerGrid>
                     </cell>

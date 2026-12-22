@@ -2214,9 +2214,9 @@ void GameView::drawDistricts(Painter& painter) {
     for(int y = y0 + 1; y < y1; ++y) { tileAt(x0, y); tileAt(x1, y); }
   };
   static const Color colors[] = {Color(255, 255, 255, 120), Color(255, 140, 0, 140), Color(0, 200, 255, 140),
-                                  Color(70, 210, 70, 140), Color(255, 220, 0, 140), Color(175, 95, 255, 140), Color(45, 205, 193, 155), Color(196, 147, 76, 155)};
-  for(const auto& d : ev.districts) outline(d.x0, d.y0, d.x1, d.y1, colors[std::clamp(d.type, 0, int(CityEvolution::DIST_HERITAGE))]);
-  if(ev.mayorScope != 0) {
+                                  Color(70, 210, 70, 140), Color(255, 220, 0, 140), Color(175, 95, 255, 140), Color(45, 205, 193, 155), Color(196, 147, 76, 155), Color(111, 224, 161, 155)};
+  if(ev.districtOutlines) for(const auto& d : ev.districts) outline(d.x0, d.y0, d.x1, d.y1, colors[std::clamp(d.type, 0, int(CityEvolution::DIST_RESIDENTIAL))]);
+  if(ev.districtOutlines && ev.mayorScope != 0) {
     int mx0, my0, mx1, my1; ev.mayorBounds(getWorld(), mx0, my0, mx1, my1);
     outline(mx0, my0, mx1 - 1, my1 - 1, Color(255, 70, 200, 150)); // the mayor's work area
   }

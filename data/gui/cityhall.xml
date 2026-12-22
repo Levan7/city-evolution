@@ -246,6 +246,13 @@
                   <text-caption color="#ffffff" font-size="17" halign="center" font-weight="bold">Delete selected district</text-caption>
                 </Button>
               </cell>
+              <cell row="9" col="2" halign="center" valign="center">
+                <Button name="DistToggleOutlines" width="320" height="34">
+                  <image src="images/readable/plate-320-normal.png" />
+                  <image-hover src="images/readable/plate-320-hover.png" />
+                  <text-caption color="#ffffff" font-size="17" halign="center" font-weight="bold">Hide district outlines</text-caption>
+                </Button>
+              </cell>
             </TableLayout>
           </Panel>
           <Panel name="PlanPage" resizable="yes">

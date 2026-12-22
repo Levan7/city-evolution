@@ -313,6 +313,31 @@ create_new_city(city_settings *city, int mapSize, int old_setup_ground,
       }
     }
   }
+  if(world.map.len() >= 150) {
+    const int length = world.map.len();
+    std::vector<MapPoint> rivers;
+    for(int y = 1; y < length-1; ++y)
+      for(int x = 1; x < length-1; ++x)
+        if(world.map({x,y})->is_river()) rivers.emplace_back(x,y);
+    const int banks = length >= 300 ? 2 : 1;
+    for(auto p : rivers)
+      for(int dy = -banks; dy <= banks; ++dy)
+        for(int dx = -banks; dx <= banks; ++dx)
+          if(std::abs(dx) + std::abs(dy) <= banks) {
+            MapPoint q(p.x+dx,p.y+dy);
+            if(world.map.is_visible(q)) set_river_tile(*world.map(q));
+          }
+    // A continuous, irregular coastal band with navigable water along
+    // the southern edge. Existing rivers/estuaries join it where they meet.
+    for(int x = 0; x < length; ++x) {
+      const double t = x / static_cast<double>(length-1);
+      const int depth = std::max(6, static_cast<int>(length *
+        (0.13 + 0.035 * std::sin(t*6.283185307 + 0.7) +
+         0.02 * std::sin(t*18.84955592))));
+      for(int y = length-depth; y < length; ++y)
+        set_river_tile(*world.map({x,y}));
+    }
+  }
   setup_land(world.map, global_aridity, city && city->without_trees);
   ore_reserve_setup(world.map);
 
@@ -981,6 +1006,31 @@ static void random_start(World& world, bool without_trees) {
 #ifdef DEBUG
     fprintf(stderr, "random village watchdog = %i\n", watchdog);
 #endif
+
+  if(!flag) {
+    // Wide rivers/coasts make a random 18x18 dry core harder to find.
+    // Use a bounded integral image to locate a legal starter site.
+    const int n = map.len(), stride = n+1;
+    std::vector<int> rivers(stride*stride,0);
+    for(int y=0;y<n;++y)
+      for(int x=0;x<n;++x)
+        rivers[(y+1)*stride+x+1] = (map({x,y})->is_river()?1:0)
+          + rivers[y*stride+x+1]+rivers[(y+1)*stride+x]-rivers[y*stride+x];
+    auto wet = [&](int left,int top,int right,int bottom) {
+      return rivers[bottom*stride+right]-rivers[top*stride+right]
+        -rivers[bottom*stride+left]+rivers[top*stride+left];
+    };
+    bool found = false;
+    for(int y=1;y<n-25 && !found;++y)
+      for(int x=1;x<n-25;++x)
+        if(!wet(x+4,y+4,x+22,y+22)) {
+          xx=x; yy=y; found=true; break;
+        }
+    if(!found) {
+      world.total_money = WorldSetup::emptyStartMoney;
+      return; // No suitable land; preserve the generated waterways.
+    }
+  }
 
   /*  Draw the start scene. */
   MapPoint p(xx, yy);

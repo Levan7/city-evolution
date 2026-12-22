@@ -4,6 +4,7 @@
 
 #include "world.hpp"
 #include "transport.hpp"
+#include "city_evolution.hpp"
 #include "modules/all_modules.hpp"
 
 #include <algorithm>
@@ -167,11 +168,35 @@ void distributeWarehouseFreight(World& world) {
         }
         transfer(*source,*warehouse,route,i,source->commodityCount[stuff]-reserve);
       }
+      if(stuff == STUFF_GOODS) {
+        // Collect only enough circulating transport stock to cover nearby
+        // immediate consumer shortages. Do not divert all rail inventory.
+        long long shortage = 0;
+        for(auto [buyer, route] : endpoints) {
+          (void)route;
+          if(!buyer->localTradeRule(stuff).take) continue;
+          shortage += std::max(0, CityEvolution::dailyNeed(*buyer, stuff) -
+            buyer->commodityCount[stuff]);
+        }
+        int missing = static_cast<int>(std::clamp<long long>(
+          shortage - warehouse->commodityCount[stuff], 0,
+          warehouse->localTradeRule(stuff).maxload));
+        for(const auto& [id, link] : network) {
+          if(missing <= 0) break;
+          if(link.distance > reach) continue;
+          const auto& rule = link.tile->localTradeRule(stuff);
+          const int reserve = rule.maxload / TRANSPORT_RATE;
+          const int before = warehouse->commodityCount[stuff];
+          transfer(*link.tile, *warehouse, id, i,
+            std::min(missing, link.tile->commodityCount[stuff] - reserve));
+          missing -= warehouse->commodityCount[stuff] - before;
+        }
+      }
       if(stuff == STUFF_GOODS || stuff == STUFF_STEEL) {
         auto priority = [stuff](const Construction& building) {
           const int group = building.constructionGroup->group;
           if(group == GROUP_PORT || isWarehouseGroup(group)) return 0;
-          const int daily = building.commodityMaxCons[stuff] / NUMOF_DAYS_IN_MONTH;
+          const int daily = CityEvolution::dailyNeed(building, stuff);
           return daily > 0 && building.commodityCount[stuff] < daily ? 2 : 1;
         };
         std::stable_sort(endpoints.begin(), endpoints.end(), [&](const auto& a, const auto& b) {
@@ -180,7 +205,9 @@ void distributeWarehouseFreight(World& world) {
       }
       for(auto [buyer,route] : endpoints) {
         const int group = buyer->constructionGroup->group;
-        if(GROUP_IS_RESIDENCE(group)) continue;
+        if(GROUP_IS_RESIDENCE(group) &&
+           (stuff != STUFF_GOODS || CityEvolution::dailyNeed(*buyer, stuff) <= 0))
+          continue;
         const auto& demand = buyer->localTradeRule(stuff);
         if(isWarehouseGroup(group)) {
           const int surplus = warehouse->commodityCount[stuff] - warehouse->localTradeRule(stuff).maxload/2;
@@ -198,7 +225,9 @@ void distributeWarehouseFreight(World& world) {
         if(group == GROUP_MARKET && stuff == STUFF_FOOD &&
            buyer->commodityCount[STUFF_LABOR] < static_cast<Market*>(buyer)->labor) continue;
         if(demand.take) warehouse->freightHasBuyer = true;
-        const int target = group==GROUP_MARKET ? demand.maxload/4 : demand.maxload/2;
+        const int target = stuff == STUFF_GOODS && GROUP_IS_RESIDENCE(group)
+          ? std::min(demand.maxload, 3 * CityEvolution::dailyNeed(*buyer, stuff))
+          : group==GROUP_MARKET ? demand.maxload/4 : demand.maxload/2;
         transfer(*warehouse,*buyer,route,i,target-buyer->commodityCount[stuff]);
       }
     }

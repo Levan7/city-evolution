@@ -1,5 +1,15 @@
 # Changelog
 
+## City Evolution — Preview 35
+
+### History, politics & coastal cities
+
+- Gothic homes, a Gothic-to-modern city hall and glass-domed Parliament with citizen demands, demonstrations, unrest fires and restoration after suppression.
+- Residential districts reward clean, supplied homes with higher desirability and guide mayor housing placement. Hide or show district and mayor outlines, with the preference stored in city saves.
+- Schools consume 30 goods and universities 150 per teaching day. Goods Ready measures consumer stock against one essential purchase or operating batch, avoiding misleading transport-storage percentages. Warehouses prioritize immediate goods shortages, including occupied homes.
+- Natural maps of 150×150 and above generate a navigable coast and wider rivers; the intentionally flat barren sandbox and existing saves are preserved.
+- New art participates in existing snow, cloud tint and night lighting.
+
 ## City Evolution — Preview 34
 
 ### Hotfix 3

@@ -26,7 +26,14 @@
 
 /******* Buildings // GROUPS ************/
 
-#define NUM_OF_GROUPS   106
+#define NUM_OF_GROUPS   109
+#define GROUP_GOTHIC_HOME 106
+#define GROUP_CITY_HALL 107
+#define GROUP_PARLIAMENT 108
+
+constexpr bool isCivicLandmarkGroup(int group) {
+  return group == GROUP_CITY_HALL || group == GROUP_PARLIAMENT;
+}
 #define GROUP_CINEMA 105
 #define GROUP_DACHA 101
 #define GROUP_VILLA 102
@@ -138,7 +145,7 @@ constexpr bool isWarehouseGroup(int group) {
 #define GROUP_RIVER (GROUP_WATER)
 
 #define GROUP_IS_RESIDENCE(group) \
-            (((group >= 64) && (group <=66)) || ((group)>=GROUP_DACHA && (group)<=GROUP_RESIDENTIAL_TOWER) || (group == GROUP_RESIDENCE_LL) || \
+            (((group) == GROUP_GOTHIC_HOME) || ((group >= 64) && (group <=66)) || ((group)>=GROUP_DACHA && (group)<=GROUP_RESIDENTIAL_TOWER) || (group == GROUP_RESIDENCE_LL) || \
              (group == GROUP_RESIDENCE_ML) || \
              (group == GROUP_RESIDENCE_HL) || \
              (group == GROUP_RESIDENCE_LH) || \

@@ -3,6 +3,10 @@
 #include "lincity/world.hpp"
 #include "lincity-ng/Mps.hpp"
 #include <algorithm>
+#include "lincity/resources.hpp"
+#include "util/xmlutil.hpp"
+#include <libxml++/parsers/textreader.h>
+#include <libxml/xmlwriter.h>
 CivicBuildingGroup policeGroup("Police station",63,2,8000),glassOfficeGroup("Cyan glass offices",67,3,85000),bronzeOfficeGroup("Charcoal / bronze offices",68,3,85000),decoOfficeGroup("Art Deco offices",69,3,85000);
 ResidenceConstructionGroup ivoryTowerGroup("Ivory / blue apartments","Ivory / blue apartments",true,64,3,cyan(24),0,1000,50,60000,MAX_TECH_LEVEL*60/100,0),brickTowerGroup("Red brick apartments","Red brick apartments",true,65,3,cyan(24),0,1000,50,60000,MAX_TECH_LEVEL*60/100,0),sandTowerGroup("Sand / green apartments","Sand / green apartments",true,66,3,cyan(24),0,1000,50,60000,MAX_TECH_LEVEL*60/100,0);
 CivicBuildingGroup::CivicBuildingGroup(const std::string& name,int group,int size,int cost):ConstructionGroup(name,name,true,group,size,blue(24),0,1000,50,cost,group==63?0:MAX_TECH_LEVEL*60/100,0){
@@ -27,3 +31,126 @@ void CivicBuilding::update(){
  if(world.total_time%NUMOF_DAYS_IN_MONTH==NUMOF_DAYS_IN_MONTH-1)reset_prod_counters();
 }
 void CivicBuilding::report(Mps& m,bool production)const{m.add_s(constructionGroup->name);if(constructionGroup->group==63){m.add_s("4 labor + 1 goods/day; $4/day");int out=0;for(auto& u:world.civic.units)if(u.home==point.y*world.map.len()+point.x)++out;m.add_sfp("Crews responding",out);}else m.add_s(std::string("Goods L")+std::to_string(1+development)+"  Land "+std::to_string(world.evolution.valueAt(point)));list_commodities(m,production);}
+
+
+// The hall is one persistent site with two historically appropriate models.
+// Keeping its group and footprint stable also keeps saved incidents valid.
+CivicLandmarkGroup cityHallGroup("City hall", GROUP_CITY_HALL, 15000, 0);
+CivicLandmarkGroup parliamentGroup("Parliament", GROUP_PARLIAMENT, 65000, MAX_TECH_LEVEL*60/100);
+
+CivicLandmarkGroup::CivicLandmarkGroup(const std::string& name, int group, int cost, int tech)
+  : ConstructionGroup(name,name,true,group,4,blue(24),0,cost/10,20,cost,tech,0) {}
+
+bool CivicLandmarkGroup::can_build(const World& w, Message::ptr& message) const {
+  if(!ConstructionGroup::can_build(w,message)) return false;
+  if(w.stats.groupCount[group]) {
+    message = CityRequirementMessage::create("Only one of this civic landmark may be built in a city.");
+    return false;
+  }
+  return true;
+}
+
+Construction* CivicLandmarkGroup::createConstruction(World& w) {
+  return new CivicLandmark(w,this);
+}
+
+CivicLandmark::CivicLandmark(World& w, ConstructionGroup* g) : Construction(w) {
+  constructionGroup=g;
+  initialize_commodities();
+  modern=w.tech_level>=MAX_TECH_LEVEL/4;
+}
+
+bool CivicLandmark::protesting() const {
+  return !ruined && protestUntil > world.total_time &&
+    !world.civic.burningAt(point.y*world.map.len()+point.x);
+}
+
+void CivicLandmark::update() {
+  if(ruined) {
+    // Simulation suspends updates while the incident is active. A crew must
+    // extinguish the fire before the restoration countdown can begin.
+    if(!rebuildDays) rebuildDays=30;
+    if(--rebuildDays==0) {
+      ruined=false;
+      modern=world.tech_level>=MAX_TECH_LEVEL/4;
+      world.evolution.headline(constructionGroup->name+" rebuilt after the fire.");
+    }
+    return;
+  }
+  if(constructionGroup->group==GROUP_CITY_HALL && !modern &&
+     world.tech_level>=MAX_TECH_LEVEL/4) {
+    modern=true;
+    world.evolution.headline("The historic city hall has been replaced by a modern civic building.");
+  }
+  if(world.total_time%NUMOF_DAYS_IN_MONTH != 0 || protesting() ||
+     world.stats.population.housed_m.stat<=0) return;
+  const int approval=world.evolution.approval;
+  // Even satisfied cities occasionally hold peaceful demonstrations.
+  const unsigned chance=approval<20?60:approval<40?35:approval<65?12:4;
+  if(world.civic.random()%100 >= chance) return;
+  protestUntil=world.total_time+20+static_cast<int>(world.civic.random()%21);
+  world.evolution.headline("Citizens are demonstrating at "+constructionGroup->name+". Query it to read their demands.");
+  if(approval<20 && world.civic.random()%100<15) {
+    if(world.civic.beginFire(world,*this))
+      world.evolution.headline("Severe unrest: a civic landmark is burning.");
+  }
+}
+
+void CivicLandmark::torch() {
+  const int id=point.y*world.map.len()+point.x;
+  if(world.civic.forceBurn!=id) {
+    world.civic.beginFire(world,*this);
+    return;
+  }
+  if(!ruined) {
+    ruined=true;
+    protestUntil=0;
+    rebuildDays=0;
+    world.evolution.headline(constructionGroup->name+" ruined. Fire crews must extinguish the fire before rebuilding.");
+  }
+}
+
+void CivicLandmark::animate(unsigned long) {
+  const char* key=ruined?"FireWasteLand":
+    constructionGroup->group==GROUP_PARLIAMENT?"ModernParliament":
+    modern?"ModernCityHall":"GothicCityHall";
+  const auto group=ResourceGroup::resMap.find(key);
+  if(group!=ResourceGroup::resMap.end() && group->second &&
+     !group->second->graphicsInfoVector.empty()) {
+    frameIt->resourceGroup=group->second;
+    frameIt->frame=ruined?static_cast<int>(group->second->graphicsInfoVector.size())-1:0;
+  }
+}
+
+void CivicLandmark::report(Mps& m,bool) const {
+  m.add_s(constructionGroup->group==GROUP_CITY_HALL ?
+    (modern?"Modern city hall":"Gothic city hall"):"Parliament");
+  m.add_sd("Public approval %",world.evolution.approval);
+  const bool burning=world.civic.burningAt(point.y*world.map.len()+point.x);
+  if(burning) m.add_s(ruined?"Ruined - awaiting fire crews":"Fire - crews needed");
+  else if(ruined) m.add_sd("Rebuilding: days left",rebuildDays?rebuildDays:30);
+  else m.add_s(protesting()?"Public demonstration":"Public square is quiet");
+  m.add_s("Citizens' priorities:");
+  const auto advice=world.evolution.advise(world);
+  if(advice.empty()) m.add_s("Maintain city services");
+  else for(size_t i=0;i<std::min<size_t>(3,advice.size());++i)
+    m.add_s(advice[i].title);
+}
+
+void CivicLandmark::save(xmlTextWriterPtr writer) const {
+  xmlTextWriterWriteElement(writer,(xmlStr)"landmark_ruined",xmlFormat<int>(ruined));
+  xmlTextWriterWriteElement(writer,(xmlStr)"landmark_modern",xmlFormat<int>(modern));
+  xmlTextWriterWriteElement(writer,(xmlStr)"landmark_protest_until",xmlFormat<int>(protestUntil));
+  xmlTextWriterWriteElement(writer,(xmlStr)"landmark_rebuild_days",xmlFormat<int>(rebuildDays));
+  Construction::save(writer);
+}
+
+bool CivicLandmark::loadMember(xmlpp::TextReader& reader,unsigned int version) {
+  const auto name=reader.get_name();
+  if(name=="landmark_ruined") ruined=xmlParse<int>(reader.read_inner_xml())!=0;
+  else if(name=="landmark_modern") modern=xmlParse<int>(reader.read_inner_xml())!=0;
+  else if(name=="landmark_protest_until") protestUntil=std::max(0,xmlParse<int>(reader.read_inner_xml()));
+  else if(name=="landmark_rebuild_days") rebuildDays=std::clamp(xmlParse<int>(reader.read_inner_xml()),0,30);
+  else return Construction::loadMember(reader,version);
+  return true;
+}

@@ -39,6 +39,19 @@ int CityEvolution::dailyNeed(const Construction& c, int item) {
   return c.commodityMaxCons[item]/NUMOF_DAYS_IN_MONTH;
 }
 
+int CityEvolution::goodsReadiness(const World& world) {
+  long long required = 0, ready = 0;
+  for(const auto* c : world.map.constructions) {
+    if(c->isDead() || world.civic.burningAt(c->point.y * world.map.len() + c->point.x))
+      continue;
+    const int need = dailyNeed(*c, STUFF_GOODS);
+    if(need <= 0 || !c->localTradeRule(STUFF_GOODS).take) continue;
+    required += need;
+    ready += std::clamp(c->commodityCount[STUFF_GOODS], 0, need);
+  }
+  return required ? static_cast<int>(ready * 1000 / required) : -1;
+}
+
 std::string CityEvolution::supplyBlock(const Construction& c) {
   if(auto plant = dynamic_cast<const RiverIndustry*>(&c)) {
     int drivers = 0;

@@ -60,6 +60,9 @@ void initializeModules() {
     ConstructionGroup::addConstructionGroup(&villaGroup);
     ConstructionGroup::addConstructionGroup(&luxuryHomeGroup);
     ConstructionGroup::addConstructionGroup(&residentialTowerGroup);
+    ConstructionGroup::addConstructionGroup(&gothicHomeGroup);
+    ConstructionGroup::addConstructionGroup(&cityHallGroup);
+    ConstructionGroup::addConstructionGroup(&parliamentGroup);
     ConstructionGroup::addConstructionGroup(&residenceLLConstructionGroup);
     ConstructionGroup::addConstructionGroup(&residenceMLConstructionGroup);
     ConstructionGroup::addConstructionGroup(&residenceHLConstructionGroup);
@@ -167,6 +170,10 @@ void initializeModules() {
     //ConstructionGroup::addResourceID("SubstationOn", &substation_G_ConstructionGroup);
     ConstructionGroup::addResourceID("Mill", &millConstructionGroup);
     ConstructionGroup::addResourceID("Farm", &organic_farmConstructionGroup);
+    ConstructionGroup::addResourceID("GothicHome", &gothicHomeGroup);
+    ConstructionGroup::addResourceID("GothicCityHall", &cityHallGroup);
+    ResourceGroup::ensure("ModernCityHall");
+    ConstructionGroup::addResourceID("ModernParliament", &parliamentGroup);
     ConstructionGroup::addResourceID("Dacha", &dachaGroup);
     ConstructionGroup::addResourceID("Villa", &villaGroup);
     ConstructionGroup::addResourceID("LuxuryHome", &luxuryHomeGroup);

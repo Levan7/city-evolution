@@ -133,6 +133,10 @@ ResidenceConstructionGroup residenceHHConstructionGroup(
 );
 
 
+ResidenceConstructionGroup gothicHomeGroup(
+  N_("Gothic home"), N_("Gothic homes"), true, GROUP_GOTHIC_HOME, 3, cyan(24), 0, 320, 45,
+  3200, 0, 0);
+
 ResidenceConstructionGroup dachaGroup(
   N_("Dacha"), N_("Dacha"), true, GROUP_DACHA, 3, cyan(24), 0, 400, 45,
   4000, MAX_TECH_LEVEL * 4 / 100, 0);
@@ -145,6 +149,15 @@ ResidenceConstructionGroup luxuryHomeGroup(
 ResidenceConstructionGroup residentialTowerGroup(
   N_("Residential skyscraper"), N_("Residential skyscraper"), true, GROUP_RESIDENTIAL_TOWER, 3, cyan(24), 0, 7900, 45,
   79000, MAX_TECH_LEVEL * 62 / 100, 0);
+
+bool ResidenceConstructionGroup::can_build(const World& world, Message::ptr& message) const {
+  if(!ConstructionGroup::can_build(world,message)) return false;
+  if(group == GROUP_GOTHIC_HOME && world.tech_level >= MAX_TECH_LEVEL / 4) {
+    message = CityRequirementMessage::create("The Gothic building era has ended. Existing historic homes remain.");
+    return false;
+  }
+  return true;
+}
 
 Construction *ResidenceConstructionGroup::createConstruction(World& world) {
   return new Residence(world, this);
@@ -436,6 +449,12 @@ void Residence::update()
       }
       if(nearbyJobs) good += 20;
     }
+    // District designation rewards a real, livable settlement rather than
+    // spawning residents in an empty or starving neighbourhood.
+    if(world.evolution.isDistrict(point,CityEvolution::DIST_RESIDENTIAL) &&
+       world.map(point)->pollution < 100 &&
+       commodityCount[STUFF_FOOD] > 0 && commodityCount[STUFF_WATER] > 0)
+      good += 12;
     const int appeal = (world.evolution.valueAt(point)-50)/6;
     good += std::max(0,appeal);
     bad += std::max(0,-appeal);

@@ -14,6 +14,7 @@ const char* CityEvolution::districtTypeName(int type) {
     case DIST_UNIVERSITY: return "University";
     case DIST_GENTRIFY: return "Gentrify";
     case DIST_HERITAGE: return "Historic";
+    case DIST_RESIDENTIAL: return "Residential";
   }
   return "Unknown";
 }
@@ -39,7 +40,7 @@ static std::string cleanName(std::string name) {
 }
 
 bool CityEvolution::addDistrict(World& w, int type, int x0, int y0, int x1, int y1, std::string name) {
-  if(type < DIST_INDUSTRIAL || type > DIST_HERITAGE || int(districts.size()) >= MAX_DISTRICTS) return false;
+  if(type < DIST_INDUSTRIAL || type > DIST_RESIDENTIAL || int(districts.size()) >= MAX_DISTRICTS) return false;
   const int len = w.map.len();
   if(x0 > x1) std::swap(x0, x1);
   if(y0 > y1) std::swap(y0, y1);
@@ -69,7 +70,7 @@ void CityEvolution::renameDistrict(int i, std::string name) {
 }
 
 void CityEvolution::retypeDistrict(World& w, int i, int type) {
-  if(i < 0 || i >= int(districts.size()) || type < DIST_INDUSTRIAL || type > DIST_HERITAGE) return;
+  if(i < 0 || i >= int(districts.size()) || type < DIST_INDUSTRIAL || type > DIST_RESIDENTIAL) return;
   districts[i].type = type; updateDistricts(w);
 }
 
@@ -125,6 +126,8 @@ std::string CityEvolution::describeDistrict(int i) const {
   std::string t = d.name + " (" + districtTypeName(d.type) + ", " + std::to_string(d.x1 - d.x0 + 1) + "x" + std::to_string(d.y1 - d.y0 + 1) + " tiles): ";
   if(i >= int(districtStats.size())) return t + "not yet measured";
   const DistrictStats& s = districtStats[i];
+  if(d.type == DIST_RESIDENTIAL)
+    return t + std::to_string(s.homes) + " homes. Supplied homes on clean land gain desirability; the mayor prefers this zone for housing.";
   if(d.type == DIST_GENTRIFY)
     return t + "Eligible properties upgrade sooner. Find proposals for idle factories in the Property view.";
   if(d.type == DIST_HERITAGE)

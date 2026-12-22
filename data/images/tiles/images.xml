@@ -561,4 +561,8 @@
   <group><resourceID name="LuxuryHome"/><image file="luxuryhome.png" x="192" y="266"/></group>
   <group><resourceID name="ResidentialTower"/><image file="residentialtower.png" x="192" y="288"/></group>
   <group><resourceID name="Cinema"/><image file="cinema.png" x="128" y="168"/></group>
+  <group><resourceID name="GothicHome"/><image file="gothic-home.png" x="192" y="335"/></group>
+  <group><resourceID name="GothicCityHall"/><image file="gothic-city-hall.png" x="256" y="493"/></group>
+  <group><resourceID name="ModernCityHall"/><image file="modern-city-hall.png" x="256" y="397"/></group>
+  <group><resourceID name="ModernParliament"/><image file="parliament.png" x="256" y="395"/></group>
 </resources>

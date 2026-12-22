@@ -4,8 +4,9 @@
 	<p style="htitle">Goods</p>
 	<p style="hp">Goods are needed for most areas to work. People also like lots of them and are attracted to areas where you can get them.</p>
 	<p style="hp">Goods are taxed, so making lots will help your finances.</p>
-	<p style="hp">Goods are produced by Potteries, Blacksmiths, Mills and Light industry.</p>
+	<p style="hp">Goods are produced by potteries, blacksmiths, mills, sawmills, jewelry shops, light industry and other advanced businesses. In Preview 35 schools use 30 goods per teaching day and universities use 150.</p>
 
+  <p style="hp">Goods ready in the Statistics panel measures the share of one essential goods purchase or operating batch already stocked at consumers. It ignores storage on roads, railways and warehouses; 100% means the measured consumers have enough stock for their immediate requirement, not that all other inputs or long-term production are sufficient.</p>
   <p style="hsubtitle">See also:</p>
 	<li><a href="commodities">Commodities</a></li>
 	<li><a href="pottery">Potteries</a></li>

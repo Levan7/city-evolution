@@ -114,6 +114,7 @@ class World;
 
 inline int housingCapacity(int group) {
     switch(group) {
+      case GROUP_GOTHIC_HOME: return 80;
       case GROUP_DACHA: return 70;
       case GROUP_VILLA: return 90;
       case GROUP_LUXURY_HOME: return 355;
@@ -136,7 +137,7 @@ public:
         name, name_plural, no_credit, group, size, colour, cost_mul, bul_cost,
         fire_chance,   cost, tech, range
     ) {
-        if(group >= GROUP_DACHA && group <= GROUP_RESIDENTIAL_TOWER) {
+        if(housingCapacity(group)) {
           const int population = housingCapacity(group);
           commodityRuleCount[STUFF_LOVOLT].maxload = 20 * (POWER_RES_OVERHEAD + population * POWER_USE_PER_PERSON);
           commodityRuleCount[STUFF_WASTE].maxload = 6 * population;
@@ -210,8 +211,11 @@ public:
     }
     // overriding method that creates a residence
     virtual Construction *createConstruction(World& world);
+    using ConstructionGroup::can_build;
+    bool can_build(const World& world, Message::ptr& message) const override;
 };
 
+extern ResidenceConstructionGroup gothicHomeGroup;
 extern ResidenceConstructionGroup dachaGroup, villaGroup, luxuryHomeGroup, residentialTowerGroup;
 extern ResidenceConstructionGroup residenceLLConstructionGroup, residenceMLConstructionGroup, residenceHLConstructionGroup;
 extern ResidenceConstructionGroup residenceLHConstructionGroup, residenceMHConstructionGroup, residenceHHConstructionGroup;

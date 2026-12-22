@@ -230,7 +230,8 @@ void Game::showCityHall(bool mayor, const char* page) {
         getParagraph(*w,"DistList")->setText(all);
       }
       getParagraph(*w,"DistNaming")->setText((namingDistrict >= 0) ? "Name: " + namingBuffer + "_    (type, Enter = save, Esc = cancel)"
-        : "Map outlines: orange industrial, blue technology, green farming, yellow trade, purple university.");
+        : "Map outlines: residential mint green, historic gold, industrial orange, technology blue, farming green, trade yellow, university purple.");
+      getButton(*w,"DistToggleOutlines")->setCaptionText(e.districtOutlines?"Hide district outlines":"Show district outlines");
       getButton(*w,"DistNewType")->setCaptionText(std::string("New zone type: ") + CityEvolution::districtTypeName(newDistType));
     }
     auto advice=e.advise(*world);
@@ -259,7 +260,8 @@ void Game::showCityHall(bool mayor, const char* page) {
   if(page && pages) pages->switchComponent(page);
   for(auto entry : {std::pair<const char*,const char*>{"CouncilTab","CouncilPage"},{"DistrictsTab","DistrictsPage"},{"PlanTab","PlanPage"},{"WeatherTab","WeatherPage"},{"MayorTab","MayorPage"}})
     getButton(*w,entry.first)->clicked.connect([pages,entry](Button*) {pages->switchComponent(entry.second);});
-  getButton(*w,"DistNewType")->clicked.connect([this,refresh](Button*) {newDistType=newDistType%CityEvolution::DIST_HERITAGE+1;refresh();});
+  getButton(*w,"DistToggleOutlines")->clicked.connect([this,refresh](Button*) {world->evolution.districtOutlines=!world->evolution.districtOutlines;refresh();getGameView().setDirty();});
+  getButton(*w,"DistNewType")->clicked.connect([this,refresh](Button*) {newDistType=newDistType%CityEvolution::DIST_RESIDENTIAL+1;refresh();});
   getButton(*w,"DistNew")->clicked.connect([this,w](Button*) {
     if(namingDistrict != -1) finishNaming(true);
     windowmanager->removeWindow(w); hallPtr = nullptr;
@@ -401,6 +403,12 @@ void Game::cityLayers() {
       getGameView().chooseLayer(layer);
     });
   }
+  dialog.messageAddAction(world->evolution.districtOutlines
+      ? "Hide district outlines" : "Show district outlines",[this] {
+    world->evolution.districtOutlines=!world->evolution.districtOutlines;
+    getGameView().setDirty();
+    closeHallForMap();
+  });
   dialog.build();
 }
 

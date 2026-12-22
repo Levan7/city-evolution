@@ -90,8 +90,9 @@ struct CityEvolution {
   //   Industrial: 2+ factories inside -> they run 20% faster (helps while staff are short).
   //   Technology: a campus with a school or university in the same district runs 20% faster.
   //   University: schools and universities inside train 25% more people.
+  //   Residential: supplied homes on clean land gain a modest desirability bonus.
   //   Farming / Trade: no speed effect yet; advisors check storage, roads and ports.
-  enum DistrictType { DIST_INDUSTRIAL = 1, DIST_TECH = 2, DIST_FARMING = 3, DIST_TRADE = 4, DIST_UNIVERSITY = 5, DIST_GENTRIFY = 6, DIST_HERITAGE = 7 };
+  enum DistrictType { DIST_INDUSTRIAL = 1, DIST_TECH = 2, DIST_FARMING = 3, DIST_TRADE = 4, DIST_UNIVERSITY = 5, DIST_GENTRIFY = 6, DIST_HERITAGE = 7, DIST_RESIDENTIAL = 8 };
   static constexpr int MAX_DISTRICTS = 12, DISTRICT_CLUSTER_BONUS = 200 /*per mille*/, UNIVERSITY_DISTRICT_TRAINING = 125 /*percent*/;
   struct District { int type = 0, x0 = 0, y0 = 0, x1 = 0, y1 = 0; std::string name; };
   struct DistrictStats {
@@ -169,6 +170,7 @@ struct CityEvolution {
   int poweredHomes = 0, homes = 0, amenities = 0;
   int operatingBusinesses = 0, newJobs = 0;
   bool pedestrians = true;
+  bool districtOutlines = true;
   int mayorMode = 0; // advice only, district manager, city manager
   int mayorBudget = 10000, mayorSpent = 0, mayorYear = -1;
   int districtX = 0, districtY = 0, mayorProjects = 0;
@@ -202,6 +204,9 @@ struct CityEvolution {
   static const char* seasonName(int index);
   static int harvestPercent(int days);
   static int dailyNeed(const Construction& c, int item);
+  // Thousandths of one essential goods purchase/operating batch held by
+  // actual consumers. Stock sitting in transport or export stores is not supply.
+  static int goodsReadiness(const World& world);
   static bool develops(int group);
   static std::string supplyBlock(const Construction& c);
   int valueAt(MapPoint p) const;

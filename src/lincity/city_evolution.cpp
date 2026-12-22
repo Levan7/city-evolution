@@ -463,6 +463,10 @@ std::vector<Advice> CityEvolution::advise(World& w) const {
   for(size_t i = 0; i < districts.size() && i < districtStats.size(); ++i) {
     const District& d = districts[i]; const DistrictStats& s = districtStats[i];
     if(d.type == DIST_GENTRIFY || d.type == DIST_HERITAGE) continue;
+    if(d.type == DIST_RESIDENTIAL) {
+      if(!s.homes) add(0,"Residential district needs housing",d.name+" has no homes yet. Build homes and connect food, water and jobs.");
+      continue;
+    }
     const std::string who = d.name + " (" + districtTypeName(d.type) + " district)";
     if(!s.buildings) { add(0, "Empty district", who + " has no " + std::string(districtTypeName(d.type)) + " buildings yet."); continue; }
     if(s.buildings >= 3 && s.fit < 50 && s.bestType && s.bestType != d.type)
