@@ -4,6 +4,7 @@ import argparse
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -88,12 +89,21 @@ def main():
                 for key in ("LINCITYNG_CONFIG_FILE", "LINCITYNG_USER_DATA_DIR"):
                     env.pop(key, None)
                 paths = []
-            with (output / "launch.log").open("w") as log:
-                subprocess.run([
-                    str(args.executable.resolve()), "--sdl", "--window", "--mute",
-                    "--size", dimensions, "--app-data", str(args.data.resolve()),
-                    *paths,
-                ], env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
+            log_path = output / "launch.log"
+            try:
+                with log_path.open("w") as log:
+                    subprocess.run([
+                        str(args.executable.resolve()), "--sdl", "--window", "--mute",
+                        "--size", dimensions, "--app-data", str(args.data.resolve()),
+                        *paths,
+                    ], env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                # Retain the complete artifact and expose the actual native
+                # exception/diagnostics in the Actions log, not just SIGABRT.
+                print(f"--- {dimensions} native UI launch log (tail) ---", file=sys.stderr)
+                print("\n".join(log_path.read_text(errors="replace").splitlines()[-120:]),
+                      file=sys.stderr, flush=True)
+                raise
             if not paths:
                 if not list((user / "config" / "nested").glob("*.conf")):
                     failures.append(f"{dimensions} config file not created on first run")

@@ -272,8 +272,19 @@ void Game::captureUi(const std::filesystem::path& directory) {
   gui->draw(*painter);
   saveUiScreenshot(directory / "port-info.png");
 
-  announcedBuildings.erase(GROUP_COALMINE);
+  // The fixture began at maximum technology, when Gothic homes are
+  // deliberately unavailable. Lowering tech makes them available for the
+  // first time in this fixture. Test that era gate separately so its
+  // legitimate unlock notice cannot be mistaken for a coal-mine notice.
+  auto* gothicHome = getCheckButton(*gui, "BuildGothicHome");
+  if(gothicHome->isEnabled())
+    throw std::runtime_error("Gothic housing remained available at maximum technology");
   world->tech_level = coalmineConstructionGroup.tech - 1;
+  buttonpanel->updateTech();
+  if(!gothicHome->isEnabled())
+    throw std::runtime_error("Gothic housing was unavailable during its historic era");
+  announcedBuildings.insert(GROUP_GOTHIC_HOME);
+  announcedBuildings.erase(GROUP_COALMINE);
   updateTech();
   if(windowmanager->hasOpenWindows())
     throw std::runtime_error("Coal mine was announced before its unlock");
@@ -286,6 +297,9 @@ void Game::captureUi(const std::filesystem::path& directory) {
   if(windowmanager->hasOpenWindows())
     throw std::runtime_error("An already announced building unlocked twice");
   world->tech_level = MAX_TECH_LEVEL;
+  buttonpanel->updateTech();
+  if(gothicHome->isEnabled())
+    throw std::runtime_error("Gothic housing did not retire when technology advanced");
 
   gameview->show({16,34});
   for(int i = 0; i < 5; ++i)
