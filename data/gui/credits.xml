@@ -8,10 +8,28 @@
     <DefineStyle name="license" color="#dfedf7" margin-top="5" font-size="20" margin-left="50" margin-right="50" margin-bottom="5"/>
     <DefineStyle name="button" color="#dfedf7" font-size="30" margin-left="20" margin-right="20"/>
     <Image src="images/evolution/settings-bg.png" resizable="yes"/>
-    <TableLayout rows="2" cols="1">
-        <rowsize row="2" relative=".1"/>
-        <cell row="1" col="1" valign="top" halign="left">
-            <ScrollView name="CreditsHelpScrollView">
+    <TableLayout rows="3" cols="1">
+        <rowsize row="1" fixed="58"/>
+        <rowsize row="3" fixed="58"/>
+        <cell row="1" col="1" halign="center" valign="center">
+            <TableLayout rows="1" cols="2">
+                <colsize col="1" fixed="240"/>
+                <colsize col="2" fixed="240"/>
+                <cell row="1" col="1" halign="center" valign="center"><Button name="AboutCreditsButton" width="220" height="38">
+                    <image src="images/readable/plate-320-normal.png" resizable="yes"/>
+                    <image-hover src="images/readable/plate-320-hover.png" resizable="yes"/>
+                    <text-caption color="#ffffff" font-size="17" font-weight="bold" halign="center">City Evolution</text-caption>
+                </Button></cell>
+                <cell row="1" col="2" halign="center" valign="center"><Button name="UpstreamCreditsButton" width="220" height="38">
+                    <image src="images/readable/plate-320-normal.png" resizable="yes"/>
+                    <image-hover src="images/readable/plate-320-hover.png" resizable="yes"/>
+                    <text-caption color="#ffffff" font-size="17" font-weight="bold" halign="center">Upstream credits</text-caption>
+                </Button></cell>
+            </TableLayout>
+        </cell>
+        <cell row="2" col="1">
+            <SwitchComponent name="CreditsPages">
+            <ScrollView name="AboutPage">
             <scrollbar width="20">
                     <button1>
                             <image src="images/gui/buttons/round/button-round-20.png"/>
@@ -35,14 +53,38 @@
                 <Import src="gui/creditslist.xml"/>
             </contents>
             </ScrollView>
+            <ScrollView name="UpstreamPage">
+            <scrollbar width="20">
+                    <button1>
+                            <image src="images/gui/buttons/round/button-round-20.png"/>
+                            <image-hover src="images/gui/buttons/round/button-round-hover-20.png"/>
+                            <image-clicked src="images/gui/buttons/round/button-round-checked-20.png"/>
+                            <image-caption src="images/gui/scrollbar/arrow_up.png"/>
+                    </button1>
+                    <button2>
+                            <image src="images/gui/buttons/round/button-round-20.png"/>
+                            <image-hover src="images/gui/buttons/round/button-round-hover-20.png"/>
+                            <image-clicked src="images/gui/buttons/round/button-round-checked-20.png"/>
+                            <image-caption src="images/gui/scrollbar/arrow_down.png"/>
+                    </button2>
+                    <scroller>
+                            <image src="images/gui/buttons/round/button-round-20.png"/>
+                            <image-hover src="images/gui/buttons/round/button-round-hover-20.png"/>
+                            <image-clicked src="images/gui/buttons/round/button-round-checked-20.png"/>
+                    </scroller>
+            </scrollbar>
+            <contents>
+                <Import src="gui/upstreamcredits.xml"/>
+            </contents>
+            </ScrollView>
+            </SwitchComponent>
         </cell>
-        <cell row="2" col="1" halign="center">
-            <Button name="BackButton">
-                <text-caption style="button" translatable="yes" halign="center">Back</text-caption>
-                <image src="images/mainmenu/buttons/back.png"/>
-                <image-hover src="images/mainmenu/buttons/back-hover.png"/>
-                <image-clicked src="images/mainmenu/buttons/back-clicked.png"/>
-            </Button>
+        <cell row="3" col="1" halign="center" valign="center">
+            <Button name="BackButton" width="220" height="38">
+                    <image src="images/readable/plate-320-normal.png" resizable="yes"/>
+                    <image-hover src="images/readable/plate-320-hover.png" resizable="yes"/>
+                    <text-caption color="#ffffff" font-size="17" font-weight="bold" halign="center">Back</text-caption>
+                </Button>
         </cell>
     </TableLayout>
 </Panel>

@@ -172,7 +172,14 @@ def main():
                 else:
                     with Image.open(reference) as baseline:
                         expected = baseline.convert("RGB")
-                    if name == "homes-drawer":
+                    if name == "options":
+                        # The music track title is intentionally dynamic. Mask only
+                        # the existing title's text rectangle, preserving both
+                        # track navigation buttons and all other settings.
+                        cell = (186, 239, 500, 266) if width == 1280 else (246, 365, 550, 392)
+                        expected.paste(actual.crop(cell), cell)
+                        matched = compare(expected, actual)
+                    elif name == "homes-drawer":
                         # Preview 35 adds exactly one card to the previously empty
                         # fifth-row middle cell. Preserve every other pixel region.
                         # Its real sprite/button is separately validated by the asset

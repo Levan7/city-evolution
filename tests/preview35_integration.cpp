@@ -38,13 +38,14 @@ int main() {
     require(!parliamentGroup.can_build(*w),"Parliament technology gate");
     w->tech_level=MAX_TECH_LEVEL/4;
     hall->update();
-    require(hall->modern && !gothicHomeGroup.can_build(*w),"historical era transition");
+    require(!hall->modern && !gothicHomeGroup.can_build(*w),"historic hall preserved during era transition");
     require(home->constructionGroup->group==GROUP_GOTHIC_HOME,"existing heritage home preserved");
     w->tech_level=MAX_TECH_LEVEL*60/100;
     w->buildConstruction(parliamentGroup,{40,40});
     auto* parliament=dynamic_cast<CivicLandmark*>(w->map({40,40})->construction);
     require(parliament && !parliamentGroup.can_build(*w),"Parliament unique limit");
     hall->torch();
+    hall->unrestFire=true; // simulate an unrest-caused fire
     const int id=30*w->map.len()+30;
     require(w->civic.burningAt(id),"real civic fire incident");
     w->civic.forceBurn=id;

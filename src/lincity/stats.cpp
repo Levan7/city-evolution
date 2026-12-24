@@ -110,6 +110,8 @@ Stats::yearly() {
   income.export_tax.finalize();
   income.transit_fares.finalize();
   income.service_revenue.finalize();
+  income.bank_interest.finalize();
+  income.recovered_funds.finalize();
 
   expenses.construction.finalize();
   expenses.coalSurvey.finalize();
@@ -125,6 +127,9 @@ Stats::yearly() {
   expenses.school.finalize();
   expenses.church.finalize();
   expenses.police.finalize();
+  expenses.courts.finalize();
+  expenses.corruption.finalize();
+  expenses.bank_losses.finalize();
   expenses.firestation.finalize();
   expenses.cricket.finalize();
   expenses.interest.finalize();

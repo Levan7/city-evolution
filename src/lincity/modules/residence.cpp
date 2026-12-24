@@ -229,6 +229,8 @@ Residence::~Residence() {
 void Residence::update()
 {
     int bad = 35, good = 30;
+    bad += world.civic.defaultRate/3;
+    good += world.civic.justiceCoverage/20;
     const int neighborhood = world.evolution.valueAt(point) - 50;
     good += std::max(0,neighborhood) / 2;
     bad += std::max(0,-neighborhood) / 2;

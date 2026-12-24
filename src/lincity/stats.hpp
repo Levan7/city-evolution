@@ -105,6 +105,8 @@ public:
     Stat<int> export_tax;
     Stat<int> transit_fares;
     Stat<int> service_revenue;
+    Stat<int> bank_interest;
+    Stat<int> recovered_funds;
   } income;
 
   struct {
@@ -121,6 +123,9 @@ public:
     Stat<int> rockets;
     Stat<int> school;
     Stat<int> police;
+    Stat<int> courts;
+    Stat<int> corruption;
+    Stat<int> bank_losses;
     Stat<int> church;
     Stat<int> firestation;
     Stat<int> cricket;

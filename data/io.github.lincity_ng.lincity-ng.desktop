@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Version=1.5
-Name=LinCity-NG
+Name=City Evolution
 GenericName=City Simulation Game
 GenericName[de]=Stadtsimulationsspiel
 GenericName[fr]=Jeu de simulation de ville
@@ -9,7 +9,7 @@ GenericName[gd]=Geama samhlachadh baile
 GenericName[it]=Gioco di Simulazione di Città
 GenericName[ru]=Градостроительный симулятор
 GenericName[tr]=Şehir Simulasyon Oyunu
-Comment=Plan and build a city and take care of transport, economics, electricity and others.
+Comment=Build a living city. Manage industry, transport, public services and politics.
 Comment[de]=Plane und baue eine Stadt und kümmere dich um das Verkehrswesen, die Wirtschaft, Elektrizität und mehr.
 Comment[fr]=Planifier et construire une ville, s’occuper des transports, de l’économie, de l’électricité et autres.
 Comment[gd]=Planaig is tog baile agus stiùirich an còmhdhail, an eaconamaidh, na seirbheisean dealain is a bharrachd.

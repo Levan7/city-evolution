@@ -4,11 +4,11 @@
 #include <map>
 #include <string>
 #include <vector>
-class World; class Construction;
+class World; class Construction; class MapPoint;
 struct CivicServices {
  enum Service { EDUCATION, HEALTH, FIRE, POLICE };
  enum Kind { FIRE_CALL, MEDICAL_CALL, CRIME_CALL, ZOMBIE_CALL };
- struct Incident { int id,kind,target,severity,age; };
+ struct Incident { int id,kind,target,severity,age; int stolen=0; };
  struct Unit { int kind,home,call,step=0,credit=0,working=0; bool returning=false; std::vector<int> path; };
  std::array<int,4> budget{100,100,100,100};
  bool autoBudget=false,autoTax=false,zombiesEnabled=true,zombieNoticePending=false;
@@ -17,6 +17,15 @@ struct CivicServices {
  void adjustFunding(const World&, bool immediate);
  long long laborTaxBase(const World&) const;
  int taxCeiling=15,reserve=25000,education=0,crime=0,sickTotal=0,exposureMonths=0,zombieCooldown=0,nextId=1,resolved=0,forceBurn=-1;
+ int justiceCoverage=0, bankRate=5, defaultRate=0;
+ int crimeReports=0, theftsSolved=0, corruptionMonths=0, missingFunds=0;
+ int lastBankNet=0;
+ bool corruptionNoticePending=false;
+ int policeProtection(const World&,MapPoint) const;
+ static int protestFireRisk(int approval,int protection);
+ std::string neighborhood(const World&,int target) const;
+ bool reportTheft(World&,int target);
+ void lawAndFinance(World&,int population,int unemployed,int courts,int banks,int stations);
  unsigned rng=728391;
  std::map<int,int> sick; std::vector<Incident> incidents; std::vector<Unit> units; std::string pendingLoad;
  bool funded(int s,int day,int seed) const;

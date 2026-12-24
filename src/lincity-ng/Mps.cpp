@@ -490,7 +490,7 @@ MpsFinance::refreshCashFlow() {
   add_ss(N_("Exports / fares"), num_to_ansi(-amt));
   cashflow -= amt;
 
-  amt = stats.income.service_revenue;
+  amt = stats.income.service_revenue + stats.income.bank_interest + stats.income.recovered_funds;
   add_ss(N_("Service revenue"), num_to_ansi(-amt));
   cashflow -= amt;
 
@@ -516,7 +516,7 @@ MpsFinance::refreshCashFlow() {
     + stats.expenses.rockets
     + stats.expenses.school
     + stats.expenses.church
-    + stats.expenses.police
+    + stats.expenses.police + stats.expenses.courts + stats.expenses.corruption + stats.expenses.bank_losses
     + stats.expenses.firestation
     + stats.expenses.cricket
     + stats.expenses.interest;
@@ -541,7 +541,7 @@ MpsFinance::refreshCosts() {
   add_ss(N_("Windmill"), num_to_ansi(stats.expenses.windmill));
   add_ss(N_("Hospital"), num_to_ansi(stats.expenses.health));
   add_ss(N_("Rockets") , num_to_ansi(stats.expenses.rockets));
-  add_ss(N_("Fire / Police"), num_to_ansi(stats.expenses.firestation+stats.expenses.police));
+  add_ss(N_("Fire / Police"), num_to_ansi(stats.expenses.firestation+stats.expenses.police+stats.expenses.courts));
   add_ss(N_("Sport")   , num_to_ansi(stats.expenses.cricket));
   add_ss(N_("Recycle") , num_to_ansi(stats.expenses.recycle));
 }

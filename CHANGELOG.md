@@ -1,5 +1,18 @@
 # Changelog
 
+## City Evolution — Preview 36
+
+### Law, Order & Finance
+
+- Historic City Hall survives technological advances; only a destroyed unrest fire can modernize it during reconstruction.
+- Local police staffing, funding, response distance and availability affect protest escalation and theft; animated demonstrators, theft actors and real police responses.
+- Crime news identifies neighborhoods and risk factors. Corruption scandals deduct real funds, while staffed police and courts support recovery.
+- New courthouse and municipal bank; budget law/finance page with lending interest, risk, losses and recovery. Extreme rates reduce wellbeing.
+- More road transit shuttles between staffed stops, with arrival/departure dwells.
+- Finance accounting and balance-crossing corrections.
+- Rich new ambient soundtrack with three original instrumental tracks, gentle fades and consistent background loudness. The remastered classic themes remain available.
+- Reworked City Evolution About and upstream credits pages, desktop identity and project landing page; preserved original author and license notices.
+
 ## City Evolution — Preview 35
 
 ### History, politics & coastal cities

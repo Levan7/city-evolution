@@ -43,7 +43,8 @@
 void
 World::income(int amt, Stat<int>& account) {
   assert(amt >= 0);
-  total_money = std::min(1LL * total_money + amt, 1LL * INT_MAX);
+  amt = static_cast<int>(std::min<long long>(amt, 1LL * INT_MAX - total_money));
+  total_money += amt;
   account -= amt;
   civic.monthToDate.revenue += amt;
   if(&account == &stats.income.income_tax) civic.monthToDate.incomeTax += amt;
@@ -53,17 +54,17 @@ World::income(int amt, Stat<int>& account) {
 void
 World::expense(int amt, Stat<int>& account, bool allowCredit) {
   assert(amt >= 0);
+  const int oldBal=total_money;
   const long long newBal = 1LL * total_money - amt;
   if(newBal < (allowCredit ? -2000000000 : 0))
     OutOfMoneyMessage::create(allowCredit)->throwEx();
   total_money = newBal;
   account += amt;
-  if(&account != &stats.expenses.construction && &account != &stats.expenses.coalSurvey
-     && &account != &stats.expenses.interest)
+  if(&account != &stats.expenses.construction && &account != &stats.expenses.coalSurvey)
     civic.monthToDate.operating += amt;
   setUpdated(Updatable::MONEY);
   // TODO: move to ng
-  if(total_money > 0 && newBal <= 0)
+  if(oldBal > 0 && newBal <= 0)
     pushMessage(OutOfMoneyMessage::create(false));
 }
 

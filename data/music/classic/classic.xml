@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<!-- Original LinCity-NG soundtrack, remastered for comfortable background listening. -->
+<musicTheme>
+    <song title="Robert van Herk - Architectural Contemplations" filename="../default/03_Robert-van-Herk_Architectural-Contemplations.ogg" lowest-tech-level="0" highest-tech-level="0" />
+    <song title="Robert van Herk - City Blues" filename="../default/02_Robert-van-Herk_City-Blues.ogg" lowest-tech-level="0" highest-tech-level="0" />
+    <song title="Pronobozo - Lincity" filename="../default/01_pronobozo_lincity.ogg" lowest-tech-level="2" highest-tech-level="0" />
+</musicTheme>

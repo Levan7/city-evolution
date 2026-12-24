@@ -2,5 +2,5 @@
 <Document style="helpdocument">
   <p style="htitle">City hall</p>
   <img src="images/tiles/gothic-city-hall.png" halign="center"/>
-  <p style="hp">A four by four civic landmark, $15,000, available from the beginning. One per city. The Gothic model changes to a modern city hall at 25% technology. It produces no resources and provides no service coverage. Query the building for public approval and citizen priorities. Demonstrations can happen even with high approval; at very low approval unrest can cause fires. Fire crews can save it, or rebuilding begins after a ruined site is extinguished.</p>
+  <p style="hp">A four by four civic landmark, $15,000, available from the beginning. One per city. Gothic City Hall is preserved as technology advances. If an unrest fire destroys it, reconstruction selects modern architecture at 25% technology or above. Firefighters who save it preserve the original architecture. It produces no resources and provides no service coverage. Query the building for public approval and citizen priorities. Demonstrations can happen even with high approval; low approval or weak local police protection can allow them to escalate into fires. Fire crews can save it, or rebuilding begins after a ruined site is extinguished.</p>
 </Document>

@@ -1,92 +1,57 @@
 # City Evolution
 
-**Build a settlement. Govern a city. Shape a regional economy.**
+**Build a city. Shape its future.**
 
-City Evolution is a free, open-source isometric city-building and economic
-simulation. Start with a small village, develop connected neighborhoods,
-manage trade and public services, and grow into a modern city. Choose how much
-responsibility to delegate to your Mayor, or manage every decision yourself.
+![City Evolution — a city by the water](data/images/evolution/city-menu.png)
 
-**[Download City Evolution](https://github.com/Levan7/city-evolution/releases)**
-· **[Player wiki](https://github.com/Levan7/city-evolution/wiki)**
-· [What's new](CHANGELOG.md)
-· [Report an issue](https://github.com/Levan7/city-evolution/issues)
+City Evolution is an open-source city-building simulation developed by **Levan at Biscuit Maker Games**. Grow a small settlement into a modern city where industry, transportation, technology, public services and political decisions are connected.
 
-![City Evolution — waterfront city at sunset, main-menu artwork](data/images/evolution/city-menu.png)
+[**Download Preview 36**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
 
-## Build a city that works
+[![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
 
-A successful city is more than a collection of buildings. Food, water, labor,
-power, freight, services and mobility all interact. Follow the supply chains,
-balance your budget and make decisions that help your city develop.
+## What's new in Preview 36 — Law, Order & Finance
 
-- **Develop a living economy.** Grow farms, fisheries and forestry, process
-  materials in specialized industries, and trade through ports. Manage
-  warehouses, commodity stocks, supply routes, and technology.
-- **Govern with the Mayor.** Build manually, delegate a district under a
-  limited mandate, or enable full autonomy. Set taxes, oversee public funding,
-  approve development plans, manage districts and follow elections.
-- **Connect people and places.** Design road and freight networks and operate
-  buses, passenger rail, underground metro and elevated metro. Route access,
-  capacity, staffing, walking distance and fares affect the network.
-- **Power and protect your neighborhoods.** Supply electricity through local
-  generation and connected grids. Fund education, health care, police and fire
-  services, and respond to pollution, illness and emergencies.
-- **Grow from village to metropolis.** Train skilled workers, unlock industry
-  and new architecture, improve land value, and develop leisure, tourism and
-  high-technology businesses.
-- **Experience a changing world.** Day and night, seasons, rain, winter snow,
-  regional events, changing vehicle eras and animated city life bring the
-  isometric world to life.
+- Historic City Hall preservation, animated demonstrations and policing based on funding, available crews and accessible routes.
+- Neighborhood crime reports, theft incidents, police investigations and corruption scandals with real treasury losses and recoveries.
+- Courthouses and municipal banks, justice coverage, adjustable lending rates and financial stress.
+- Connected bus and carriage shuttles, expanded budget reports and restored classic music as an optional theme.
+- Seven and a half minutes of new ambient music, mixed for consistent background listening.
 
-## Explore the game
+Preview 36 has 101 build-menu tools and an illustrated encyclopedia covering buildings, infrastructure and control tools.
 
-![Preview 34 Hotfix 3 — actual winter rendering in a test settlement with snow-covered terrain and trees, roads, houses and farms](doc/screenshots/preview34-winter.jpg)
+## Game systems
 
-*Preview 34 Hotfix 3 · In-game winter rendering from an automated test settlement.*
+City Evolution is designed around connected, measurable city systems. The following overview covers the cumulative features through Preview 36.
 
-Explore the **[illustrated building encyclopedia](https://github.com/Levan7/city-evolution/wiki/Illustrated-Building-Index)**,
-covering all 96 build-menu entries, with each object's purpose, required inputs,
-outputs, cost and technology unlock.
-
-## Download and play
-
-| Platform | How to start |
+| Area | Changes |
 | --- | --- |
-| **Windows (64-bit)** | Download the Windows ZIP from [Releases](https://github.com/Levan7/city-evolution/releases), extract the entire archive and open **City Evolution.exe**. |
-| **Linux (x86-64)** | Download the Linux AppImage from [Releases](https://github.com/Levan7/city-evolution/releases), make it executable and launch it. |
+| World creation | Six map sizes from 50 × 50 to 400 × 400, with starter villages, empty natural landscapes, optional tree removal, and barren flatland. Classic scenarios retain their own maps. |
+| City government | City Hall brings together approval, elections, advisors, city news, districts, workforce and development plans. Name districts and give them a purpose such as farming, industry, trade, education or technology. Plans cover livability, skills and education, or technology. |
+| Mayor and finances | Choose limited or full mayor autonomy and let the mayor work within a selected area or across the city. Control construction permissions, pace and spending, and review its decisions. Income, goods and coal taxes and export proceeds post monthly, with annual totals retained. Preview monthly income tax before changing it, set a tax ceiling, propose a higher legal limit at elections, and automate income tax and service funding independently. Financial advice separates operating costs from construction and flags deficits, low reserves and debt. |
+| Law, order and finance | Historical City Hall preservation, protests, locally effective police patrols, theft and investigations, corruption scandals, courts and municipal lending. Financial results and citizen wellbeing respond to service and interest-rate choices. |
+| People and jobs | The expanded workforce tracks education, skills and retirement. Schools and universities train workers, specialized industries depend on qualified staff, and access to homes, jobs and supplies influences settlement. Advisors distinguish unemployment, housing shortages and supply problems. |
+| Passenger transport | Build bus stops and terminals, passenger rail, underground metro and elevated metro. Walking coverage, staffing, connections, transfers, capacity and adjustable fares determine service. Bus terminals have a larger catchment than ordinary stops. Direct routes carry labor to jobs and groceries to homes. Follow routes in the transport report, inspect stop coverage on the map, and jump to crowded stops from City Advisors. |
+| Freight and trade | Warehouses buffer and ship goods along connected road, track and rail corridors. They can bridge rail and road, supply industry directly or feed local markets. Markets reach 14 tiles. Warehouses serve nearby buildings and relay surplus to other connected warehouses. The larger distribution center holds four times as much stock. Market controls distinguish local receiving and supplying from port imports and exports. Warehouses prioritize local buyers before sending surplus to ports. Selected infrastructure can be built when city cash is negative. |
+| Power and buildings | Roads and tracks carry local low-voltage power from staffed generation or substations to occupied homes, with distance losses and supply warnings. City Parks can be drawn at different sizes to reduce nearby pollution. New building choices include a church, warehouses, cafés, food halls, technology campuses, police stations, three apartment towers, three office towers, a football stadium, computer and car factories, and a nuclear power station. |
+| Public services and health | Set education, healthcare, fire and police funding in 5% steps from 0% to 200%. Fire engines, ambulances and police crews route to actual incidents. Pollution illness and optional seasonal flu affect households, with recovery and temporary immunity in the flu simulation. The game also includes a rare hidden event. |
+| Art, animation and sound | New and revised buildings, thumbnails and illustrated Help, more varied housing and stock details, animated pedestrians and route-following traffic. Horses and carriages give way to motor vehicles as technology advances. Buildings retain their production and construction stages. Day and night lighting, weather, street lamps, storm ambience and a church bell add visible and audible changes. |
+| Interface and desktop support | Reworked main menu, construction drawers, speed controls, city management windows and minimap. Management windows pause the simulation. Name manual saves or recover the latest autosave, taken every 30 minutes of active play. The minimap supports scroll zoom and click navigation, with improved overlays and statistics. The portable Windows launcher and Linux AppImage bundle the game runtime. The Linux build supports Wayland and X11, automatic UI scaling and desktop audio fallback. A background loader prepares sound effects and map sprites for a faster startup. |
 
-**Current preview:** [Preview 34 Hotfix 3](https://github.com/Levan7/city-evolution/releases/tag/v0.34.3-preview).
-This edition improves winter visuals, resolves snow-related animation
-flickering, and improves Council advice and first-run configuration handling.
-See the [changelog](CHANGELOG.md) for the full history.
+Full release history is in [CHANGELOG.md](CHANGELOG.md). Press **F1** in the
+game for illustrated Help.
 
-City Evolution is under active development. Preview builds are intended for
-testing; back up your saves before upgrading. The Linux package is built on
-Ubuntu 24.04, so older distributions may require a source build.
+## Play
 
-## Learn to play
+Download a package from Releases. On Windows, extract the whole ZIP and open
+**City Evolution.exe**. On Linux, make the AppImage executable and launch it.
+Preview builds are for testing. Back up saves before trying a new version.
 
-The [City Evolution Wiki](https://github.com/Levan7/city-evolution/wiki)
-is the detailed player guide, with gameplay examples, reference tables and
-troubleshooting.
+## Build from source
 
-| Guide | Topics |
-| --- | --- |
-| [Getting started](https://github.com/Levan7/city-evolution/wiki/Getting-Started) | Create a world, build your first settlement and learn the controls. |
-| [Economy and budget](https://github.com/Levan7/city-evolution/wiki/Economy-and-Budget) | Resources, tax revenue, workforce and funding. |
-| [Mayor and autonomy](https://github.com/Levan7/city-evolution/wiki/Mayor-and-Autonomy) | Work areas, spending limits and planning decisions. |
-| [Transport and freight](https://github.com/Levan7/city-evolution/wiki/Transport-and-Freight) | Passenger networks, commodities and logistics. |
-| [Building catalogue](https://github.com/Levan7/city-evolution/wiki/Illustrated-Building-Index) | Buildings, infrastructure and tools with illustrated entries. |
-| [Troubleshooting & FAQ](https://github.com/Levan7/city-evolution/wiki/Troubleshooting-and-FAQ) | Diagnose shortages, missing connections and common issues. |
-
-Press **F1** in-game for contextual Help.
-
-## Development and contributions
-
-Build from source using CMake and the [required dependencies](doc/DEPENDENCIES.md).
-On Ubuntu 24.04, [the provided build script](contrib/build-ubuntu-2404.sh) builds
-the SDL dependencies and game. With the required dependencies already installed:
+Build with CMake and the [required dependencies](doc/DEPENDENCIES.md). On Ubuntu
+24.04, [the build script](contrib/build-ubuntu-2404.sh) builds the SDL dependencies
+and game. With SDL already installed:
 
 ```sh
 cmake -S . -B build -DENABLE_NLS=OFF -DLINCITYNG_EVOLUTION_CHECKS=ON
@@ -94,29 +59,17 @@ cmake --build build --parallel
 ./build/bin/lincity-ng --app-data build/share/lincity-ng
 ```
 
-Optional simulation tests are built under `build/tests/city-evolution`.
-See [build options](doc/BUILD_OPTIONS.md), [contribution guidelines](CONTRIBUTING.md)
-and the [Preview 18 audit](doc/AUDIT-Preview-18.md). To report a reproducible issue,
-include your game version, operating system, steps to reproduce and, where
-possible, a save or screenshot.
+The optional simulation checks are built under `build/tests/city-evolution`.
+Run the Python checks in `tests/` individually. See the
+[build options](doc/BUILD_OPTIONS.md) and
+[Preview 36 release preparation](doc/AUDIT-Preview-36.md) for verification details and limitations.
 
-## Support City Evolution
+## Project history and licensing
 
-If you enjoy the project, star the repository, share the game, report bugs or
-contribute improvements. You can also support development on Ko-fi.
+City Evolution is developed by Levan at Biscuit Maker Games, building on the original LinCity-NG C++ source and assets. Thanks to the original contributors who made this foundation possible.
 
-[![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
+The project remains open-source under GPL-2.0-or-later. Existing source copyright notices and asset licenses are preserved. See the [original acknowledgments](data/gui/upstreamcredits.xml), [upstream README](doc/UPSTREAM-README.md), and the `COPYING*.txt` files for licensing details. The in-game About menu separates City Evolution's development credits from the original project acknowledgments.
 
-## Credits and license
+## Soundtrack
 
-City Evolution is developed by **Levan** (Biscuit Maker Games). The project
-originated from [LinCity-NG](https://github.com/lincity-ng/lincity-ng) and builds
-on the original LinCity simulation. Many thanks to the original authors and
-contributors whose open-source work made this project possible. See the
-[upstream README and attribution](doc/UPSTREAM-README.md).
-
-The source is distributed under the GNU General Public License; original
-license notices are retained. See [COPYING.txt](COPYING.txt) for software
-terms and [COPYING-data.txt](COPYING-data.txt),
-[COPYING-fonts.txt](COPYING-fonts.txt) and [COPYING-dll.txt](COPYING-dll.txt)
-for the applicable data, font and bundled-library notices.
+Preview 36 includes an original ambient instrumental soundtrack by default, created with OpenAI Sound for City Evolution. To use the original LinCity-NG soundtrack instead, set `<musicTheme>classic</musicTheme>` in your game configuration and restart. The three classic tracks have been gently equalized, level-matched and faded; their original artists remain credited. The music volume controls and previous/next track buttons work as before. Set `<musicTheme>default</musicTheme>` to return to the ambient soundtrack.

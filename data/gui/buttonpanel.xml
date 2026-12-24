@@ -129,6 +129,8 @@
     <tool name="BuildCityHall" grpid="107" help="city-hall" />
     <tool name="BuildParliament" grpid="108" help="parliament" />
     <tool name="BPMCinemaButton" grpid="105" help="cinema" />
+    <tool name="BuildCourthouse" grpid="109" help="courthouse" />
+    <tool name="BuildMunicipalBank" grpid="110" help="municipal-bank" />
   </menu>
   <content>
     <TableLayout rows="1" cols="2">
@@ -1785,16 +1787,16 @@
           </Panel>
           <Panel name="BPCivicButtonDrawer" resizable="yes">
             <TableLayout rows="1" cols="1">
-              <rowsize row="1" fixed="386" />
+              <rowsize row="1" fixed="466" />
               <cell row="1" col="1" halign="left" valign="top">
-                <Panel width="320" height="386">
+                <Panel width="320" height="466">
                   <FilledRectangle color="#132c2bf2" />
                   <TableLayout rows="3" cols="3">
                     <colsize col="1" fixed="12" />
                     <colsize col="3" fixed="12" />
                     <rowsize row="1" fixed="36" />
                     <rowsize row="2" fixed="24" />
-                    <rowsize row="3" fixed="320" />
+                    <rowsize row="3" fixed="400" />
                     <cell row="1" col="2">
                       <Paragraph color="#eef1df" font-size="18">CIVIC</Paragraph>
                     </cell>
@@ -1803,7 +1805,8 @@
                     </cell>
                     <cell row="3" col="2">
                       <DrawerGrid>
-<TableLayout rows="4" cols="3">
+<TableLayout rows="5" cols="3">
+<rowsize row="5" fixed="80"/>
 <rowsize row="4" fixed="80"/>
 <rowsize row="2" fixed="80"/>
                         <rowsize row="1" fixed="80" />
@@ -1966,6 +1969,34 @@
     </CheckButton>
   </cell>
 
+<cell row="5" col="1" halign="center" valign="center">
+    <CheckButton name="BuildCourthouse" width="88" height="76" auto-uncheck="false">
+      <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+      <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+      <image-clicked src="images/readable/plate-72-clicked.png" width="88" height="76" resizable="yes"/>
+      <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+      <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
+        <rowsize row="1" fixed="51"/><rowsize row="2" fixed="25"/>
+        <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/courthouse.png" width="54" height="46" resizable="yes"/></cell>
+        <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="10" halign="center">Courthouse</Paragraph></cell>
+      </TableLayout></Panel></caption>
+      <tooltip>Courthouse</tooltip>
+    </CheckButton>
+  </cell>
+<cell row="5" col="2" halign="center" valign="center">
+    <CheckButton name="BuildMunicipalBank" width="88" height="76" auto-uncheck="false">
+      <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+      <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+      <image-clicked src="images/readable/plate-72-clicked.png" width="88" height="76" resizable="yes"/>
+      <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+      <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
+        <rowsize row="1" fixed="51"/><rowsize row="2" fixed="25"/>
+        <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/municipal-bank.png" width="54" height="46" resizable="yes"/></cell>
+        <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="10" halign="center">Municipal bank</Paragraph></cell>
+      </TableLayout></Panel></caption>
+      <tooltip>Municipal bank</tooltip>
+    </CheckButton>
+  </cell>
 </TableLayout>
 </DrawerGrid>
                     </cell>

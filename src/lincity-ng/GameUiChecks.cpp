@@ -331,6 +331,21 @@ void Game::captureUi(const std::filesystem::path& directory) {
   gameview->cancelCityPark();
 
   // Exercise the live widgets at both screenshot resolutions.
+  // Preview 36: verify the full budget page lifecycle and interest controls.
+  showPublicServices();
+  clickDialogButton("TabLawFinance");
+  const int originalBankRate = world->civic.bankRate;
+  clickDialogButton("BankRateUp");
+  if(world->civic.bankRate != std::min(25, originalBankRate+1))
+    throw std::runtime_error("Bank interest control did not increase");
+  clickDialogButton("BankRateDown");
+  if(world->civic.bankRate != originalBankRate)
+    throw std::runtime_error("Bank interest control did not restore the rate");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "law-bank.png");
+  clickDialogButton("ServicesClose");
+  if(windowmanager->hasOpenWindows())
+    throw std::runtime_error("Budget window did not close");
   showTransport();
   for(int i=0;i<22;++i) clickDialogButton("FareUp4");
   if(world->evolution.airportFare!=20) throw std::runtime_error("Flight fare ceiling");
@@ -394,6 +409,19 @@ void Game::captureUi(const std::filesystem::path& directory) {
   auto* tower=getCheckButton(*gui,"BuildResidentialTower");
   const auto centre=tower->relative2Global(tower->getSize()/2);
   clickToolAt(centre.x,centre.y,GROUP_RESIDENTIAL_TOWER);
+  buttonpanel->selectQueryTool();
+
+  auto* civicMenu = getCheckButton(*gui,"BPCivicButton");
+  civicMenu->clicked(civicMenu,SDL_BUTTON_LEFT);
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "civic-drawer.png");
+  auto* courtTool = getCheckButton(*gui,"BuildCourthouse");
+  auto courtCentre = courtTool->relative2Global(courtTool->getSize()/2);
+  clickToolAt(courtCentre.x,courtCentre.y,GROUP_COURTHOUSE);
+  civicMenu->clicked(civicMenu,SDL_BUTTON_LEFT);
+  auto* bankTool = getCheckButton(*gui,"BuildMunicipalBank");
+  auto bankCentre = bankTool->relative2Global(bankTool->getSize()/2);
+  clickToolAt(bankCentre.x,bankCentre.y,GROUP_BANK);
   buttonpanel->selectQueryTool();
 
   ConstructionGroup* layouts[] = {&dachaGroup,&villaGroup,&luxuryHomeGroup,&residentialTowerGroup,&cinemaGroup};
@@ -475,7 +503,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
   captureSnow("village-snow.png");
   // Exercise cold animation variants with the background budget already
   // exhausted. A single draw must prepare the exact visible snow frame.
-  for(const char* name : {"Commune","CommuneVariant1","CommuneVariant2","Farm","MarketLow","MarketMed","MarketFull"}) {
+  for(const char* name : {"Commune","CommuneVariant1","CommuneVariant2","Farm","MarketLow","MarketMed","MarketFull","Courthouse","MunicipalBank"}) {
     auto* resource=ResourceGroup::resMap.at(name);
     for(auto& frame : resource->graphicsInfoVector) {
       if(frame.sprite->snowMaterial==SnowMaterial::None) continue;

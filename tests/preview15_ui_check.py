@@ -18,6 +18,9 @@ for tool in tools:
 church=named(cat,'BPMChurchButton')[-1];assert any((x.text or '').strip()=='Church' for x in church.iter('Paragraph'));assert 'Orthodox' not in E.tostring(church,encoding='unicode')
 services=E.parse(data/'gui/publicservices.xml').getroot();assert len(named(services,'FullAutonomy'))==1;assert not named(services,'ZombieToggle');assert not named(services,'BuildPolice');assert not named(services,'DevelopmentPage')
 city=E.parse(data/'gui/cityhall.xml').getroot();assert len(named(city,'MayorFullAutonomy'))==1
-credits=(data/'gui/creditslist.xml').read_text();assert '>City Evolution by Levan</Paragraph>' in credits and 'studio76@mail.com' in credits
+credits=(data/'gui/creditslist.xml').read_text();assert '>City Evolution by Levan</Paragraph>' in credits and 'studio76@mail.com' in credits and 'Biscuit Maker Games' in credits
+upstream=(data/'gui/upstreamcredits.xml').read_text();assert 'Ian J. Peters' in upstream and 'Robert van Herk' in upstream and 'Pronobozo' in upstream and 'GNU General Public License' in upstream
+creditsui=E.parse(data/'gui/credits.xml').getroot();assert all(len(named(creditsui,n))==1 for n in ('CreditsPages','AboutPage','UpstreamPage','AboutCreditsButton','UpstreamCreditsButton','BackButton'))
+assert 'Ian J. Peters' not in credits and 'Robert van Herk' not in credits
 for p in (data/'gui').glob('*.xml'):assert re.search(r'<\?xml-stylesheet',p.read_text()),p
 print('PASS compact HUD/navigation, dark statistics, preserved original tools, thirteen added catalogue buildings, every construction Help illustration, Church text, autonomy controls, hidden event and owner credits')

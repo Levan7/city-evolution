@@ -99,6 +99,10 @@ void CityEvolution::updateCity(World& world) {
   target+=spiritualCoverage*6/100;
   if(world.total_money < 0) target -= 10;
   target -= std::max(0, world.money_rates.income_tax - 20) / 2;
+  target += world.civic.justiceCoverage/20;
+  target -= world.civic.defaultRate/3;
+  target -= world.civic.missingFunds>0 ? 4 : 0;
+  target -= world.civic.crime/40;
   approval = std::clamp((approval*2 + target)/3, 5, 95);
   updatePlan(world);
   runMayor(world);

@@ -306,7 +306,12 @@ void GameView::drawTransit(Painter& painter,int modeFilter,MapPoint tile) {
   for(size_t ri=0;ri<transit.routes.size();++ri){const auto& route=transit.routes[ri];bool raised=route.mode>=2;
     if((modeFilter==0 && raised)||(modeFilter==1 && !raised)||(route.mode==2 && transit.view!=2&&transit.view!=1))continue;
     int segments=int(route.path.size())-1;if(segments<1)continue;
-    float progress=std::fmod(w.evolution.visualTime/(route.mode==0?650.f:420.f)+ri*4.f,2.f*segments);bool back=progress>segments;if(back)progress=2.f*segments-progress;
+    const float travel=route.mode==0?650.f:420.f;
+    const float dwell=route.mode==0?1200.f/travel:0.f;
+    const float clock=std::fmod(w.evolution.visualTime/travel+ri*4.f,2.f*(segments+dwell));
+    const bool back=clock>=segments+dwell;
+    const float progress=back?segments-std::clamp(clock-segments-2*dwell,0.f,float(segments)):
+      std::clamp(clock-dwell,0.f,float(segments));
     int i=std::min(segments-1,int(progress));float f=progress-i;auto from=route.path[i],to=route.path[i+1];
     if(modeFilter==0 && tile!=(f<.5f?from:to))continue;
     auto pos=center(from)*(1-f)+center(to)*f;if(route.mode==3)pos-=Vector2(0,42*zoom);
@@ -378,6 +383,9 @@ void GameView::drawNightLayers(Painter& painter,const std::string& key,const Rec
   } else if(key=="ModernParliament:0") {
     for(Vector2 fixture : {Vector2(220,252),Vector2(292,252)})
       venueLamp(fixture, Color(255,221,154,int(amount*25)));
+  } else if(key=="Courthouse:0" || key=="MunicipalBank:0") {
+    for(Vector2 fixture : {Vector2(150,254),Vector2(235,254)})
+      venueLamp(fixture,Color(255,221,154,int(amount*25)));
   } else if(key=="GothicHome:0") {
     venueLamp(Vector2(185,230), Color(255,221,154,int(amount*20)));
   } else if(powered && key == "Airport:0") {
@@ -429,6 +437,22 @@ void GameView::drawEmergencyActors(Painter& painter) {
          &fire->graphicsInfoVector[(w.evolution.visualTime/100)%fire->graphicsInfoVector.size()],
          static_cast<unsigned char>(std::clamp(56 + call.severity*4, 56, 255)));
    }
+   if(call.kind==CivicServices::CRIME_CALL && call.severity>0 && call.stolen>0 && w.evolution.pedestrians) {
+     auto p=getScreenPoint(tile.e(building->constructionGroup->size-1).s(building->constructionGroup->size-1))-Vector2(0,tileHeight*.6f);
+     if(p.x>-100*zoom&&p.x<getWidth()+100*zoom&&p.y>-100*zoom&&p.y<getHeight()+100*zoom){
+       const float phase=w.evolution.visualTime/900.f;
+       p+=Vector2(std::sin(phase)*22*zoom,std::cos(phase)*8*zoom);
+       const auto frame=(w.evolution.visualTime/140)%4;
+       const auto file=std::string("images/transit/pedestrian-")+(std::cos(phase)>0?"NE":"SW")+"-0"+std::to_string(frame)+".png";
+       auto actor=texture_manager->load(file);
+       const int dark=w.evolution.darkness();
+       actor->setLighting(255-dark*110/1000,255-dark*95/1000,255-dark*65/1000);
+       painter.drawStretchTexture(actor,Rect2D(p.x-8*zoom,p.y-21*zoom,p.x+8*zoom,p.y+3*zoom));
+       actor->setLighting(255,255,255);
+       painter.setFillColor(Color(143,101,64));
+       painter.fillRectangle(Rect2D(p.x+3*zoom,p.y-12*zoom,p.x+8*zoom,p.y-5*zoom));
+     }
+   }
    if(call.kind==CivicServices::ZOMBIE_CALL) {
      const auto p=getScreenPoint(tile)-Vector2(0,tileHeight);
      painter.setFillColor(Color(133,180,102));
@@ -443,14 +467,16 @@ void GameView::drawEmergencyActors(Painter& painter) {
    for(const auto* building:w.map.constructions) {
      if(building->isDead() || !isCivicLandmarkGroup(building->constructionGroup->group)) continue;
      const auto* landmark=static_cast<const CivicLandmark*>(building);
-     if(!landmark->protesting()) continue;
+     if(!landmark->protesting() && !(landmark->unrestFire && !landmark->ruined)) continue;
      const int edge=landmark->constructionGroup->size-1;
      const auto center=getScreenPoint(landmark->point.e(edge).s(edge))-Vector2(0,tileHeight*.7f);
      if(center.x < -120*zoom || center.x > getWidth()+120*zoom ||
         center.y < -100*zoom || center.y > getHeight()+100*zoom) continue;
      for(int i=0;i<12;++i) {
-       const auto p=center+Vector2((i%6-2.5f)*15*zoom,(i/6-1)*9*zoom);
-       const auto file=i%2?"images/transit/pedestrian-SW-00.png":"images/transit/woman-SE-00.png";
+       const float phase=w.evolution.visualTime*(landmark->unrestFire?.005f:.002f)+i*.8f;
+       const auto p=center+Vector2(((i%6-2.5f)*15+std::sin(phase)*5)*zoom,((i/6-1)*9+std::cos(phase)*3)*zoom);
+       const auto frame=(w.evolution.visualTime/180+i)%4;
+       const auto file=std::string("images/transit/")+(i%2?"pedestrian-SW-0":"woman-SE-0")+std::to_string(frame)+".png";
        auto actor=texture_manager->load(file);
        int dark=w.evolution.darkness();
        actor->setLighting(255-dark*110/1000,255-dark*95/1000,255-dark*65/1000);
@@ -460,7 +486,7 @@ void GameView::drawEmergencyActors(Painter& painter) {
          painter.setFillColor(Color(120,91,63));
          painter.fillRectangle(Rect2D(p.x+2*zoom,p.y-29*zoom,p.x+3*zoom,p.y-11*zoom));
          painter.setFillColor(Color(230-dark*70/1000,222-dark*60/1000,197-dark*45/1000));
-         painter.fillRectangle(Rect2D(p.x-3*zoom,p.y-31*zoom,p.x+9*zoom,p.y-24*zoom));
+         painter.fillRectangle(Rect2D(p.x-3*zoom,p.y-(31+std::sin(phase)*2)*zoom,p.x+9*zoom,p.y-(24+std::sin(phase)*2)*zoom));
        }
      }
    }

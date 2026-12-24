@@ -565,4 +565,6 @@
   <group><resourceID name="GothicCityHall"/><image file="gothic-city-hall.png" x="256" y="493"/></group>
   <group><resourceID name="ModernCityHall"/><image file="modern-city-hall.png" x="256" y="397"/></group>
   <group><resourceID name="ModernParliament"/><image file="parliament.png" x="256" y="395"/></group>
+  <group><resourceID name="Courthouse"/><image file="courthouse.png" x="192" y="335"/></group>
+  <group><resourceID name="MunicipalBank"/><image file="municipal-bank.png" x="192" y="324"/></group>
 </resources>

@@ -407,6 +407,16 @@ static void saveGlobals(xmlTextWriterPtr xmlWriter, const World& world) {
   xmlTextWriterWriteElement(xmlWriter,(xmlStr)"service_revenue_ly",f(world.stats.income.service_revenue.stat));
   xmlTextWriterWriteElement(xmlWriter,(xmlStr)"transit_fares_ytd",f(world.stats.income.transit_fares.acc));
   xmlTextWriterWriteElement(xmlWriter,(xmlStr)"service_revenue_ytd",f(world.stats.income.service_revenue.acc));
+  xmlTextWriterWriteElement(xmlWriter,(xmlStr)"bank_interest_ly",f(world.stats.income.bank_interest.stat));
+  xmlTextWriterWriteElement(xmlWriter,(xmlStr)"bank_interest_ytd",f(world.stats.income.bank_interest.acc));
+  xmlTextWriterWriteElement(xmlWriter,(xmlStr)"recovered_funds_ly",f(world.stats.income.recovered_funds.stat));
+  xmlTextWriterWriteElement(xmlWriter,(xmlStr)"recovered_funds_ytd",f(world.stats.income.recovered_funds.acc));
+  xmlTextWriterWriteElement(xmlWriter,(xmlStr)"courts_ly",f(world.stats.expenses.courts.stat));
+  xmlTextWriterWriteElement(xmlWriter,(xmlStr)"courts_ytd",f(world.stats.expenses.courts.acc));
+  xmlTextWriterWriteElement(xmlWriter,(xmlStr)"corruption_ly",f(world.stats.expenses.corruption.stat));
+  xmlTextWriterWriteElement(xmlWriter,(xmlStr)"corruption_ytd",f(world.stats.expenses.corruption.acc));
+  xmlTextWriterWriteElement(xmlWriter,(xmlStr)"bank_losses_ly",f(world.stats.expenses.bank_losses.stat));
+  xmlTextWriterWriteElement(xmlWriter,(xmlStr)"bank_losses_ytd",f(world.stats.expenses.bank_losses.acc));
   xmlTextWriterWriteElement(xmlWriter,(xmlStr)"transit_assessed",f(world.transit.assessedMonth));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_skyMode", f(world.evolution.skyMode));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_snowCover", f(static_cast<int>(world.evolution.snowCover)));
@@ -819,6 +829,16 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
     else if(xml_tag=="service_revenue_ly") world.stats.income.service_revenue.stat=p<int>(xmlReader.read_inner_xml());
     else if(xml_tag=="transit_fares_ytd") world.stats.income.transit_fares.acc=p<int>(xmlReader.read_inner_xml());
     else if(xml_tag=="service_revenue_ytd") world.stats.income.service_revenue.acc=p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag=="bank_interest_ly") world.stats.income.bank_interest.stat=p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag=="bank_interest_ytd") world.stats.income.bank_interest.acc=p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag=="recovered_funds_ly") world.stats.income.recovered_funds.stat=p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag=="recovered_funds_ytd") world.stats.income.recovered_funds.acc=p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag=="courts_ly") world.stats.expenses.courts.stat=p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag=="courts_ytd") world.stats.expenses.courts.acc=p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag=="corruption_ly") world.stats.expenses.corruption.stat=p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag=="corruption_ytd") world.stats.expenses.corruption.acc=p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag=="bank_losses_ly") world.stats.expenses.bank_losses.stat=p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag=="bank_losses_ytd") world.stats.expenses.bank_losses.acc=p<int>(xmlReader.read_inner_xml());
     else if(xml_tag.size() == 14 && xml_tag.substr(0,13) == "transit_fare_" &&
       xml_tag[13] >= '0' && xml_tag[13] <= '3')
       world.transit.fares[xml_tag[13]-'0'] = std::clamp(p<int>(xmlReader.read_inner_xml()),0,TransitSystem::MaxFare);

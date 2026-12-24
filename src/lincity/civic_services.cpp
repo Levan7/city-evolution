@@ -2,6 +2,7 @@
 #include "civic_services.hpp"
 #include "world.hpp"
 #include "modules/residence.hpp"
+#include "modules/civic_buildings.hpp"
 #include "modules/school.hpp"
 #include "modules/university.hpp"
 #include "modules/firestation.hpp"
@@ -57,19 +58,34 @@ std::vector<int> CivicServices::route(const World& w,int home,int target)const{
  if(end<0)return {};std::vector<int> path;for(int id=end;id>=0;id=prev[id])path.push_back(id);std::reverse(path.begin(),path.end());return path;
 }
 void CivicServices::monthly(World& w){
- int pop=0,unemployed=0,capacity=0,extreme=0,worst=-1,worstPol=-1,police=0;std::vector<int> homes;std::map<int,int> next;
+ int pop=0,unemployed=0,capacity=0,extreme=0,worst=-1,worstPol=-1,police=0,courts=0,banks=0,staffedPolice=0;std::vector<int> homes;std::map<int,int> next;
  for(auto* c:w.map.constructions){if(c->isDead())continue;int g=c->constructionGroup->group;
   if(g==GROUP_SCHOOL)capacity+=static_cast<School*>(c)->busy*5;
   if(g==GROUP_UNIVERSITY)capacity+=static_cast<University*>(c)->busy*8;
-  if(g==GROUP_POLICE&&stationReady(*c,POLICE))++police;
+  if(g==GROUP_POLICE&&stationReady(*c,POLICE)){++police;if(c->commodityCount[STUFF_LABOR]>=4&&c->commodityCount[STUFF_GOODS]>=1)++staffedPolice;}
+  if(g==GROUP_COURTHOUSE || g==GROUP_BANK) {
+   const auto* institution=static_cast<const CivicInstitution*>(c);
+   if(institution->staffed()) (g==GROUP_COURTHOUSE?courts:banks)++;
+  }
   if(!GROUP_IS_RESIDENCE(g))continue;auto* r=static_cast<Residence*>(c);int count=r->local_population;if(count<=0)continue;int id=idOf(w,c->point);homes.push_back(id);pop+=count;if(!(c->flags&FLAG_EMPLOYED))unemployed+=count;
   int pollution=w.map(c->point)->pollution;if(pollution>1500)extreme+=count;if(pollution>worstPol){worstPol=pollution;worst=id;}
   int risk=std::clamp((pollution-80)/12,0,350)*(1000-education/3)/1000;int target=count*risk/1000,old=illAt(id);int recovery=(w.map(c->point)->flags&FLAG_HEALTH_COVER)&&budget[HEALTH]>0?std::max(1,old*budget[HEALTH]/300):old/10;int value=std::clamp(old+(target-old)/3-recovery,0,count);if(value)next[id]=value;if(value>=3)addIncident(MEDICAL_CALL,id,std::min(30,value));
  }
  sick=std::move(next);sickTotal=0;for(auto& [id,count]:sick)sickTotal+=count;
  int target=pop?int(std::min(1000LL,1LL*capacity*1000*std::max(100,budget[EDUCATION])/100/pop)):0;int delta=target-education;education=std::clamp(education+delta/12+(delta>0?1:delta<0?-1:0),0,1000);
- crime=pop?std::clamp(100-education/12+unemployed*100/pop-w.evolution.approval/4-std::min(25,police*10)-std::min(10,w.money_rates.dole/5),1,200):0;
- if(!homes.empty()&&random()%1000<unsigned(crime)){int id=homes[random()%homes.size()];if(addIncident(CRIME_CALL,id,5)){auto* c=at(w,id);c->commodityCount[STUFF_GOODS]-=std::min(5,c->commodityCount[STUFF_GOODS]);}}
+ lawAndFinance(w,pop,unemployed,courts,banks,staffedPolice);
+ crime=pop?std::clamp(100-education/12+unemployed*100/pop-w.evolution.approval/4
+   -std::min(25,(police+staffedPolice)*5*std::min(budget[POLICE],100)/100)
+   -justiceCoverage/4-std::min(10,w.money_rates.dole/5)+defaultRate/2,1,200):0;
+ if(!homes.empty()) {
+  // More populated cities can have more incidents, but bound monthly work.
+  const int attempts=std::clamp(pop/1000+1,1,8);
+  for(int i=0;i<attempts;++i) {
+   const int id=homes[random()%homes.size()];
+   const int risk=crime*(150-policeProtection(w,pointOf(w,id)))/100;
+   if(random()%1000 < unsigned(risk)) reportTheft(w,id);
+  }
+ }
  exposureMonths=pop>=100&&extreme*2>=pop?exposureMonths+1:std::max(0,exposureMonths-2);if(zombieCooldown>0)--zombieCooldown;
  if(zombiesEnabled&&exposureMonths>=24&&w.total_time>=5*NUMOF_DAYS_IN_YEAR&&zombieCooldown==0&&worst>=0&&random()%240==0){addIncident(ZOMBIE_CALL,worst,8);zombieCooldown=120;zombieNoticePending=true;w.evolution.headline("Your city was so polluted that zombies appeared. S.T.A.R.S. report for duty!");}
  if(autoTax)adjustTaxes(w);
@@ -127,7 +143,17 @@ void CivicServices::update(World& w){
    }
    if(call->severity<=0) {
     ++resolved;
-    w.evolution.headline(u.kind==FIRE_CALL ? "Fire put out; crew returning." :
+    if(u.kind==CRIME_CALL) {
+      ++theftsSolved;
+      if(building && call->stolen>0) {
+        const int maxload=building->constructionGroup->commodityRuleCount[STUFF_GOODS].maxload;
+        const int returned=std::min(call->stolen,std::max(0,maxload-building->commodityCount[STUFF_GOODS]));
+        building->commodityCount[STUFF_GOODS]+=returned;
+        w.evolution.headline("Police solved a theft in "+neighborhood(w,call->target)+
+          ": "+std::to_string(returned)+" goods recovered.");
+      } else w.evolution.headline("Police resolved a crime in "+neighborhood(w,call->target)+".");
+      call->stolen=0;
+    } else w.evolution.headline(u.kind==FIRE_CALL ? "Fire put out; crew returning." :
       "Emergency resolved; crew returning.");
    }
   }
@@ -140,17 +166,20 @@ void CivicServices::update(World& w){
  sickTotal=0;for(auto& [id,count]:sick)sickTotal+=count;
 }
 std::string CivicServices::save()const{
- std::ostringstream o;o<<1<<' ';for(int b:budget)o<<b<<' ';o<<autoBudget<<' '<<autoTax<<' '<<zombiesEnabled<<' '<<zombieNoticePending<<' '<<taxCeiling<<' '<<reserve<<' '<<education<<' '<<crime<<' '<<sickTotal<<' '<<exposureMonths<<' '<<zombieCooldown<<' '<<nextId<<' '<<resolved<<' '<<rng<<' '<<sick.size()<<' ';for(auto& [id,count]:sick)o<<id<<' '<<count<<' ';o<<incidents.size()<<' ';for(auto& c:incidents)o<<c.id<<' '<<c.kind<<' '<<c.target<<' '<<c.severity<<' '<<c.age<<' ';o<<units.size()<<' ';for(auto& u:units){o<<u.kind<<' '<<u.home<<' '<<u.call<<' '<<u.step<<' '<<u.credit<<' '<<u.working<<' '<<u.returning<<' '<<u.path.size()<<' ';for(int id:u.path)o<<id<<' ';}return o.str();
+ std::ostringstream o;o<<2<<' ';for(int b:budget)o<<b<<' ';o<<autoBudget<<' '<<autoTax<<' '<<zombiesEnabled<<' '<<zombieNoticePending<<' '<<taxCeiling<<' '<<reserve<<' '<<education<<' '<<crime<<' '<<sickTotal<<' '<<exposureMonths<<' '<<zombieCooldown<<' '<<nextId<<' '<<resolved<<' '<<rng<<' '<<sick.size()<<' ';for(auto& [id,count]:sick)o<<id<<' '<<count<<' ';o<<incidents.size()<<' ';for(auto& c:incidents)o<<c.id<<' '<<c.kind<<' '<<c.target<<' '<<c.severity<<' '<<c.age<<' '<<c.stolen<<' ';o<<units.size()<<' ';for(auto& u:units){o<<u.kind<<' '<<u.home<<' '<<u.call<<' '<<u.step<<' '<<u.credit<<' '<<u.working<<' '<<u.returning<<' '<<u.path.size()<<' ';for(int id:u.path)o<<id<<' ';}o<<justiceCoverage<<' '<<bankRate<<' '<<defaultRate<<' '<<crimeReports<<' '<<theftsSolved<<' '<<corruptionMonths<<' '<<missingFunds<<' '<<lastBankNet<<' '<<corruptionNoticePending;return o.str();
 }
 void CivicServices::load(const std::string& text,int side){
- CivicServices v;std::istringstream in(text);int version;auto require=[&](bool ok){if(!ok)throw std::runtime_error("Invalid civic service save state");};require(bool(in>>version)&&version==1);for(int& b:v.budget){in>>b;require(b>=0&&b<=200);}in>>v.autoBudget>>v.autoTax>>v.zombiesEnabled>>v.zombieNoticePending>>v.taxCeiling>>v.reserve>>v.education>>v.crime>>v.sickTotal>>v.exposureMonths>>v.zombieCooldown>>v.nextId>>v.resolved>>v.rng;require(bool(in)&&v.taxCeiling>=1&&v.taxCeiling<=CityEvolution::MaxTaxLimit&&v.reserve>=0&&v.reserve<=1000000&&v.education>=0&&v.education<=1000&&v.crime>=0&&v.crime<=200&&v.exposureMonths>=0&&v.zombieCooldown>=0&&v.nextId>0&&v.resolved>=0);int cells=side*side,n;auto valid=[&](int id){return id>=0&&id<cells;};in>>n;require(bool(in)&&n>=0&&n<=cells);for(int j=0;j<n;++j){int id,count;in>>id>>count;require(bool(in)&&valid(id)&&count>=0&&count<=100000);v.sick[id]=count;}in>>n;require(bool(in)&&n>=0&&n<=64);std::set<int> ids;for(int j=0;j<n;++j){Incident c;in>>c.id>>c.kind>>c.target>>c.severity>>c.age;require(bool(in)&&c.id>0&&c.id<v.nextId&&ids.insert(c.id).second&&c.kind>=0&&c.kind<=3&&valid(c.target)&&c.severity>=-3&&c.severity<=100&&c.age>=0);v.incidents.push_back(c);}in>>n;require(bool(in)&&n>=0&&n<=128);for(int j=0;j<n;++j){Unit u;int steps;in>>u.kind>>u.home>>u.call>>u.step>>u.credit>>u.working>>u.returning>>steps;require(bool(in)&&u.kind>=0&&u.kind<=3&&valid(u.home)&&steps>0&&steps<=cells&&u.step>=0&&u.step<steps&&u.credit>=0&&u.credit<=100&&u.working>=0);for(int k=0;k<steps;++k){int id;in>>id;require(bool(in)&&valid(id));if(k){int prev=u.path.back();require(std::abs(prev%side-id%side)+std::abs(prev/side-id/side)==1);}u.path.push_back(id);}v.units.push_back(std::move(u));}in>>std::ws;require(in.eof());*this=std::move(v);
+ CivicServices v;std::istringstream in(text);int version;auto require=[&](bool ok){if(!ok)throw std::runtime_error("Invalid civic service save state");};require(bool(in>>version)&&(version==1||version==2));for(int& b:v.budget){in>>b;require(b>=0&&b<=200);}in>>v.autoBudget>>v.autoTax>>v.zombiesEnabled>>v.zombieNoticePending>>v.taxCeiling>>v.reserve>>v.education>>v.crime>>v.sickTotal>>v.exposureMonths>>v.zombieCooldown>>v.nextId>>v.resolved>>v.rng;require(bool(in)&&v.taxCeiling>=1&&v.taxCeiling<=CityEvolution::MaxTaxLimit&&v.reserve>=0&&v.reserve<=1000000&&v.education>=0&&v.education<=1000&&v.crime>=0&&v.crime<=200&&v.exposureMonths>=0&&v.zombieCooldown>=0&&v.nextId>0&&v.resolved>=0);int cells=side*side,n;auto valid=[&](int id){return id>=0&&id<cells;};in>>n;require(bool(in)&&n>=0&&n<=cells);for(int j=0;j<n;++j){int id,count;in>>id>>count;require(bool(in)&&valid(id)&&count>=0&&count<=100000);v.sick[id]=count;}in>>n;require(bool(in)&&n>=0&&n<=64);std::set<int> ids;for(int j=0;j<n;++j){Incident c;in>>c.id>>c.kind>>c.target>>c.severity>>c.age;if(version>=2)in>>c.stolen;require(bool(in)&&c.id>0&&c.id<v.nextId&&ids.insert(c.id).second&&c.kind>=0&&c.kind<=3&&valid(c.target)&&c.severity>=-3&&c.severity<=100&&c.age>=0&&c.stolen>=0&&c.stolen<=25);v.incidents.push_back(c);}in>>n;require(bool(in)&&n>=0&&n<=128);for(int j=0;j<n;++j){Unit u;int steps;in>>u.kind>>u.home>>u.call>>u.step>>u.credit>>u.working>>u.returning>>steps;require(bool(in)&&u.kind>=0&&u.kind<=3&&valid(u.home)&&steps>0&&steps<=cells&&u.step>=0&&u.step<steps&&u.credit>=0&&u.credit<=100&&u.working>=0);for(int k=0;k<steps;++k){int id;in>>id;require(bool(in)&&valid(id));if(k){int prev=u.path.back();require(std::abs(prev%side-id%side)+std::abs(prev/side-id/side)==1);}u.path.push_back(id);}v.units.push_back(std::move(u));}if(version>=2){
+ in>>v.justiceCoverage>>v.bankRate>>v.defaultRate>>v.crimeReports>>v.theftsSolved>>v.corruptionMonths>>v.missingFunds>>v.lastBankNet>>v.corruptionNoticePending;
+ require(bool(in)&&v.justiceCoverage>=0&&v.justiceCoverage<=100&&v.bankRate>=1&&v.bankRate<=25&&v.defaultRate>=0&&v.defaultRate<=100&&v.crimeReports>=0&&v.theftsSolved>=0&&v.corruptionMonths>=0&&v.missingFunds>=0&&v.missingFunds<=1000000);
+ }in>>std::ws;require(in.eof());*this=std::move(v);
 }
 
 CivicServices::Fiscal CivicServices::fiscal(const World& w) const {
  const auto& in=w.stats.income; const auto& ex=w.stats.expenses; Fiscal f;
  // Revenue accounts are ledger credits, stored with a negative sign.
- f.revenue=-(1LL*in.income_tax.stat+in.goods_tax.stat+in.coal_tax.stat+in.export_tax.stat+in.transit_fares.stat+in.service_revenue.stat);
- f.operating=1LL*ex.import.stat+ex.unemployment.stat+ex.transport.stat+ex.windmill.stat+ex.university.stat+ex.recycle.stat+ex.deaths.stat+ex.health.stat+ex.school.stat+ex.police.stat+ex.church.stat+ex.firestation.stat+ex.cricket.stat+ex.interest.stat+ex.rockets.stat;
+ f.revenue=-(1LL*in.income_tax.stat+in.goods_tax.stat+in.coal_tax.stat+in.export_tax.stat+in.transit_fares.stat+in.service_revenue.stat+in.bank_interest.stat+in.recovered_funds.stat);
+ f.operating=1LL*ex.import.stat+ex.unemployment.stat+ex.transport.stat+ex.windmill.stat+ex.university.stat+ex.recycle.stat+ex.deaths.stat+ex.health.stat+ex.school.stat+ex.police.stat+ex.courts.stat+ex.corruption.stat+ex.bank_losses.stat+ex.church.stat+ex.firestation.stat+ex.cricket.stat+ex.interest.stat+ex.rockets.stat;
  f.incomeTax=-1LL*in.income_tax.stat;
  for(auto*c:w.map.constructions) if(auto*r=dynamic_cast<Residence*>(c)) f.population+=r->local_population;
  return f;
@@ -273,4 +302,118 @@ std::string CivicServices::financialAdvice(const World& w) const {
  if(!workshops)result+="Consider a pottery workshop once workers, ore and coal are available. ";
  if(ex.unemployment.stat>f.incomeTax/2)result+="Social support is a large expense: connect homes to jobs. ";
  return result;
+}
+
+int CivicServices::policeProtection(const World& w,MapPoint target) const {
+ if(budget[POLICE]<=0) return 0;
+ const int targetId=idOf(w,target);
+ // Evaluate nearby stations by actual traversable path. Limit searches on
+ // large maps; distance alone cannot protect a neighborhood across water.
+ std::vector<std::pair<int,const Construction*>> nearby;
+ for(auto* c:w.map.constructions) {
+  if(c->isDead()||c->constructionGroup->group!=GROUP_POLICE||!stationReady(*c,POLICE))continue;
+  const int distance=std::abs(c->point.x-target.x)+std::abs(c->point.y-target.y);
+  if(distance<=40) nearby.emplace_back(distance,c);
+ }
+ std::sort(nearby.begin(),nearby.end(),[&](auto a,auto b){
+  return a.first!=b.first?a.first<b.first:idOf(w,a.second->point)<idOf(w,b.second->point);
+ });
+ int best=0;
+ for(size_t i=0;i<std::min<size_t>(3,nearby.size());++i){
+  const auto* c=nearby[i].second;
+  const int home=idOf(w,c->point);
+  auto path=route(w,home,targetId);
+  if(path.empty())continue;
+  int cost=0;for(int tile:path)cost+=terrainCost(w,tile,home,targetId);
+  int protection=std::min(100,budget[POLICE])*std::clamp(130-cost/3,0,100)/100;
+  // A funded but undersupplied station still has some emergency capacity.
+  if(c->commodityCount[STUFF_LABOR]<4 || c->commodityCount[STUFF_GOODS]<1)protection=protection/2;
+  int out=0;for(auto& u:units)if(u.home==home)++out;
+  if(out>=std::max(1,budget[POLICE]/50))protection=protection/2;
+  best=std::max(best,protection);
+ }
+ return best;
+}
+
+int CivicServices::protestFireRisk(int approval,int protection) {
+ // Conditional probability during a demonstration, not a monthly rate.
+ // Good policing lowers the risk even in a very unhappy city.
+ const int anger=std::clamp(40-approval,0,40);
+ return std::clamp(anger/3+(100-std::clamp(protection,0,100))*18/100,0,35);
+}
+
+std::string CivicServices::neighborhood(const World& w,int target) const {
+ const auto p=pointOf(w,target);
+ const int district=w.evolution.districtAt(p.x,p.y);
+ const std::string location="("+std::to_string(p.x)+", "+std::to_string(p.y)+")";
+ return district>=0 ? w.evolution.districts[district].name+" "+location :
+   "neighborhood "+location;
+}
+
+bool CivicServices::reportTheft(World& w,int target) {
+ auto* home=at(w,target);
+ if(!home || !GROUP_IS_RESIDENCE(home->constructionGroup->group) ||
+    static_cast<Residence*>(home)->local_population<=0 || home->commodityCount[STUFF_GOODS]<=0)return false;
+ if(std::any_of(incidents.begin(),incidents.end(),[&](const Incident& c){
+  return c.kind==CRIME_CALL&&c.target==target;
+ }))return false;
+ if(!addIncident(CRIME_CALL,target,5))return false;
+ auto& incident=incidents.back();
+ incident.stolen=std::min(5,home->commodityCount[STUFF_GOODS]);
+ home->commodityCount[STUFF_GOODS]-=incident.stolen;
+ ++crimeReports;
+ std::string cause=!(home->flags&FLAG_EMPLOYED)?"employment hardship":
+   policeProtection(w,home->point)<40?"weak local police protection":
+   education<300?"limited education":"opportunistic theft";
+ w.evolution.headline("Theft in "+neighborhood(w,target)+": "+std::to_string(incident.stolen)+
+   " goods stolen. Contributing risk: "+cause+".");
+ return true;
+}
+
+void CivicServices::lawAndFinance(World& w,int population,int unemployed,int courts,int banks,int stations) {
+ justiceCoverage=population>0?static_cast<int>(std::min(100LL,1LL*courts*3000*100/population)):0;
+ // Municipal bank portfolio is bounded by serviced residents and branch
+ // capacity. Report interest net of annualized defaults; the treasury
+ // receives only the net operating result, never the notional loan principal.
+ defaultRate=0;lastBankNet=0;
+ if(banks>0&&population>0) {
+  bankRate=std::clamp(bankRate,1,25);
+  const int hardship=static_cast<int>(std::clamp(100LL*unemployed/population,0LL,100LL));
+  const int excess=std::max(0,bankRate-8);
+  defaultRate=std::clamp(1+hardship/10+excess*excess/9+std::max(0,45-w.evolution.approval)/10,0,100);
+  const long long portfolio=std::min(50000LL*banks,100LL*population);
+  const int income=static_cast<int>(std::min({1000000LL,portfolio*bankRate/1200,
+    1LL*std::numeric_limits<int>::max()-w.total_money}));
+  const int losses=static_cast<int>(std::min(1000000LL,portfolio*defaultRate/1200));
+  if(income)w.income(income,w.stats.income.bank_interest);
+  const int payable=static_cast<int>(std::min<long long>(losses,std::max(0LL,1LL*w.total_money+2000000000LL)));
+  if(payable)w.expense(payable,w.stats.expenses.bank_losses);
+  lastBankNet=income-payable;
+  if(excess>0 && defaultRate>=12)
+   w.evolution.headline("Banking stress: lending defaults reached "+std::to_string(defaultRate)+
+     "% annualized. High interest and hardship are reducing household wellbeing.");
+ }
+ // Three consecutive months below the minimum funding threshold, or
+ // without police, can trigger a municipal corruption scandal.
+ if(population>=100&&(budget[POLICE]<40||stations==0)) {
+  corruptionMonths=std::min(24,corruptionMonths+1);
+  if(corruptionMonths>=3 && w.total_money>1000 && missingFunds<1000000 && random()%100<35) {
+   const int stolen=std::min({1000000-missingFunds,5000,std::max(100,w.total_money/100)});
+   w.expense(stolen,w.stats.expenses.corruption,false);
+   if(missingFunds==0)corruptionNoticePending=true;
+   missingFunds+=stolen;
+   w.evolution.headline("Corruption scandal: $"+std::to_string(stolen)+
+     " missing from the treasury. Restore police funding and oversight.");
+  }
+ } else {
+  corruptionMonths=0;
+  if(missingFunds>0&&budget[POLICE]>=60&&stations>0) {
+   const int recovered=std::min(missingFunds,std::max(50,missingFunds*(10+justiceCoverage/5)/100));
+   const int actual=static_cast<int>(std::min<long long>(recovered,1LL*std::numeric_limits<int>::max()-w.total_money));
+   if(actual>0){w.income(actual,w.stats.income.recovered_funds);missingFunds-=actual;
+    if(missingFunds==0)corruptionNoticePending=false;
+    w.evolution.headline("Anti-corruption investigation recovered $"+std::to_string(actual)+
+     ". Outstanding: $"+std::to_string(missingFunds)+".");}
+  }
+ }
 }

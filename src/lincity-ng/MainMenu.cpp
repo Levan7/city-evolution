@@ -362,6 +362,14 @@ void MainMenu::changeNewWorldLen(bool next) {
 void
 MainMenu::loadCreditsMenu() {
   creditsMenu = menuSwitch->findComponent("credits-menu");
+  auto* pages = dynamic_cast<SwitchComponent*>(creditsMenu->findComponent("CreditsPages"));
+  if(!pages) throw std::runtime_error("Missing credits pages");
+  getButton(*creditsMenu, "AboutCreditsButton")->clicked.connect([pages](Button*) {
+    pages->switchComponent("AboutPage");
+  });
+  getButton(*creditsMenu, "UpstreamCreditsButton")->clicked.connect([pages](Button*) {
+    pages->switchComponent("UpstreamPage");
+  });
   Button* backButton = getButton(*creditsMenu, "BackButton");
   backButton->clicked.connect(std::bind(&MainMenu::creditsBackButtonClicked, this, _1));
 }
@@ -756,6 +764,8 @@ MainMenu::quitButtonClicked(Button *) {
 void
 MainMenu::creditsButtonClicked(Button* ) {
   getSound()->playSound("Click");
+  auto* pages = dynamic_cast<SwitchComponent*>(creditsMenu->findComponent("CreditsPages"));
+  if(pages) pages->switchComponent("AboutPage");
   switchMenu(creditsMenu);
 }
 
@@ -1155,6 +1165,36 @@ void MainMenu::captureUi(const std::filesystem::path& directory) {
   switchMenu(optionsMenu);
   menu->draw(*painter);
   saveUiScreenshot(directory / "options.png");
+  // Exercise the new project credit page and legacy acknowledgments as live controls.
+  creditsButtonClicked(nullptr);
+  menu->draw(*painter);
+  saveUiScreenshot(directory / "about-city-evolution.png");
+  auto* creditPages = dynamic_cast<SwitchComponent*>(creditsMenu->findComponent("CreditsPages"));
+  if(!creditPages || !creditPages->getActiveComponent() ||
+     creditPages->getActiveComponent()->getName() != "AboutPage")
+    throw std::runtime_error("City Evolution credits did not open");
+  auto clickCreditButton = [&](const char* name) {
+    auto* button = getButton(*creditsMenu, name);
+    const auto position = button->relative2Global(button->getSize()/2);
+    for(auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
+      SDL_Event event{};
+      event.type=type;
+      event.button.button=SDL_BUTTON_LEFT;
+      event.button.x=position.x;
+      event.button.y=position.y;
+      menu->event(Event(event));
+    }
+  };
+  clickCreditButton("UpstreamCreditsButton");
+  if(!creditPages->getActiveComponent() || creditPages->getActiveComponent()->getName() != "UpstreamPage")
+    throw std::runtime_error("Upstream credits tab did not open");
+  menu->draw(*painter);
+  saveUiScreenshot(directory / "upstream-credits.png");
+  clickCreditButton("AboutCreditsButton");
+  if(!creditPages->getActiveComponent() || creditPages->getActiveComponent()->getName() != "AboutPage")
+    throw std::runtime_error("City Evolution credits tab did not reopen");
+  clickCreditButton("BackButton");
+  switchMenu(optionsMenu);
   const auto clickArrowRim = [&](Component& page, const char* button, const char* label) {
     auto* arrow=getCheckButton(page,button);
     const auto position=arrow->relative2Global(arrow->getSize()/2 + Vector2(19,0));

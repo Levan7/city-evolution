@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<Document style="helpdocument">
+  <p style="htitle">Municipal bank</p>
+  <img src="images/tiles/municipal-bank.png" halign="center"/>
+  <p style="hp">A three by three bank, $30,000, available at 20% technology. Staffed banks earn interest on a bounded loan portfolio but bear default losses. Set annual lending interest in Budget and public services, Law / Bank. Rates above 8% can increase defaults and reduce wellbeing. Requires labor and goods.</p>
+</Document>

@@ -24,12 +24,28 @@ public:
   bool protesting() const;
   bool ruined = false;
   bool modern = false;
+  bool unrestFire = false;
+  int unrestRisk = 0;
   int protestUntil = 0;
   int rebuildDays = 0;
   void save(xmlTextWriterPtr) const override;
 protected:
   bool loadMember(xmlpp::TextReader&, unsigned int) override;
 };
+
+class CivicInstitutionGroup : public ConstructionGroup {
+public:
+  CivicInstitutionGroup(const std::string&, int group, int cost, int tech);
+  Construction* createConstruction(World&) override;
+};
+class CivicInstitution : public Construction {
+public:
+  CivicInstitution(World&, ConstructionGroup*);
+  void update() override;
+  void report(Mps&,bool) const override;
+  bool staffed() const;
+};
+extern CivicInstitutionGroup courthouseGroup, bankGroup;
 
 extern CivicBuildingGroup policeGroup,glassOfficeGroup,bronzeOfficeGroup,decoOfficeGroup;
 extern ResidenceConstructionGroup ivoryTowerGroup,brickTowerGroup,sandTowerGroup;

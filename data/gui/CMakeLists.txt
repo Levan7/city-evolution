@@ -10,6 +10,7 @@ set(guiSourceFiles
   app.xml
   buttonpanel.xml
   creditslist.xml
+  upstreamcredits.xml
   credits.xml
   dialog.xml
   helpwindow.xml

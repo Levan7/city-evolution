@@ -374,8 +374,25 @@ void TransitSystem::update(World& w,bool account,bool initializeSchedule){
  }
  for(auto& hub:hubs)if(hub.riders){passengers[hub.mode]+=hub.riders;running[hub.mode]+=int(hub.stops.size());}
  for(auto& hub:hubs) if(!hub.route.path.empty() &&
-   std::count_if(hub.stops.begin(),hub.stops.end(),[](const auto* stop){return stop->active;}) >= 2)
-   routes.push_back(std::move(hub.route));
+   std::count_if(hub.stops.begin(),hub.stops.end(),[](const auto* stop){return stop->active;}) >= 2) {
+   if(hub.mode!=BUS){routes.push_back(std::move(hub.route));continue;}
+   // Draw a minimal network of shuttles between connected, staffed stops
+   // rather than one vehicle on only the longest segment of the network.
+   using Edge=std::pair<size_t,std::pair<int,int>>;
+   std::vector<Edge> edges;
+   for(auto& [ends,path]:hub.transferPaths)if(path.size()>1)edges.emplace_back(path.size(),ends);
+   std::sort(edges.begin(),edges.end());
+   std::vector<int> parent(hub.stops.size());for(size_t i=0;i<parent.size();++i)parent[i]=int(i);
+   auto root=[&](int i){while(parent[i]!=i)i=parent[i];return i;};
+   int rendered=0;
+   for(const auto& edge:edges) {
+     const auto ends=edge.second;int a=root(ends.first),b=root(ends.second);
+     if(a==b)continue;parent[a]=b;
+     routes.push_back({BUS,hub.transferPaths.at(ends)});
+     if(++rendered>=32)break; // limit visuals per connected network
+   }
+   if(!rendered)routes.push_back(std::move(hub.route));
+ }
  for(int mode=0;mode<4;++mode)faresMonth+=passengers[mode]*fares[mode];
  if(account || initializeSchedule) trips=std::move(planned);
  if(account){assessedMonth=month;w.income(faresMonth,w.stats.income.transit_fares);int trackCost=int(tunnels.size()+viaducts.size())*2;w.expense(trackCost,w.stats.expenses.transport);upkeepMonth=trackCost;}

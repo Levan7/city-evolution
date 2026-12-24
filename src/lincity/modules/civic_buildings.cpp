@@ -67,21 +67,21 @@ bool CivicLandmark::protesting() const {
 
 void CivicLandmark::update() {
   if(ruined) {
+    if(world.civic.burningAt(point.y*world.map.len()+point.x)) return;
     // Simulation suspends updates while the incident is active. A crew must
     // extinguish the fire before the restoration countdown can begin.
     if(!rebuildDays) rebuildDays=30;
     if(--rebuildDays==0) {
       ruined=false;
-      modern=world.tech_level>=MAX_TECH_LEVEL/4;
+      if(unrestFire && world.tech_level>=MAX_TECH_LEVEL/4) modern=true;
+      unrestFire=false; unrestRisk=0;
       world.evolution.headline(constructionGroup->name+" rebuilt after the fire.");
     }
     return;
   }
-  if(constructionGroup->group==GROUP_CITY_HALL && !modern &&
-     world.tech_level>=MAX_TECH_LEVEL/4) {
-    modern=true;
-    world.evolution.headline("The historic city hall has been replaced by a modern civic building.");
-  }
+  // A rescued landmark retains its original architecture. Only a
+  // destructive unrest fire permits modernization on reconstruction.
+  if(!world.civic.burningAt(point.y*world.map.len()+point.x)) unrestFire=false;
   if(world.total_time%NUMOF_DAYS_IN_MONTH != 0 || protesting() ||
      world.stats.population.housed_m.stat<=0) return;
   const int approval=world.evolution.approval;
@@ -90,9 +90,14 @@ void CivicLandmark::update() {
   if(world.civic.random()%100 >= chance) return;
   protestUntil=world.total_time+20+static_cast<int>(world.civic.random()%21);
   world.evolution.headline("Citizens are demonstrating at "+constructionGroup->name+". Query it to read their demands.");
-  if(approval<20 && world.civic.random()%100<15) {
-    if(world.civic.beginFire(world,*this))
-      world.evolution.headline("Severe unrest: a civic landmark is burning.");
+  const int protection=world.civic.policeProtection(world,point);
+  unrestRisk=CivicServices::protestFireRisk(approval,protection);
+  if(world.civic.random()%100 < unsigned(unrestRisk)) {
+    if(world.civic.beginFire(world,*this)) {
+      unrestFire=true;
+      world.evolution.headline("Public unrest: "+constructionGroup->name+" is burning. Police protection "+
+        std::to_string(protection)+"%.");
+    }
   }
 }
 
@@ -130,6 +135,7 @@ void CivicLandmark::report(Mps& m,bool) const {
   if(burning) m.add_s(ruined?"Ruined - awaiting fire crews":"Fire - crews needed");
   else if(ruined) m.add_sd("Rebuilding: days left",rebuildDays?rebuildDays:30);
   else m.add_s(protesting()?"Public demonstration":"Public square is quiet");
+  m.add_sd("Police protection %",world.civic.policeProtection(world,point));
   m.add_s("Citizens' priorities:");
   const auto advice=world.evolution.advise(world);
   if(advice.empty()) m.add_s("Maintain city services");
@@ -140,6 +146,7 @@ void CivicLandmark::report(Mps& m,bool) const {
 void CivicLandmark::save(xmlTextWriterPtr writer) const {
   xmlTextWriterWriteElement(writer,(xmlStr)"landmark_ruined",xmlFormat<int>(ruined));
   xmlTextWriterWriteElement(writer,(xmlStr)"landmark_modern",xmlFormat<int>(modern));
+  xmlTextWriterWriteElement(writer,(xmlStr)"landmark_unrest_fire",xmlFormat<int>(unrestFire));
   xmlTextWriterWriteElement(writer,(xmlStr)"landmark_protest_until",xmlFormat<int>(protestUntil));
   xmlTextWriterWriteElement(writer,(xmlStr)"landmark_rebuild_days",xmlFormat<int>(rebuildDays));
   Construction::save(writer);
@@ -149,8 +156,51 @@ bool CivicLandmark::loadMember(xmlpp::TextReader& reader,unsigned int version) {
   const auto name=reader.get_name();
   if(name=="landmark_ruined") ruined=xmlParse<int>(reader.read_inner_xml())!=0;
   else if(name=="landmark_modern") modern=xmlParse<int>(reader.read_inner_xml())!=0;
+  else if(name=="landmark_unrest_fire") unrestFire=xmlParse<int>(reader.read_inner_xml())!=0;
   else if(name=="landmark_protest_until") protestUntil=std::max(0,xmlParse<int>(reader.read_inner_xml()));
   else if(name=="landmark_rebuild_days") rebuildDays=std::clamp(xmlParse<int>(reader.read_inner_xml()),0,30);
   else return Construction::loadMember(reader,version);
   return true;
+}
+
+CivicInstitutionGroup courthouseGroup("Courthouse", GROUP_COURTHOUSE, 18000, MAX_TECH_LEVEL*8/100);
+CivicInstitutionGroup bankGroup("Municipal bank", GROUP_BANK, 30000, MAX_TECH_LEVEL*20/100);
+CivicInstitutionGroup::CivicInstitutionGroup(const std::string& name,int group,int cost,int tech)
+ : ConstructionGroup(name,name,true,group,3,blue(24),0,cost/10,20,cost,tech,0) {
+  commodityRuleCount[STUFF_LABOR]={1000,true,false};
+  commodityRuleCount[STUFF_GOODS]={500,true,false};
+  commodityRuleCount[STUFF_WASTE]={500,false,true};
+}
+Construction* CivicInstitutionGroup::createConstruction(World& w){return new CivicInstitution(w,this);}
+CivicInstitution::CivicInstitution(World& w,ConstructionGroup* g):Construction(w){
+  constructionGroup=g;initialize_commodities();
+  commodityMaxCons[STUFF_LABOR]=4*NUMOF_DAYS_IN_MONTH;
+  commodityMaxCons[STUFF_GOODS]=NUMOF_DAYS_IN_MONTH;
+  commodityMaxProd[STUFF_WASTE]=NUMOF_DAYS_IN_MONTH;
+}
+bool CivicInstitution::staffed() const {
+  return !(flags&FLAG_EVACUATE) &&
+    !world.civic.burningAt(point.y*world.map.len()+point.x) &&
+    (commodityCount[STUFF_LABOR]>=4 && commodityCount[STUFF_GOODS]>=1 && commodityCount[STUFF_WASTE]<500);
+}
+void CivicInstitution::update(){
+  if(staffed() && commodityCount[STUFF_WASTE]<500){
+    consumeStuff(STUFF_LABOR,4);consumeStuff(STUFF_GOODS,1);produceStuff(STUFF_WASTE,1);
+    if(constructionGroup->group==GROUP_COURTHOUSE)
+      world.expense(3,world.stats.expenses.courts);
+  }
+  if(world.total_time%NUMOF_DAYS_IN_MONTH==NUMOF_DAYS_IN_MONTH-1)reset_prod_counters();
+}
+void CivicInstitution::report(Mps& m,bool production) const{
+  m.add_s(constructionGroup->name);
+  m.add_s(staffed()?"Staffed and supplied":"Needs labor and goods");
+  if(constructionGroup->group==GROUP_COURTHOUSE){
+    m.add_sd("City justice coverage %",world.civic.justiceCoverage);
+    m.add_s("Reduces crime and improves order");
+  }else{
+    m.add_sd("Annual lending rate %",world.civic.bankRate);
+    m.add_sd("City loan defaults %",world.civic.defaultRate);
+    m.add_s("Budget: adjust lending rate");
+  }
+  list_commodities(m,production);
 }

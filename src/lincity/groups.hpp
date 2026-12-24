@@ -26,7 +26,9 @@
 
 /******* Buildings // GROUPS ************/
 
-#define NUM_OF_GROUPS   109
+#define NUM_OF_GROUPS   111
+#define GROUP_COURTHOUSE 109
+#define GROUP_BANK 110
 #define GROUP_GOTHIC_HOME 106
 #define GROUP_CITY_HALL 107
 #define GROUP_PARLIAMENT 108

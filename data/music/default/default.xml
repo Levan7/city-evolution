@@ -1,8 +1,7 @@
 <?xml version="1.0"?>
-<!-- Lincity default music theme -->
-<!-- This file should be in music/default/default.xml with the old songs. -->
+<!-- City Evolution original ambient soundtrack. The classic soundtrack is available through the classic theme. -->
 <musicTheme>
-    <song title="Robert van Herk - City Blues" filename="02_Robert-van-Herk_City-Blues.ogg" lowest-tech-level="0" highest-tech-level="0" />
-    <song title="Robert van Herk - Architectural Contemplations" filename="03_Robert-van-Herk_Architectural-Contemplations.ogg" lowest-tech-level="1" highest-tech-level="0" />
-    <song title="Pronobozo - Lincity" filename="01_pronobozo_lincity.ogg" lowest-tech-level="2" highest-tech-level="0" />
+    <song title="A City Breathing" filename="CE-02-A-City-Breathing.ogg" lowest-tech-level="0" highest-tech-level="0" />
+    <song title="First Light" filename="CE-01-First-Light.ogg" lowest-tech-level="0" highest-tech-level="0" />
+    <song title="Winter Horizon" filename="CE-03-Winter-Horizon.ogg" lowest-tech-level="0" highest-tech-level="0" />
 </musicTheme>

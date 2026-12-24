@@ -2,21 +2,16 @@
 <component type="desktop">
   <id>io.github.lincity_ng.lincity-ng</id>
   <launchable type="desktop-id">io.github.lincity_ng.lincity-ng.desktop</launchable>
-  <name>LinCity-NG</name>
-  <summary>Plan and build a city</summary>
+  <name>City Evolution</name>
+  <summary>Build a living city and shape its future</summary>
   <description>
-    <p>
-      LinCity-NG is a city simulation game where you are required to build and maintain a city.
-      You can win the game either by building a sustainable economy or by evacuating all citizens with spaceships.
-    </p>
-    <p>
-      Bring up in-game help with [F1] for details on how to play.
-    </p>
+    <p>City Evolution is an open-source city-building simulation developed by Levan at Biscuit Maker Games. Grow a settlement into a connected city through supply chains, transportation, public services, technology and political decisions.</p>
+    <p>City Evolution builds on LinCity-NG; original contributor credits and licenses remain available in the game. Use F1 for illustrated player help.</p>
   </description>
-  <url type="homepage">https://github.com/lincity-ng/lincity-ng</url>
-  <url type="bugtracker">https://github.com/lincity-ng/lincity-ng/issues</url>
-  <developer id="io.github.lincity_ng">
-    <name>The LinCity-NG team</name>
+  <url type="homepage">https://github.com/Levan7/city-evolution</url>
+  <url type="bugtracker">https://github.com/Levan7/city-evolution/issues</url>
+  <developer id="io.github.levan7">
+    <name>Biscuit Maker Games</name>
   </developer>
   <project_license>GPL-2.0-or-later</project_license>
   <metadata_license>CC0-1.0</metadata_license>
@@ -28,28 +23,11 @@
     <category>Game</category>
     <category>Simulation</category>
   </categories>
-  <screenshots>
-    <screenshot type="default">
-      <caption>An early game city with a port</caption>
-      <image type="source">https://raw.githubusercontent.com/lincity-ng/lincity-ng/master/contrib/screenshots/screenshot-1.png</image>
-    </screenshot>
-    <screenshot>
-      <caption>Unlocking blacksmiths</caption>
-      <image type="source">https://raw.githubusercontent.com/lincity-ng/lincity-ng/master/screenshots/screenshot-2.png</image>
-    </screenshot>
-    <screenshot>
-      <caption>A late game city with rockets being built</caption>
-      <image type="source">https://raw.githubusercontent.com/lincity-ng/lincity-ng/master/screenshots/screenshot-3.png</image>
-    </screenshot>
-  </screenshots>
   <branding>
     <color type="primary" scheme_preference="light">#0e9206</color>
     <color type="primary" scheme_preference="dark">#4c3f3e</color>
   </branding>
   <releases>
-    <release version="2.15.0" date="2026-05-08"/>
-    <release version="2.14.2" date="2025-09-22"/>
-    <release version="2.14.1" date="2025-08-07"/>
-    <release version="2.14.0" date="2025-07-04"/>
+    <release version="0.36.0-preview" type="development" date="2026-12-24"/>
   </releases>
 </component>

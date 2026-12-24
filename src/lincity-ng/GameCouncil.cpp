@@ -735,6 +735,13 @@ void Game::showPublicServices() {
       + ". Below 100% reduces operating days. Above 100% increases capacity.");
     getButton(*w, "AutoBudget")->setCaptionText(civic.autoBudget ? "Auto funding: ON (click to stop)" : "Apply recommended funding and turn on auto funding");
 
+    getParagraph(*w,"LawLine")->setText("Crime reports: "+std::to_string(civic.crimeReports)+
+      " | thefts solved: "+std::to_string(civic.theftsSolved)+" | justice coverage: "+std::to_string(civic.justiceCoverage)+"%");
+    getParagraph(*w,"CorruptionLine")->setText("Missing public funds: "+dollars(civic.missingFunds)+
+      " | recovered this year: "+dollars(-1LL*world->stats.income.recovered_funds.acc));
+    getParagraph(*w,"BankRateLine")->setText("Annual lending interest: "+std::to_string(civic.bankRate)+"%");
+    getParagraph(*w,"BankResultLine")->setText("Banks: "+std::to_string(counts[GROUP_BANK])+
+      " | annualized default risk: "+std::to_string(civic.defaultRate)+"% | last monthly net: "+dollars(civic.lastBankNet));
     // Automation page
     const bool autonomous = world->evolution.fullAutonomy && world->evolution.mayorMode;
     getButton(*w, "FullAutonomy")->setCaptionText(autonomous ? "Full autonomy: ON (click to stop)" : "Full autonomy: OFF");
@@ -757,6 +764,9 @@ void Game::showPublicServices() {
     getButton(*w, button)->clicked.connect([pages, page](Button*) { if(pages) pages->switchComponent(page); });
   };
   tabs("TabTaxes", "TaxPage"); tabs("TabServices", "ServicesPage"); tabs("TabAutomation", "AutomationPage");
+  tabs("TabLawFinance","LawFinancePage");
+  bind("BankRateDown",[this](){world->civic.bankRate=std::max(1,world->civic.bankRate-1);});
+  bind("BankRateUp",[this](){world->civic.bankRate=std::min(25,world->civic.bankRate+1);});
 
   // Taxes: a manual change always switches automatic taxes off.
   auto manualTax = [this](int& rate, int delta, int low, int high) {
