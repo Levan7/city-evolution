@@ -6,11 +6,19 @@
 
 City Evolution is an open-source city-building simulation developed by **Levan at Biscuit Maker Games**. Grow a small settlement into a modern city where industry, transportation, technology, public services and political decisions are connected.
 
-[**Download Preview 37**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
+[**Download Preview 38**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
 
 [![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
 
-## What's new in Preview 37 — Meet the Advisors
+## What's new in Preview 38 — City Voices & Midnight Skies
+
+- Visit **City Hall → Advisors**. Each of the nine departments opens with a headline, a personal note about your city and a suggestion for what to do next. The detailed figures, affected buildings and **Go to** links follow.
+- Christmas trees and holiday snowfall run from **November 15 through January 15** on your computer's calendar. Your usual weather settings return on January 16.
+- Keep your city open as December 31 turns into January 1 at local midnight. Watch a 24-second fireworks show over your streets, with a burst of color at the finale.
+- Listen to **River Windows**, **The Last Tram** and **Gardens Above the City**. The Default soundtrack now has six original tracks totaling 15 minutes. Classic remains available in Settings.
+- **Balanced audio mix.** The music is clearer at ordinary listening volumes, with gentler building sounds, interface clicks, bells and weather ambience. Music and SoundFX still have separate controls, and both soundtracks retain their original recordings.
+
+## Also in Preview 37
 
 - Open **City Hall → Advisors** for nine departmental reports. Follow a shortage to a particular building or look up its inputs, outputs and cost. Elections can bring new faces to the council.
 - Choose from ten five-year plans. Approval lets the mayor build in your selected area. Check the plan for progress and the Mayor tab for any obstacles.
@@ -19,7 +27,7 @@ City Evolution is an open-source city-building simulation developed by **Levan a
 
 ## Game systems
 
-City Evolution is designed around connected, measurable city systems. The following overview covers the cumulative features through Preview 37.
+City Evolution is designed around connected, measurable city systems. The following overview covers the cumulative features through Preview 38.
 
 | Area | Changes |
 | --- | --- |

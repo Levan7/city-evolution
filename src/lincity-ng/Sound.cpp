@@ -22,6 +22,7 @@
 ** ---------------------------------------------------------------------- */
 
 #include "Sound.hpp"
+#include "AudioMix.hpp"
 #include <algorithm>
 #include "lincity/groups.hpp"
 
@@ -298,7 +299,7 @@ Sound::playSound(const std::string& name, float gain) {
   }
 
   effectGain = std::clamp(gain, 0.f, 1.f);
-  MIX_SetTrackGain(soundTrack, effectGain * .01f * getConfig()->soundVolume.get());
+  MIX_SetTrackGain(soundTrack, AudioMix::effectGain(getConfig()->soundVolume.get(), effectGain));
   MIX_SetTrackAudio(soundTrack, it->second);
   MIX_PlayTrack(soundTrack, 0);
 }
@@ -329,10 +330,10 @@ void Sound::setRainAmbience(float intensity) {
   if(!audioOpen) return;
   publishEffects();
   const auto now = SDL_GetTicks();
-  const float step = lastRainUpdate ? std::min<Uint64>(now - lastRainUpdate, 100) / 600.f : 0.f;
+  const float elapsed = lastRainUpdate ? float(std::min<Uint64>(now - lastRainUpdate, 100)) : 0.f;
   lastRainUpdate = now;
   const float target = getConfig()->soundEnabled.get()
-    ? intensity * getConfig()->soundVolume.get() * .01f : 0.f;
+    ? AudioMix::rainGain(getConfig()->soundVolume.get(), intensity) : 0.f;
   if(target <= 0 && rainGain <= 0) return;
   if(!rainTrack) {
     const auto sample = waves.find("RainAmbience");
@@ -341,7 +342,7 @@ void Sound::setRainAmbience(float intensity) {
     if(!rainTrack) return;
     MIX_SetTrackAudio(rainTrack, sample->second);
   }
-  rainGain += std::clamp(target - rainGain, -step, step);
+  rainGain = AudioMix::fadeRain(rainGain, target, elapsed);
   MIX_SetTrackGain(rainTrack, rainGain);
   if(rainGain <= 0) {
     if(MIX_TrackPlaying(rainTrack)) MIX_StopTrack(rainTrack, 0);
@@ -366,7 +367,7 @@ void Sound::playASound(MIX_Audio *chunk) {
   if(!audioOpen)
     return;
   effectGain = 1.f;
-  MIX_SetTrackGain(soundTrack, .01f * getConfig()->soundVolume.get());
+  MIX_SetTrackGain(soundTrack, AudioMix::effectGain(getConfig()->soundVolume.get()));
   MIX_SetTrackAudio(soundTrack, chunk);
   MIX_PlayTrack(soundTrack, 0);
 }
@@ -458,7 +459,7 @@ Sound::playMusic() {
   if(!eligible)return;
   currentMusic=MIX_LoadAudio(mixer,currentTrack.filename.string().c_str(),false);
   if(!currentMusic){std::cerr<<"Couldn't load music: "<<SDL_GetError()<<'\n';return;}
-  MIX_SetTrackAudio(musicTrack,currentMusic);MIX_SetTrackGain(musicTrack,getConfig()->musicVolume.get()*.01f);
+  MIX_SetTrackAudio(musicTrack,currentMusic);MIX_SetTrackGain(musicTrack,AudioMix::musicGain(getConfig()->musicVolume.get()));
   MIX_SetTrackStoppedCallback(musicTrack,musicHalted,this);MIX_PlayTrack(musicTrack,0);
 }
 
@@ -488,8 +489,7 @@ Sound::setMusicVolume(int vol)
 {
     vol=std::clamp(vol,0,100);
     getConfig()->musicVolume.session = vol;
-    float volvalue = .01f * vol;
-    if(audioOpen&&musicTrack)MIX_SetTrackGain(musicTrack, volvalue);
+    if(audioOpen&&musicTrack)MIX_SetTrackGain(musicTrack, AudioMix::musicGain(vol));
 }
 
 void
@@ -497,8 +497,7 @@ Sound::setSoundVolume(int vol)
 {
     vol=std::clamp(vol,0,100);
     getConfig()->soundVolume.session = vol;
-    float volvalue = .01f * vol;
-    if(audioOpen&&soundTrack)MIX_SetTrackGain(soundTrack, effectGain * volvalue);
+    if(audioOpen&&soundTrack)MIX_SetTrackGain(soundTrack, AudioMix::effectGain(vol, effectGain));
 }
 
 

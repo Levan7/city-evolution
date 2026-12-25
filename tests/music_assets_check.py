@@ -11,7 +11,12 @@ for theme in ("default", "classic"):
     playlist = root / theme / (theme + ".xml")
     songs = ET.parse(playlist).getroot()
     assert songs.tag == "musicTheme"
-    assert len(songs) == 3, f"{theme}: expected three tracks"
+    count = 6 if theme == "default" else 3
+    assert len(songs) == count, f"{theme}: expected {count} tracks"
+    for field in ("title", "filename"):
+        assert len({s.attrib[field] for s in songs}) == count, f"{theme}: duplicate {field}"
+    if theme == "default":
+        assert all(float(s.attrib["lowest-tech-level"]) == 0 for s in songs)
     assert any(float(song.get("lowest-tech-level", "0")) == 0 for song in songs), f"{theme}: no early-game music"
     for song in songs:
         target = (playlist.parent / song.attrib["filename"]).resolve()
@@ -29,4 +34,4 @@ for theme in ("default", "classic"):
             assert audio["codec_name"] == "vorbis" and audio["channels"] == 2
             assert int(audio["sample_rate"]) >= 44100
             assert float(info["format"]["duration"]) >= 110
-    print(f"PASS {theme}: three packaged stereo music tracks")
+    print(f"PASS {theme}: {count} packaged stereo music tracks")

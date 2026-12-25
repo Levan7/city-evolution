@@ -21,6 +21,7 @@
 ** ---------------------------------------------------------------------- */
 
 #include "Config.hpp"
+#include "AudioMix.hpp"
 
 #include <cfgpath.h>                      // for MAX_PATH, get_user_config_file
 #include <fmt/base.h>                     // for println
@@ -69,8 +70,8 @@ Config::Config() {
   showVersion.default_ = false;
   showHelp.default_ = false;
 
-  soundVolume.default_ = 100;
-  musicVolume.default_ = 50;
+  soundVolume.default_ = AudioMix::defaultSoundVolume;
+  musicVolume.default_ = AudioMix::defaultMusicVolume;
   soundEnabled.default_ = true;
   musicEnabled.default_ = true;
   musicTheme.default_ = "default";

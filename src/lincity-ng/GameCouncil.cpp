@@ -585,7 +585,11 @@ void Game::showCityAdvisors() {
     office->clicked.connect([this,i,file,openPlan,r=std::move(r)](Button*) {
       DialogBuilder dialog;
       dialog.titleText(r.office+" - "+r.name).imageFile(file).buttonSet(DialogBuilder::ButtonSet::OK);
-      dialog.messageAddTextBold(r.summary);
+      dialog.messageAddTextBold(r.headline);
+      dialog.messageAddText(r.opening);
+      dialog.messageAddText(r.recommendation);
+      dialog.messageAddTextBold("Department report");
+      dialog.messageAddText(r.summary);
       dialog.messageAddText(r.guidance);
       auto& city=world->evolution;
       if(city.planState==CityEvolution::PLAN_ACTIVE) {

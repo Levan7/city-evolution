@@ -20,6 +20,7 @@ struct Advice {
 };
 struct AdvisorReport {
   std::string name, office, summary, guidance;
+  std::string headline, opening, recommendation;
   int portrait = 0, severity = 0, focus = 0;
   std::vector<Advice> issues;
 };
@@ -203,7 +204,7 @@ struct CityEvolution {
   int landSide = 0, season = 0, lastPopulation = -1;
   int autonomyMonth = -1, lastEdition = -1;
   static constexpr bool holiday(int month, int day) {
-    return (month == 11 && day >= 15) || month == 12 || (month == 1 && day == 1);
+    return (month == 11 && day >= 15) || month == 12 || (month == 1 && day >= 1 && day <= 15);
   }
   // The live computer calendar takes precedence over the city calendar and
   // weather preference. Preserve the underlying preference and seeded events.

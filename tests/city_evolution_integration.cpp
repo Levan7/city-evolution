@@ -29,7 +29,8 @@ int main(int argc,char**argv) {
   CityEvolution winter;
   require(!CityEvolution::holiday(11,14) && CityEvolution::holiday(11,15) &&
           CityEvolution::holiday(12,31) && CityEvolution::holiday(1,1) &&
-          !CityEvolution::holiday(1,2), "holiday decoration date boundaries");
+          CityEvolution::holiday(1,2) && CityEvolution::holiday(1,15) &&
+          !CityEvolution::holiday(1,16), "holiday decoration date boundaries");
   // The real holiday period overrides all city seasons and weather preferences.
   // It is transient, not a mutation of the weather setting or random event.
   for(int season=0; season<4; ++season) for(int mode=0; mode<=5; ++mode) {
@@ -42,7 +43,11 @@ int main(int argc,char**argv) {
    for(int i=0;i<2000;++i) festive.advance(250);
    require(festive.currentWeather()==4 && festive.snowCover==12000 &&
            festive.weatherMode==mode, "continuous holiday snowfall must survive weather events");
-   festive.setHolidaySnow(CityEvolution::holiday(1,2));
+   for(int day=1; day<=15; ++day) {
+    festive.setHolidaySnow(CityEvolution::holiday(1,day));
+    require(festive.holidaySnow && festive.currentWeather()==4, "January festivities ended early");
+   }
+   festive.setHolidaySnow(CityEvolution::holiday(1,16));
    require(!festive.holidaySnow &&
            festive.currentWeather()==(mode ? mode-1 : festive.weather),
            "normal weather must resume after holidays");

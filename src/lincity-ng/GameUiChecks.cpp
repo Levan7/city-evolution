@@ -455,6 +455,21 @@ void Game::captureUi(const std::filesystem::path& directory) {
   gameview->setDirty();
   gui->draw(*painter);
   saveUiScreenshot(directory / "holiday-park.png");
+  // Use a local test clock without changing the machine date or the save.
+  const auto originalClock=gameview->newYear;
+  gameview->newYear=NewYear{};
+  std::tm date{};
+  date.tm_year=126; date.tm_mon=11; date.tm_mday=31;
+  date.tm_hour=23; date.tm_min=59; date.tm_sec=59;
+  gameview->newYear.observe(date);
+  date.tm_year=127; date.tm_mon=0; date.tm_mday=1;
+  date.tm_hour=date.tm_min=date.tm_sec=0;
+  if(!gameview->newYear.observe(date)) throw std::runtime_error("No New Year show");
+  gameview->newYear.advance(20600);
+  gameview->setDirty();
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "new-year.png");
+  gameview->newYear=originalClock;
   gameview->flightTime=9400;
   gameview->setDirty();
   gui->draw(*painter);
@@ -585,7 +600,11 @@ void Game::captureUi(const std::filesystem::path& directory) {
     toolCount+=getButtonPanel().advisorTools(i).size();
     clickDialogButton(("AdvisorOffice"+std::to_string(i)).c_str());
     if(!manager->findComponent("ok-button")) throw std::runtime_error("Briefing did not open");
-    if(i==ECONOMY) { gui->draw(*painter); saveUiScreenshot(directory / "economy-advisor.png"); }
+    if(!manager->findComponent("dialog-action-0"))
+      throw std::runtime_error("Missing advisor plan link after introduction");
+    gui->draw(*painter);
+    saveUiScreenshot(directory / ("advisor-"+std::to_string(i)+".png"));
+    if(i==ECONOMY) saveUiScreenshot(directory / "economy-advisor.png");
     clickDialogButton("ok-button");
   }
   if(toolCount!=101) throw std::runtime_error("Advisor catalogue missing a tool");

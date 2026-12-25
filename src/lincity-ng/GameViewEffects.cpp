@@ -359,6 +359,7 @@ void GameView::drawCityLife(Painter& painter) {
       painter.fillRectangle(Rect2D(0,0,getWidth(),getHeight()));
     }
   }
+  if(newYear.milliseconds()>=0) drawFireworks(painter);
 }
 
 void GameView::drawNightLayers(Painter& painter,const std::string& key,const Rect2D& rect,bool occupied,bool powered) {
@@ -556,7 +557,7 @@ void GameView::drawStreetLamps(Painter& painter,MapPoint tile) {
  const unsigned decor=(sample^(sample>>15))%47;
  const bool snowy=w.evolution.snowCover>=3000 || w.evolution.currentWeather()==4;
  const bool streetTree=festive && decor<3;
- const bool festoon=(festive || snowy) && (tile.x+tile.y)%(snowy?2:3)==0;
+ const bool festoon=festive && (tile.x+tile.y)%(snowy?2:3)==0;
  const bool regularLamp=(night>.05f && (tile.x+tile.y)%3==0) || festoon;
  const bool snowman=w.evolution.snowCover>=6000 && decor>=3 && decor<7;
  if(!streetTree && !festoon && !regularLamp && !snowman) return;
@@ -869,9 +870,14 @@ void GameView::drawCircuitRaces(Painter& painter) {
 }
 
 void GameView::refreshHolidayCalendar() {
-  calendarCheck = 30000;
+
   const auto now = std::time(nullptr);
   const auto* local = std::localtime(&now);
+  if(local && newYear.observe(*local)) {
+    printStatusMessage("Happy New Year, City Steward!");
+    setDirty();
+  }
+  calendarCheck = newYear.pollInterval();
   const bool wasFestive = festive;
   festive = local && CityEvolution::holiday(local->tm_mon + 1, local->tm_mday);
   getWorld().evolution.setHolidaySnow(festive);
@@ -889,6 +895,7 @@ void GameView::refreshHolidayCalendar() {
 }
 
 void GameView::holidayClock(int elapsed) {
+  newYear.advance(elapsed);
   calendarCheck -= elapsed;
   if(calendarCheck <= 0) refreshHolidayCalendar();
   if(!festive) return;
@@ -995,7 +1002,7 @@ void GameView::drawSeason(Painter& painter,MapPoint origin,MapPoint front,int gr
       box(x-1.5f,y,3,3,tone(Color(244,249,250)));
     }
   }
-  if(!festive && !snowy) return;
+  if(!festive) return;
   const Color lights[]={Color(255,73,62),Color(255,223,108),Color(52,242,168),Color(142,212,255)};
   if(parkTile && parkTile->tileStyle()==4) {
     const auto centre=base-Vector2(0,tileHeight*.42f);
@@ -1038,4 +1045,56 @@ void GameView::drawSleigh(Painter& painter) {
   drawLampGlow(painter,Vector2(x+width*.25f,y+height*.64f),Vector2(width*.28f,height*.6f),
     Color(255,185,89,int(29*night)));
   painter.drawStretchTexture(sleigh,Rect2D(x,y,x+width,y+height));
+}
+
+// Screen-space bursts stay over the city during pans. The clock and particle
+// directions are independent of game speed, saved weather and simulation RNG.
+void GameView::drawFireworks(Painter& painter) {
+  const float seconds=newYear.milliseconds()*.001f;
+  const float width=getWidth(), height=getHeight();
+  const float scale=std::min(width/1280.f,height/720.f);
+  const Color palette[]={Color(255,197,77),Color(102,232,255),Color(255,106,142),
+                         Color(172,145,255),Color(103,255,185)};
+  auto trail=[&](Vector2 head,Vector2 tail,Color hue,float opacity,float radius) {
+    hue.a=static_cast<unsigned char>(std::clamp(opacity,0.f,1.f)*255);
+    painter.setLineColor(hue);
+    painter.drawLine(tail,head);
+    painter.setFillColor(Color(255,245,205,hue.a));
+    painter.fillRectangle(Rect2D(head.x-radius,head.y-radius,head.x+radius,head.y+radius));
+  };
+  // A staggered opening, followed by a short, denser finale.
+  for(int i=0;i<23;++i) {
+    const float launch=i<14 ? 1.22f*i : 17.1f+(i-14)*.48f;
+    const float rise=.78f+.07f*(i%4);
+    const float t=seconds-launch-rise;
+    if(t < -rise || t>=2.05f) continue;
+    const Color hue=palette[i%5];
+    const Vector2 centre(width*(.21f+.58f*((i*7+5)%17)/16.f),
+                         height*(.22f+.19f*((i*5+2)%9)/8.f));
+    if(t<0) {
+      auto rocket=[&](float u) {
+        return centre+Vector2((i%2?1.f:-1.f)*43*scale*u,height*(.18f*u+.29f*u*u));
+      };
+      const auto head=rocket(-t/rise);
+      drawLampGlow(painter,head,Vector2(6,6)*scale,Color(255,197,100,55));
+      trail(head,rocket((-t+.055f)/rise),hue,.95f,1.6f*scale);
+      continue;
+    }
+    const float glow=std::max(0.f,1.f-3.f*t);
+    drawLampGlow(painter,centre,Vector2(36,36)*scale,Color(hue.r,hue.g,hue.b,int(94*glow)));
+    for(int k=0;k<48;++k) {
+      const float life=1.25f+.075f*((k*7+i)%11);
+      if(t>=life) continue;
+      const float angle=2.399963f*k+i*.84f;
+      const float speed=(k%3==0?92.f:170.f)+float((k*31+i*17)%59);
+      const Vector2 v(std::cos(angle)*speed,std::sin(angle)*speed);
+      auto spark=[&](float age) {
+        const float travel=(1.f-std::exp(-1.55f*age))/1.55f;
+        return centre+(v*travel+Vector2(8*age*age,37*age*age))*scale;
+      };
+      const float fade=std::min(1.f,(life-t)*1.5f);
+      trail(spark(t),spark(std::max(0.f,t-.115f)),k%3?hue:Color(255,218,136),
+            fade,scale*(.65f+.65f*fade));
+    }
+  }
 }

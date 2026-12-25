@@ -33,6 +33,7 @@
 #include <unordered_map>
 #include <string>                 // for string, basic_string
 
+#include "NewYear.hpp"
 #include "gui/Component.hpp"      // for Component
 #include "gui/Vector2.hpp"        // for Vector2
 #include "lincity/MapPoint.hpp"   // for MapPoint
@@ -141,6 +142,8 @@ private:
     std::unordered_multimap<int, size_t> streetActorsByTile;
     int lastAtmosphereTime = -1, trafficRefresh = 0;
     bool festive=false;
+    NewYear newYear;
+    void drawFireworks(Painter&);
     int calendarCheck=0, santaWait=0, flightTime=-1;
     unsigned holidaySeed=0;
     void drawSleigh(Painter&);

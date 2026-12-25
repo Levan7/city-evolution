@@ -109,6 +109,13 @@ def main():
                     failures.append(f"{dimensions} config file not created on first run")
                 if not list((user / "data" / "nested").rglob("quicksave.scn.gz")):
                     failures.append(f"{dimensions} save directory not created on first run")
+            # Identical camera and weather. The added fireworks must be visible.
+            with Image.open(output / "holiday-park.png") as park, Image.open(
+                output / "new-year.png"
+            ) as show:
+                delta = ImageChops.difference(park.convert("RGB"), show.convert("RGB"))
+                if sum(delta.convert("L").histogram()[20:]) < 100:
+                    failures.append(f"{dimensions} missing New Year fireworks")
             # Fixed camera and daylight in the early-village fixture. Each
             # rectangle is a distinct surface at the default tile zoom,
             # relative to the center at both resolutions. Check that cover

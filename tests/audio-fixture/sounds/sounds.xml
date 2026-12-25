@@ -1,5 +1,6 @@
 <resources>
   <sound file="Click.wav"/>
+  <sound file="RainAmbience.wav"/>
   <group>
     <resourceID name="Green"/>
     <resourceID name="Tree"/>

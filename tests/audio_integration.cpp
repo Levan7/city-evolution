@@ -1,14 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "lincity-ng/Config.hpp"
+#include "lincity-ng/AudioMix.hpp"
 #include "lincity-ng/Sound.hpp"
 #include "lincity/modules/all_modules.hpp"
 #include "lincity/resources.hpp"
 
 #include <SDL3/SDL.h>
+#include <cmath>
 #include <iostream>
 #include <stdexcept>
 
 extern Config* configPtr;
+
+struct SoundMixChecks {
+  static void checkTrack(MIX_Track* track, float expected, const char* message) {
+    if(!track || std::abs(MIX_GetTrackGain(track)-expected)>1e-5f)
+      throw std::runtime_error(message);
+  }
+  static void music(Sound& sound, int volume) {
+    checkTrack(sound.musicTrack,AudioMix::musicGain(volume),"Music gain was not applied");
+  }
+  static void effect(Sound& sound, int volume, float emphasis=1.f) {
+    checkTrack(sound.soundTrack,AudioMix::effectGain(volume,emphasis),"Effect gain was not applied");
+  }
+  static void rain(Sound& sound, int volume, float intensity) {
+    checkTrack(sound.rainTrack,AudioMix::rainGain(volume,intensity),"Rain gain was not applied");
+  }
+};
 
 int main(int argc, char** argv) {
   try {
@@ -16,6 +34,9 @@ int main(int argc, char** argv) {
     SDL_Init(0);
     initializeModules();
     Config config;
+    if(config.musicVolume.get()!=AudioMix::defaultMusicVolume ||
+       config.soundVolume.get()!=AudioMix::defaultSoundVolume)
+      throw std::runtime_error("Incorrect new-install audio defaults");
     configPtr = &config;
     config.appDataDir.session = std::filesystem::path(argv[1]);
     config.musicTheme.session = "test";
@@ -28,8 +49,11 @@ int main(int argc, char** argv) {
       Sound sound;
       if(sound.isAudioOpen() != expectAudio)
         throw std::runtime_error("audio availability did not match test setup");
-      if(expectAudio)
+      if(expectAudio) {
+        SoundMixChecks::music(sound,config.musicVolume.get());
+        SoundMixChecks::effect(sound,config.soundVolume.get());
         sound.playSound("Click");
+      }
     }
     if(green->sounds_loaded || tree->sounds_loaded || water->sounds_loaded)
       throw std::runtime_error("immediate shutdown left published sound groups");
@@ -39,6 +63,10 @@ int main(int argc, char** argv) {
       for(int i = 0; i < 1000; ++i) {
         sound.setMusicVolume(i % 101);
         sound.setSoundVolume((100 - i % 101));
+        if(expectAudio) {
+          SoundMixChecks::music(sound,config.musicVolume.get());
+          SoundMixChecks::effect(sound,config.soundVolume.get());
+        }
       }
       const auto previousTitle=sound.currentTrack.title;
       if(sound.selectMusicTheme("bad-path") || sound.selectMusicTheme("classic") ||
@@ -69,7 +97,29 @@ int main(int argc, char** argv) {
         }
         sound.setMusicVolume(45);
         sound.setSoundVolume(65);
-        sound.playSound("Click");
+        sound.playSound("Click", .35f);
+        SoundMixChecks::effect(sound,65,.35f);
+        sound.setSoundVolume(80);
+        SoundMixChecks::effect(sound,80,.35f);
+        sound.playASound(green->chunks.front());
+        SoundMixChecks::effect(sound,80);
+        sound.changeTrack(NEXT_OR_FIRST_TRACK);
+        SoundMixChecks::music(sound,45);
+
+        // Allow the real rain loop to reach a steady gain on the dummy device.
+        sound.setRainAmbience(.42f);
+        for(int i=0;i<7;++i) {
+          SDL_Delay(110);
+          sound.setRainAmbience(.42f);
+        }
+        SoundMixChecks::rain(sound,80,.42f);
+        sound.setSoundVolume(0);
+        SoundMixChecks::effect(sound,0);
+        for(int i=0;i<7;++i) {
+          SDL_Delay(110);
+          sound.setRainAmbience(.42f);
+        }
+        SoundMixChecks::rain(sound,0,.42f);
       } else {
         sound.enableMusic(false);
         sound.enableMusic(true);
@@ -86,7 +136,7 @@ int main(int argc, char** argv) {
     SDL_Quit();
     std::cout << "PASS " << (expectAudio ? "background effects, immediate shutdown, and track changes"
                                         : "missing-device controls and shutdown")
-              << " with 1,000 volume changes\n";
+              << " with 1,000 volume changes and mix checks\n";
   } catch(const std::exception& e) {
     std::cerr << e.what() << '\n';
     return 1;

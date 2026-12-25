@@ -83,3 +83,10 @@ target_include_directories(preview36-checks PRIVATE ../../src)
 add_executable(preview37-checks ../preview37_integration.cpp headless_adapters.cpp)
 target_link_libraries(preview37-checks PRIVATE LinCity::lib fmt::fmt)
 target_include_directories(preview37-checks PRIVATE ../../src)
+
+add_executable(preview38-checks ../preview38_integration.cpp headless_adapters.cpp)
+target_link_libraries(preview38-checks PRIVATE LinCity::lib fmt::fmt)
+target_include_directories(preview38-checks PRIVATE ../../src)
+
+add_executable(audio-mix-checks ../audio_mix_check.cpp)
+target_include_directories(audio-mix-checks PRIVATE ../../src)

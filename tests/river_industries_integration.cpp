@@ -311,7 +311,7 @@ void testNeighborhoods(const std::filesystem::path& path) {
   }
   check(moved,"International prices stayed fixed");
   check(!e.holiday(11,14) && e.holiday(11,15) && e.holiday(12,31) &&
-    e.holiday(1,1) && !e.holiday(1,2),"PC calendar boundaries");
+    e.holiday(1,1) && e.holiday(1,15) && !e.holiday(1,16),"PC calendar boundaries");
   check(e.seasonAt(0)==0 && e.seasonAt(200)==1 && e.seasonAt(500)==2 &&
     e.seasonAt(800)==3 && e.seasonAt(1100)==0 && e.harvestPercent(0)<e.harvestPercent(600),
     "Incorrect seasonal cycle");

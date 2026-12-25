@@ -17,6 +17,7 @@ add_executable(lincity-ng
   GameView.cpp
   GameViewEffects.cpp
   GameView.hpp
+  NewYear.hpp
   HelpWindow.cpp
   HelpWindow.hpp
   main.cpp
@@ -35,6 +36,7 @@ add_executable(lincity-ng
   ScreenInterface.cpp
   Sound.cpp
   Sound.hpp
+  AudioMix.hpp
   TimerInterface.cpp
   TimerInterface.hpp
   UserOperation.cpp

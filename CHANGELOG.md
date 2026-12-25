@@ -1,5 +1,15 @@
 # Changelog
 
+## City Evolution — Preview 38
+
+### City Voices & Midnight Skies
+
+- Visit **City Hall → Advisors**. Each of the nine departments opens with a headline, a personal note about your city and a suggestion for what to do next. The detailed figures, affected buildings and **Go to** links follow.
+- Christmas trees and holiday snowfall run from **November 15 through January 15** on your computer's calendar. Your usual weather settings return on January 16.
+- Keep your city open as December 31 turns into January 1 at local midnight. Watch a 24-second fireworks show over your streets, with a burst of color at the finale.
+- Listen to **River Windows**, **The Last Tram** and **Gardens Above the City**. The Default soundtrack now has six original tracks totaling 15 minutes. Classic remains available in Settings.
+- **Balanced audio mix.** The music is clearer at ordinary listening volumes, with gentler building sounds, interface clicks, bells and weather ambience. Music and SoundFX still have separate controls, and both soundtracks retain their original recordings.
+
 ## City Evolution — Preview 37
 
 ### Meet the Advisors

@@ -84,6 +84,7 @@ public:
 
 
 private:
+    friend struct SoundMixChecks; // Native mixer regression tests.
     void loadMusicTheme(const std::string& theme);
     static int soundThread(void* ptr);
     void loadWaves();

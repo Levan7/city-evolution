@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Verify conservative simultaneous true-peak headroom of the packaged audio.
+
+Pass the compiled audio-mix-checks executable as the argument. The test uses
+FFmpeg to measure the decoded samples, and the actual C++ gains rather than
+duplicating the mixer configuration.
+"""
+import concurrent.futures
+import math
+from pathlib import Path
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+
+root = Path(__file__).resolve().parents[1] / "data"
+music, effects = root / "music", root / "sounds"
+
+
+def peak(path):
+    result = subprocess.run(
+        ["ffmpeg", "-nostdin", "-nostats", "-hide_banner", "-i", str(path),
+         "-af", "ebur128=peak=true:framelog=verbose", "-f", "null", "-"],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
+    )
+    values = re.findall(r"Peak:\s+(-?(?:\d+(?:\.\d+)?|inf))\s+dBFS", result.stderr)
+    if not values:
+        raise RuntimeError(f"No true-peak result for {path}")
+    return 10 ** (float(values[-1]) / 20)
+
+
+tracks = {
+    (manifest.parent / entry.attrib["filename"]).resolve()
+    for manifest in (music / "default/default.xml", music / "classic/classic.xml")
+    for entry in ET.parse(manifest).getroot().findall("song")
+}
+sounds = {
+    (effects / entry.attrib["file"]).resolve()
+    for entry in ET.parse(effects / "sounds.xml").getroot().iter("sound")
+}
+rain = (effects / "RainAmbience.wav").resolve()
+# The rain track and one sound-effect track can coexist with music.
+samples = sorted(tracks | sounds | {rain})
+with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+    peaks = dict(zip(samples, pool.map(peak, samples)))
+mg, sg, rg = map(float, subprocess.check_output([sys.argv[1], "--gains"], text=True).split())
+worst_music = max((peaks[p], p.name) for p in tracks)
+worst_effect = max((peaks[p], p.name) for p in sounds)
+worst = mg * worst_music[0] + sg * worst_effect[0] + rg * peaks[rain]
+assert 0 < worst < 1, f"Packaged audio may clip when all three tracks overlap: {worst:.3f}"
+print(f"PASS {len(tracks)} music tracks and {len(sounds)} registered effects")
+print(f"Worst peak assets: {worst_music[1]}, {worst_effect[1]}, {rain.name}")
+print(f"Conservative simultaneous full-volume peak: {20 * math.log10(worst):.2f} dBFS")
