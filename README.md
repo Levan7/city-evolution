@@ -6,28 +6,25 @@
 
 City Evolution is an open-source city-building simulation developed by **Levan at Biscuit Maker Games**. Grow a small settlement into a modern city where industry, transportation, technology, public services and political decisions are connected.
 
-[**Download Preview 36**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
+[**Download Preview 37**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
 
 [![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
 
-## What's new in Preview 36 — Law, Order & Finance
+## What's new in Preview 37 — Meet the Advisors
 
-- Historic City Hall preservation, animated demonstrations and policing based on funding, available crews and accessible routes.
-- Neighborhood crime reports, theft incidents, police investigations and corruption scandals with real treasury losses and recoveries.
-- Courthouses and municipal banks, justice coverage, adjustable lending rates and financial stress.
-- Connected bus and carriage shuttles, expanded budget reports and restored classic music as an optional theme.
-- Seven and a half minutes of new ambient music, mixed for consistent background listening.
-
-Preview 36 has 101 build-menu tools and an illustrated encyclopedia covering buildings, infrastructure and control tools.
+- Open **City Hall → Advisors** for nine departmental reports. Follow a shortage to a particular building or look up its inputs, outputs and cost. Elections can bring new faces to the council.
+- Choose from ten five-year plans. Approval lets the mayor build in your selected area. Check the plan for progress and the Mayor tab for any obstacles.
+- Watch ambulances and medical carriages travel from health centres and regional hospitals to sick households.
+- Choose **Default** or **Classic** music in Settings.
 
 ## Game systems
 
-City Evolution is designed around connected, measurable city systems. The following overview covers the cumulative features through Preview 36.
+City Evolution is designed around connected, measurable city systems. The following overview covers the cumulative features through Preview 37.
 
 | Area | Changes |
 | --- | --- |
 | World creation | Six map sizes from 50 × 50 to 400 × 400, with starter villages, empty natural landscapes, optional tree removal, and barren flatland. Classic scenarios retain their own maps. |
-| City government | City Hall brings together approval, elections, advisors, city news, districts, workforce and development plans. Name districts and give them a purpose such as farming, industry, trade, education or technology. Plans cover livability, skills and education, or technology. |
+| City government | City Hall brings together approval, elections, advisors, city news, districts, workforce and development plans. Name districts and give them a purpose such as farming, industry, trade, education or technology. Ten plan focuses cover housing, public services, industrial supply chains and financial recovery. |
 | Mayor and finances | Choose limited or full mayor autonomy and let the mayor work within a selected area or across the city. Control construction permissions, pace and spending, and review its decisions. Income, goods and coal taxes and export proceeds post monthly, with annual totals retained. Preview monthly income tax before changing it, set a tax ceiling, propose a higher legal limit at elections, and automate income tax and service funding independently. Financial advice separates operating costs from construction and flags deficits, low reserves and debt. |
 | Law, order and finance | Historical City Hall preservation, protests, locally effective police patrols, theft and investigations, corruption scandals, courts and municipal lending. Financial results and citizen wellbeing respond to service and interest-rate choices. |
 | People and jobs | The expanded workforce tracks education, skills and retirement. Schools and universities train workers, specialized industries depend on qualified staff, and access to homes, jobs and supplies influences settlement. Advisors distinguish unemployment, housing shortages and supply problems. |
@@ -72,4 +69,4 @@ The project remains open-source under GPL-2.0-or-later. Existing source copyrigh
 
 ## Soundtrack
 
-Preview 36 includes an original ambient instrumental soundtrack by default, created with OpenAI Sound for City Evolution. To use the original LinCity-NG soundtrack instead, set `<musicTheme>classic</musicTheme>` in your game configuration and restart. The three classic tracks have been gently equalized, level-matched and faded; their original artists remain credited. The music volume controls and previous/next track buttons work as before. Set `<musicTheme>default</musicTheme>` to return to the ambient soundtrack.
+Choose **Settings → Soundtrack** to switch between the original ambient score created for City Evolution with OpenAI Sound and the remastered classic LinCity-NG tracks. The volume and track controls work with both playlists.

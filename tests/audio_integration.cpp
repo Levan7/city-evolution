@@ -40,6 +40,10 @@ int main(int argc, char** argv) {
         sound.setMusicVolume(i % 101);
         sound.setSoundVolume((100 - i % 101));
       }
+      const auto previousTitle=sound.currentTrack.title;
+      if(sound.selectMusicTheme("bad-path") || sound.selectMusicTheme("classic") ||
+         config.musicTheme.get()!="test" || sound.currentTrack.title!=previousTitle)
+        throw std::runtime_error("Invalid or missing theme replaced playlist");
       sound.setMusicVolume(150);
       sound.setSoundVolume(-1);
       if(config.musicVolume.get() != 100 || config.soundVolume.get() != 0)

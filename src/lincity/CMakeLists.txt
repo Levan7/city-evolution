@@ -16,6 +16,7 @@ add_library(lincity_lib  STATIC
   street_routes.cpp
   autonomous_mayor.cpp
   mayor_plan.cpp
+  advisors.cpp
   districts.cpp
   city_evolution.hpp
   commodities.cpp

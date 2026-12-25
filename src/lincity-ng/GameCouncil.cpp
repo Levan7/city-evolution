@@ -65,6 +65,7 @@
 #include "gui/Signal.hpp"                   // for Signal
 #include "gui/SwitchComponent.hpp"
 #include "gui/Window.hpp"
+#include "gui/Image.hpp"
 #include "gui/Paragraph.hpp"
 #include "gui/ScrollView.hpp"
 #include "gui/WindowManager.hpp"            // for WindowManager
@@ -149,7 +150,7 @@ void Game::showCityHall(bool mayor, const char* page) {
       "Propose " + std::to_string(e.incomeTaxLimit + 10) + "% income tax limit");
     getParagraph(*w,"TaxMandate")->setText("Income tax limit " + std::to_string(e.incomeTaxLimit)
       + "%  |  Approval of 60% passes a proposal. Below 50% restores the 30% limit.");
-    const char* focus=e.planFocus==1?"Livable city":e.planFocus==2?"Skills / education":e.planFocus==3?"Technology hub":"None";
+    const char* focus=CityEvolution::focusName(e.planFocus);
     getButton(*w,"PlanFocus")->setCaptionText(e.planState==CityEvolution::PLAN_PROPOSED ? std::string("Focus: ")+focus : std::string("Focus locked: ")+focus);
     getButton(*w,"SeasonTempo")->setCaptionText(e.quickSeasons ? "Seasons: quick (2 min each)" : "Seasons: city calendar");
     getButton(*w,"WeatherControl")->setCaptionText(e.holidaySnow ? "Weather: Holiday snow" :
@@ -175,14 +176,17 @@ void Game::showCityHall(bool mayor, const char* page) {
       getButton(*w,"MayorToggle")->setCaptionText(on?"Turn the mayor OFF":"Turn the mayor ON");
       getParagraph(*w,"MayorScopeText")->setText("Works in: "+e.mayorScopeText()+(e.mayorScope==0?"":". Outlined in pink on the map."));
       static const char* paceNames[]={"careful","normal","fast"};
-      getParagraph(*w,"MayorBudgetText")->setText(e.fullAutonomy
+      const bool running=e.planState==CityEvolution::PLAN_ACTIVE;
+      getParagraph(*w,"MayorBudgetText")->setText(running ?
+        "Plan budget: $"+std::to_string(e.planBudgetYear)+" per year. Mayor spent $"+std::to_string(e.mayorSpent)+" this year. "+e.planProgress(*world)
+        : e.fullAutonomy
         ? "Full control (annual cap inactive): cash $"+std::to_string(world->total_money)
           +"; adaptive reserve; up to 6 buildings and 30 street tiles per month."
         : "Budget: $"+std::to_string(e.mayorBudget)+" a year (spent $"+std::to_string(e.mayorSpent)
           +"). Pace "+paceNames[std::clamp(e.mayorPace,1,3)-1]+": up to "+std::to_string(e.mayorBuildingsPerMonth())+" buildings and "
           +std::to_string(e.mayorRoadTilesPerMonth())+" road tiles a month. Keeps $25,000 safe.");
-      getButton(*w,"MayorBudgetDown")->setCaptionText(e.fullAutonomy?"Annual cap inactive (full control)":"Lower annual cap: $"+std::to_string(e.mayorBudget));
-      getButton(*w,"MayorBudgetUp")->setCaptionText(e.fullAutonomy?"Uses cash minus reserve":"Raise annual cap: $"+std::to_string(e.mayorBudget));
+      getButton(*w,"MayorBudgetDown")->setCaptionText(running?"Lower plan budget":e.fullAutonomy?"Annual cap inactive (full control)":"Lower annual cap: $"+std::to_string(e.mayorBudget));
+      getButton(*w,"MayorBudgetUp")->setCaptionText(running?"Raise plan budget":e.fullAutonomy?"Uses cash minus reserve":"Raise annual cap: $"+std::to_string(e.mayorBudget));
       getButton(*w,"MayorFullAutonomy")->setCaptionText(e.fullAutonomy&&e.mayorMode?"Full autonomy: ON":"Full autonomy: OFF");
       getParagraph(*w,"MayorReport")->setText(e.mayorReport);
       getButton(*w,"MayorPace")->setCaptionText(std::string("Pace: ")+paceNames[std::clamp(e.mayorPace,1,3)-1]);
@@ -281,7 +285,7 @@ void Game::showCityHall(bool mayor, const char* page) {
       getGameView().printStatusMessage("Focus changes apply to a proposed plan. The active plan keeps its agreed targets.");
     else { e.changePlanFocus(*world); getGameView().printStatusMessage("Plan focus changed; review the new targets before approval."); }
     refresh();});
-  getButton(*w,"PlanAuto")->clicked.connect([this,refresh](Button*) {auto& e=world->evolution;e.planAuto=!e.planAuto;if(e.planAuto&&e.planState==CityEvolution::PLAN_PROPOSED)e.approvePlan(*world);refresh();});
+  getButton(*w,"PlanAuto")->clicked.connect([this,refresh](Button*) {auto& e=world->evolution;e.planAuto=!e.planAuto;if(e.planAuto&&e.mayorMode&&e.planState==CityEvolution::PLAN_PROPOSED)e.approvePlan(*world);refresh();});
   getButton(*w,"PlanBudgetDown")->clicked.connect([this,refresh](Button*) {auto& e=world->evolution;e.adjustPlanBudget(*world,-std::max(5000,e.planBudgetYear/10));refresh();});
   getButton(*w,"PlanBudgetUp")->clicked.connect([this,refresh](Button*) {auto& e=world->evolution;e.adjustPlanBudget(*world,std::max(5000,e.planBudgetYear/10));refresh();});
   getButton(*w,"MayorFullAutonomy")->clicked.connect([this,refresh](Button*){auto& e=world->evolution;e.setFullAutonomy(*world,!(e.fullAutonomy&&e.mayorMode));refresh();});
@@ -304,10 +308,20 @@ void Game::showCityHall(bool mayor, const char* page) {
   });
   getButton(*w,"MayorPace")->clicked.connect([this,refresh](Button*) {auto& e=world->evolution;e.mayorPace=e.mayorPace%3+1;refresh();});
   getButton(*w,"MayorBudgetDown")->clicked.connect([this,refresh](Button*) {
-    auto& e=world->evolution; if(e.fullAutonomy){getGameView().printStatusMessage("Annual cap applies in limited control. Full autonomy uses available cash minus its reserve.");return;} static const int steps[]={5000,10000,25000,50000,100000,250000,500000,1000000};
+    auto& e=world->evolution; if(e.planState==CityEvolution::PLAN_ACTIVE) {
+      e.adjustPlanBudget(*world,-std::max(5000,e.planBudgetYear/10));
+      refresh();
+      return;
+    }
+    if(e.fullAutonomy){getGameView().printStatusMessage("Annual cap applies in limited control. Full autonomy uses available cash minus its reserve.");return;} static const int steps[]={5000,10000,25000,50000,100000,250000,500000,1000000};
     int i=0; for(int k=0;k<8;++k) if(steps[k]<e.mayorBudget) i=k; e.mayorBudget=steps[std::max(0,i)]; if(e.mayorBudget>=steps[0]&&steps[0]>=e.mayorBudget) e.mayorBudget=steps[0]; refresh(); });
   getButton(*w,"MayorBudgetUp")->clicked.connect([this,refresh](Button*) {
-    auto& e=world->evolution; if(e.fullAutonomy){getGameView().printStatusMessage("Annual cap applies in limited control. Full autonomy uses available cash minus its reserve.");return;} static const int steps[]={5000,10000,25000,50000,100000,250000,500000,1000000};
+    auto& e=world->evolution; if(e.planState==CityEvolution::PLAN_ACTIVE) {
+      e.adjustPlanBudget(*world,std::max(5000,e.planBudgetYear/10));
+      refresh();
+      return;
+    }
+    if(e.fullAutonomy){getGameView().printStatusMessage("Annual cap applies in limited control. Full autonomy uses available cash minus its reserve.");return;} static const int steps[]={5000,10000,25000,50000,100000,250000,500000,1000000};
     for(int k=0;k<8;++k) if(steps[k]>e.mayorBudget) {e.mayorBudget=steps[k];break;} refresh(); });
   getButton(*w,"MayorServices")->clicked.connect([this,refresh](Button*) {world->evolution.mayorServices=!world->evolution.mayorServices;refresh();});
   getButton(*w,"MayorParks")->clicked.connect([this,refresh](Button*) {world->evolution.mayorParks=!world->evolution.mayorParks;refresh();});
@@ -384,6 +398,8 @@ void Game::districtDrawn(int index) {
 }
 
 void Game::closeHallForMap() {
+  if(auto* roster=dynamic_cast<Window*>(gui->findComponent("AdvisorList")))
+    windowmanager->removeWindow(roster);
   if(hallPtr && gui->findComponent("CityHall")==hallPtr) {
     if(namingDistrict!=-1) finishNaming(true);
     windowmanager->removeWindow(static_cast<Window*>(hallPtr));
@@ -540,6 +556,82 @@ void Game::cityPaper() {
 }
 
 void Game::showCityAdvisors() {
+  if(gui->findComponent("AdvisorList")) return;
+  auto panel=dynamic_unique_cast<Window>(loadGUIFile("gui/advisors.xml"));
+  auto* roster=panel.get();
+  const auto& e=world->evolution;
+  getParagraph(*roster,"CabinetTerm")->setText(e.electionCount==0 ?
+    "Founding administration   |   First review at the next election" :
+    "Election "+std::to_string(e.electionCount)+"   |   "+std::to_string(e.lastVote)+
+    "% approval   |   "+(e.lastVote>=60?"All advisors retained":"Appointments reviewed"));
+  auto openPlan=[this]() {
+    if(auto* list=dynamic_cast<Window*>(gui->findComponent("AdvisorList")))
+      windowmanager->removeWindow(list);
+    showCityHall(false,"PlanPage");
+    refreshHall();
+  };
+  auto reports=e.advisorReports(*world);
+  for(int i=0;i<DEPARTMENTS;++i) {
+    auto& r=reports[i];
+    const std::string id=std::to_string(i);
+    const std::string file="images/advisors/"+std::to_string(r.portrait)+".png";
+    auto* portrait=dynamic_cast<Image*>(roster->findComponent("AdvisorPortrait"+id));
+    if(!portrait) throw std::runtime_error("Missing advisor portrait slot "+id);
+    portrait->setFile(file);
+    getParagraph(*roster,"AdvisorName"+id)->setText(r.name);
+    getParagraph(*roster,"AdvisorStatus"+id)->setText(r.severity==2?"URGENT":r.severity==1?"Review needed":"Briefing ready");
+    auto* office=getButton(*roster,"AdvisorOffice"+id);
+    office->setCaptionText(r.office);
+    office->clicked.connect([this,i,file,openPlan,r=std::move(r)](Button*) {
+      DialogBuilder dialog;
+      dialog.titleText(r.office+" - "+r.name).imageFile(file).buttonSet(DialogBuilder::ButtonSet::OK);
+      dialog.messageAddTextBold(r.summary);
+      dialog.messageAddText(r.guidance);
+      auto& city=world->evolution;
+      if(city.planState==CityEvolution::PLAN_ACTIVE) {
+        dialog.messageAddAction(std::string("Review active plan - ")+city.focusName(city.planFocus),openPlan);
+        dialog.messageAddText(city.planProgress(*world));
+      } else {
+        dialog.messageAddAction(std::string("Draft plan - ")+city.focusName(r.focus),
+          [this,openPlan,focus=r.focus] {
+            world->evolution.suggestFocus(*world,focus);
+            openPlan();
+          });
+        dialog.messageAddText("Replaces an unapproved draft. Review costs in Plan. Auto-approval follows your Mayor settings.");
+      }
+      for(const auto& a:r.issues) {
+        dialog.messageAddTextBold(std::string(a.severity==2?"Urgent - ":a.severity==1?"Review - ":"")+a.title);
+        dialog.messageAddText(a.text);
+        int shown=0;
+        for(auto p:a.locations) {
+          if(shown==4) break;
+          auto* building=world->map(p)->reportingConstruction;
+          if(!building) continue;
+          const int d=city.districtAt(p.x,p.y);
+          auto where=d<0?std::string():" in "+city.districts[d].name;
+          dialog.messageAddAction("Go to "+building->constructionGroup->name+where+" ("+
+            std::to_string(p.x)+", "+std::to_string(p.y)+")",[this,p] {
+              closeHallForMap();
+              getGameView().show(p);
+              getMpsMap().query(world->map(p));
+              getMiniMap().switchView("MapMPS");
+            });
+          ++shown;
+        }
+      }
+      const auto tools=getButtonPanel().advisorTools(i);
+      dialog.messageAddTextBold("Department tools ("+std::to_string(tools.size())+")");
+      for(const auto& entry:tools) dialog.messageAddText(entry);
+      dialog.build();
+    });
+  }
+  getButton(*roster,"AdvisorAll")->clicked.connect([this](Button*) {showAllAdvice();});
+  getButton(*roster,"AdvisorPlan")->clicked.connect([openPlan](Button*) {openPlan();});
+  getButton(*roster,"AdvisorClose")->clicked.connect([this,roster](Button*) {windowmanager->removeWindow(roster);});
+  windowmanager->addWindow(std::move(panel));
+}
+
+void Game::showAllAdvice() {
   DialogBuilder dialog;
   dialog.titleText("City advisors").buttonSet(DialogBuilder::ButtonSet::OK);
   dialog.messageAddText("City Steward: elections report public approval and never remove your building control.");

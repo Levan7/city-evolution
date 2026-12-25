@@ -76,7 +76,7 @@ public:
     /** set Sound effect volume (0..100) */
     void setSoundVolume(int vol);
     /** Load song data from theme directory */
-    void loadMusicTheme();
+    bool selectMusicTheme(const std::string& theme);
     /** information about currently playing track. Title, filename, track number, and tech levels allowed to play it. */
     song currentTrack;
 
@@ -84,6 +84,7 @@ public:
 
 
 private:
+    void loadMusicTheme(const std::string& theme);
     static int soundThread(void* ptr);
     void loadWaves();
     void publishEffects();

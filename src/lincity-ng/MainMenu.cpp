@@ -393,6 +393,8 @@ MainMenu::updateOptionsMenu() {
     getCheckButton(*optionsMenu, "Fullscreen")->uncheck();
   }
   //current background track
+  getButton(*optionsMenu,"Soundtrack")->setCaptionText(
+    getConfig()->musicTheme.get()=="classic" ? "Soundtrack: Classic" : "Soundtrack: Default");
   musicParagraph = getParagraph( *optionsMenu, "musicParagraph");
   musicParagraph->setText(getSound()->isAudioOpen()?getSound()->currentTrack.title:"Audio unavailable on this device");
 
@@ -473,6 +475,15 @@ MainMenu::loadOptionsMenu() {
   // currentCheckButton = getCheckButton(*optionsMenu, "SeedMode");
   // currentCheckButton->clicked.connect(std::bind(&MainMenu::optionsMenuButtonClicked, this, _1, _2));
 
+  getButton(*optionsMenu,"Soundtrack")->clicked.connect([this](Button* button) {
+    const bool classic=getConfig()->musicTheme.get()!="classic";
+    if(!getSound()->selectMusicTheme(classic ? "classic" : "default")) {
+      musicParagraph->setText("Could not load soundtrack. Check music files.");
+      return;
+    }
+    button->setCaptionText(classic ? "Soundtrack: Classic" : "Soundtrack: Default");
+    musicParagraph->setText(getSound()->isAudioOpen() ? getSound()->currentTrack.title : "Audio unavailable on this device");
+  });
   Button* currentButton = getButton(*optionsMenu, "BackButton");
   currentButton->clicked.connect(std::bind(&MainMenu::optionsBackButtonClicked, this, _1));
 }
@@ -1165,6 +1176,24 @@ void MainMenu::captureUi(const std::filesystem::path& directory) {
   switchMenu(optionsMenu);
   menu->draw(*painter);
   saveUiScreenshot(directory / "options.png");
+  auto* theme=getButton(*optionsMenu,"Soundtrack");
+  const auto firstTheme=getConfig()->musicTheme.get();
+  const bool enabled=getConfig()->musicEnabled.get();
+  for(int round=0;round<2;++round) {
+    auto pos=theme->relative2Global(theme->getSize()/2);
+    for(auto type:{SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP}) {
+      SDL_Event event{};
+      event.type=type;
+      event.button.button=SDL_BUTTON_LEFT;
+      event.button.x=pos.x;
+      event.button.y=pos.y;
+      menu->event(Event(event));
+    }
+    if((getConfig()->musicTheme.get()==firstTheme)!=(round==1) || getConfig()->musicEnabled.get()!=enabled)
+      throw std::runtime_error("Soundtrack toggle or mute state failed");
+    menu->draw(*painter);
+    if(!round) saveUiScreenshot(directory / "options-classic.png");
+  }
   // Exercise the new project credit page and legacy acknowledgments as live controls.
   creditsButtonClicked(nullptr);
   menu->draw(*painter);

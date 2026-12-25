@@ -495,10 +495,14 @@ void GameView::drawEmergencyActors(Painter& painter) {
   int id=u.path[u.step];
   int next=u.step+1<int(u.path.size()) ? u.path[u.step+1] : id;
   auto a=point(id), b=point(next);
-  int cost=w.civic.terrainCost(w,next,u.home,u.returning?u.home:next);
+  int cost=w.civic.terrainCost(w,next,u.home,u.returning?u.home:-1);
   float f=next==id ? 0 : std::clamp(u.credit/float(std::max(1,cost)),0.f,1.f);
   auto p=getScreenPoint(a)*(1-f)+getScreenPoint(b)*f-Vector2(0,tileHeight*.52f);
   int dx=b.x-a.x, dy=b.y-a.y;
+  if(id==next && u.step>0) {
+    const auto previous=point(u.path[u.step-1]);
+    dx=a.x-previous.x; dy=a.y-previous.y;
+  }
   const char* direction=dx>0?"SE":dy>0?"SW":dx<0?"NW":"NE";
   bool motor=TrafficEra::motorVehicle(w.tech_level,MAX_TECH_LEVEL,unsigned(u.home));
   std::string kind=motor
@@ -514,6 +518,15 @@ void GameView::drawEmergencyActors(Painter& painter) {
   tx->setLighting(255,255,255);
   if(motor&&w.evolution.visualTime%800<400){painter.setFillColor(Color(120,195,255));painter.fillRectangle(Rect2D(p.x-2*zoom,p.y-height*.8f,p.x+2*zoom,p.y-height*.8f+2*zoom));}
   if(dark>0){painter.setFillColor(Color(255,215,145));painter.fillRectangle(Rect2D(p.x+width*.25f,p.y-5*zoom,p.x+width*.25f+2*zoom,p.y-3*zoom));}
+  if(u.kind==CivicServices::MEDICAL_CALL && !u.returning) {
+    // A teal medical cross also distinguishes early horse-drawn crews.
+    float y=p.y-height-6*zoom;
+    painter.setFillColor(Color(12,70,78,225));
+    painter.fillRectangle(Rect2D(p.x-6*zoom,y-6*zoom,p.x+6*zoom,y+6*zoom));
+    painter.setFillColor(Color(130,255,218));
+    painter.fillRectangle(Rect2D(p.x-4*zoom,y-zoom,p.x+4*zoom,y+zoom));
+    painter.fillRectangle(Rect2D(p.x-zoom,y-4*zoom,p.x+zoom,y+4*zoom));
+  }
   if(u.kind==CivicServices::FIRE_CALL && !u.returning && next==id) {
     const auto call=std::find_if(w.civic.incidents.begin(),w.civic.incidents.end(),
       [&](const auto& incident){return incident.id==u.call;});

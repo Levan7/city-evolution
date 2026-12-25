@@ -1,5 +1,15 @@
 # Changelog
 
+## City Evolution — Preview 37
+
+### Meet the Advisors
+
+- Nine departments interpret current city conditions, link to affected sites and explain the 101 build-menu tools. Seven seats can change hands after elections.
+- Advisors can draft plans. Seven additional focuses bring the total to ten. Approval enables construction. Active plans show their targets, next steps and yearly budget.
+- Full autonomy considers more suppliers and respects the plan spending limit. The mayor avoids building over protected historic land.
+- Funded health centres and regional hospitals can send crews for individual flu or pollution cases. Follow the vehicle from dispatch through treatment and the return trip.
+- Switch between Default and Classic soundtracks in Settings.
+
 ## City Evolution — Preview 36
 
 ### Law, Order & Finance

@@ -121,6 +121,7 @@ private:
 
     void updateTech();
     void showCityAdvisors();
+    void showAllAdvice();
     void cityPaper();
     void propertyDesk();
     void propertySites();

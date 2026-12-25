@@ -52,6 +52,7 @@ public:
 
   void updateTech();
   std::vector<const ConstructionGroup*> unlockedBuildings() const;
+  std::vector<std::string> advisorTools(int department) const;
   void selectQueryTool();
   /// Deselect the current tool (used when another part of the game sets its own operation).
   void clearSelection();

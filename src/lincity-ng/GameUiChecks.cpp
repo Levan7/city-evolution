@@ -577,6 +577,19 @@ void Game::captureUi(const std::filesystem::path& directory) {
   // Actual City Advisors "Go to" link (the original reported crash).
   showCityHall(false, "CouncilPage");
   clickDialogButton("AllAdvice");
+  if(!gui->findComponent("AdvisorList")) throw std::runtime_error("Advisor directory missing");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "advisors.png");
+  size_t toolCount=0;
+  for(int i=0;i<DEPARTMENTS;++i) {
+    toolCount+=getButtonPanel().advisorTools(i).size();
+    clickDialogButton(("AdvisorOffice"+std::to_string(i)).c_str());
+    if(!manager->findComponent("ok-button")) throw std::runtime_error("Briefing did not open");
+    if(i==ECONOMY) { gui->draw(*painter); saveUiScreenshot(directory / "economy-advisor.png"); }
+    clickDialogButton("ok-button");
+  }
+  if(toolCount!=101) throw std::runtime_error("Advisor catalogue missing a tool");
+  clickDialogButton("AdvisorAll");
   auto* advisorLink=dynamic_cast<Paragraph*>(manager->findComponent("dialog-action-0"));
   if(!advisorLink || !advisorLink->firstLinkPoint())
     throw std::runtime_error("Advisor did not provide a location action");

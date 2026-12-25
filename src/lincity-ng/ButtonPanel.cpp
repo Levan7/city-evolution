@@ -39,6 +39,8 @@
 #include <utility>                        // for pair, move
 
 #include "GameView.hpp"
+#include <algorithm>
+#include "lincity/city_evolution.hpp"
 #include "lincity/groups.hpp"
 #include "Game.hpp"                       // for Game
 #include "UserOperation.hpp"              // for UserOperation
@@ -314,6 +316,46 @@ ButtonPanel::unlockedBuildings() const {
   for(const auto& [id, group] : groups)
     result.push_back(group);
   return result;
+}
+
+// Read the actual tools registered by buttonpanel.xml, including locked content.
+// A site, survey or connection can still be necessary after the city-wide check.
+std::vector<std::string> ButtonPanel::advisorTools(int department) const {
+  std::vector<std::string> entries;
+  auto& world=game->getWorld();
+  for(const auto& pair:tools) {
+    const auto& op=pair.second->operation;
+    const auto* g=op.constructionGroup;
+    if(!g) {
+      if(department!=PLANNING) continue;
+      switch(op.action) {
+        case UserOperation::ACTION_QUERY: entries.push_back("Query - inspect stocks and service access."); break;
+        case UserOperation::ACTION_BULLDOZE: entries.push_back("Bulldoze - remove structures manually."); break;
+        case UserOperation::ACTION_FLOOD: entries.push_back("Water - reshape the shoreline manually."); break;
+        case UserOperation::ACTION_EVACUATE: entries.push_back("Evacuate - clear inventory before removal."); break;
+        default: break;
+      }
+      continue;
+    }
+    if(CityEvolution::departmentFor(g->group)!=department) continue;
+    Message::ptr message;
+    const bool allowed=op.isAllowed(world,message);
+    std::string line=g->getName()+" - $"+std::to_string(g->getCosts(world))+
+      ", built "+std::to_string(world.stats.groupCount[g->group])+". ";
+    if(!allowed) line+=message?message->str():"Check city requirements.";
+    else line+="Unlocked. Check site access.";
+    std::string receives, supplies;
+    for(Commodity item=STUFF_INIT;item<STUFF_COUNT;item++) {
+      const auto& rule=g->commodityRuleCount[item];
+      if(rule.take) receives+=(receives.empty()?"":", ")+std::string(commodityName(item));
+      if(rule.give) supplies+=(supplies.empty()?"":", ")+std::string(commodityName(item));
+    }
+    if(!receives.empty()) line+=" Receives "+receives+".";
+    if(!supplies.empty()) line+=" Supplies "+supplies+".";
+    entries.push_back(std::move(line));
+  }
+  std::sort(entries.begin(),entries.end());
+  return entries;
 }
 
 void

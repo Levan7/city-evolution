@@ -3,6 +3,7 @@ add_subdirectory(dialogs)
 set(guiSourceFiles
   publicservices.xml
   cityhall.xml
+  advisors.xml
   city-paper.xml
   property.xml
   transport.xml

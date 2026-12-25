@@ -178,7 +178,14 @@ def main():
                         # track navigation buttons and all other settings.
                         cell = (186, 239, 500, 266) if width == 1280 else (246, 365, 550, 392)
                         expected.paste(actual.crop(cell), cell)
-                        matched = compare(expected, actual)
+                        # The added selector shares the last row with OK. Check it
+                        # changes when clicked, then compare the rest to the baseline.
+                        selector = (112, 661, 440, 707) if width == 1280 else (170, 999, 500, 1055)
+                        with Image.open(output / "options-classic.png") as alternate:
+                            different = ImageChops.difference(actual.crop(selector),
+                                alternate.convert("RGB").crop(selector)).getbbox()
+                        expected.paste(actual.crop(selector), selector)
+                        matched = bool(different) and compare(expected, actual)
                     elif name == "homes-drawer":
                         # Preview 35 adds exactly one card to the previously empty
                         # fifth-row middle cell. Preserve every other pixel region.

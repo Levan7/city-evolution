@@ -217,7 +217,14 @@
         </if-NLS>
 
         <!-- BackButton -->
-        <cell row="9" col="2" colspan="2" halign="right">
+        <cell row="9" col="2" halign="left" valign="center">
+        <Button name="Soundtrack" width="320" height="40">
+          <image src="images/readable/plate-320-normal.png"/>
+          <image-hover src="images/readable/plate-320-hover.png"/>
+          <text-caption color="#ffffff" font-size="17" font-weight="bold" halign="center">Soundtrack: Default</text-caption>
+        </Button>
+        </cell>
+        <cell row="9" col="3" halign="right">
             <Button name="BackButton">
                 <text-caption style="button" translatable="yes" halign="center">Ok</text-caption>
                 <image src="images/mainmenu/buttons/start.png"/>

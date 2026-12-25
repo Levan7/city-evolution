@@ -156,7 +156,7 @@
                 <Button name="AllAdvice" width="320" height="34">
                   <image src="images/readable/plate-320-normal.png" />
                   <image-hover src="images/readable/plate-320-hover.png" />
-                  <text-caption color="#ffffff" font-size="17" halign="center" font-weight="bold">All advice (what to fix)</text-caption>
+                  <text-caption color="#ffffff" font-size="17" halign="center" font-weight="bold">Advisors</text-caption>
                 </Button>
               </cell>
               <cell row="12" col="1" colspan="2" valign="center">

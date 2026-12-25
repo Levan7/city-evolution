@@ -49,7 +49,8 @@ int main(int argc,char**argv) {
     pe.changePlanFocus(*pw);
     require(pe.planFocus==CityEvolution::FOCUS_TECH&&pe.planNumber==1,"focus change should keep plan number");
     require(pe.tgtCampuses==1,"technology plan wants one new campus");
-    pe.changePlanFocus(*pw);pe.changePlanFocus(*pw);require(pe.planFocus==CityEvolution::FOCUS_SKILLS,"focus does not cycle");
+    for(int i=0;i<CityEvolution::LAST_FOCUS-1;++i) { pe.changePlanFocus(*pw); }
+    require(pe.planFocus==CityEvolution::FOCUS_SKILLS,"focus does not cycle");
     // Approve: the mayor is authorised, budget set, and the plan drives building (schools first).
     pe.mayorMode=0;pe.approvePlan(*pw);
     require(pe.planState==CityEvolution::PLAN_ACTIVE&&pe.mayorMode==2&&pe.mayorBudget==pe.planBudgetYear,"approval did not authorise the mayor");

@@ -353,8 +353,31 @@ World::load(const std::filesystem::path& filename) {
   world->civic.taxCeiling = std::min(world->civic.taxCeiling, e.incomeTaxLimit);
   e.mayorMode=std::clamp(e.mayorMode,0,2);
   e.mayorBudget=std::clamp(e.mayorBudget,0,CityEvolution::MAX_PLAN_BUDGET);
-  e.mayorScope=std::clamp(e.mayorScope,0,2);e.mayorPace=std::clamp(e.mayorPace,1,3);e.planState=std::clamp(e.planState,0,3);e.planFocus=std::clamp(e.planFocus,0,3);e.planBudgetYear=std::clamp(e.planBudgetYear,0,CityEvolution::MAX_PLAN_BUDGET);
+  e.mayorScope=std::clamp(e.mayorScope,0,2);e.mayorPace=std::clamp(e.mayorPace,1,3);e.planState=std::clamp(e.planState,0,3);e.planFocus=std::clamp(e.planFocus,0,int(CityEvolution::LAST_FOCUS));e.planBudgetYear=std::clamp(e.planBudgetYear,0,CityEvolution::MAX_PLAN_BUDGET);
   e.mayorSpent=std::max(0,e.mayorSpent);
+  e.advisorSeats &= 127u;
+  // A saved goal must be one the planner can actually propose.
+  using CE = CityEvolution;
+  const auto first=e.projects[0].group, second=e.projects[1].group;
+  bool valid=first==0 && second==0;
+  switch(e.planFocus) {
+    case CE::FOCUS_INDUSTRY:
+      valid=((first==GROUP_JEWELRY || first==GROUP_SAWMILL || first==GROUP_INDUSTRY_L) && second==GROUP_WAREHOUSE)
+        || (first==GROUP_WOOD_FARM && second==GROUP_SAWMILL) || (first==GROUP_COMMUNE && second==GROUP_POTTERY);
+      break;
+    case CE::FOCUS_HOUSING: valid=first==GROUP_MARKET && second==GROUP_RESIDENCE_ML; break;
+    case CE::FOCUS_TRANSIT: valid=first==GROUP_BUS_STOP && !second; break;
+    case CE::FOCUS_SAFETY: valid=first==GROUP_POLICE && second==GROUP_COURTHOUSE; break;
+    case CE::FOCUS_GREEN: valid=first==GROUP_PARKLAND && second==GROUP_RECYCLE; break;
+    case CE::FOCUS_SUPPLY: valid=first==GROUP_WATERWELL && second==GROUP_WINDMILL; break;
+    case CE::FOCUS_RECOVERY: valid=(first==GROUP_MARKET || first==GROUP_ORGANIC_FARM) && !second; break;
+  }
+  for(const auto& project : e.projects) {
+    if(!valid || project.baseline<0 || project.baseline>world->map.len()*world->map.len() ||
+       project.target<project.baseline || project.target>project.baseline+2 ||
+       (!project.group && project.target!=0))
+      throw std::runtime_error("Invalid five-year project");
+  }
   e.districtX=std::clamp(e.districtX,1,std::max(1,world->map.len()-26));
   e.districtY=std::clamp(e.districtY,1,std::max(1,world->map.len()-26));
   e.skyMode = std::clamp(e.skyMode,0,2);
@@ -482,6 +505,13 @@ static void saveGlobals(xmlTextWriterPtr xmlWriter, const World& world) {
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_engTrainedMonth", f(world.evolution.engTrainedMonth));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_skilledLeftMonth", f(world.evolution.skilledLeftMonth));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_planState", f(world.evolution.planState));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"advisor_seats", f(int(world.evolution.advisorSeats)));
+  for(int i=0;i<2;++i) {
+    const auto& goal = world.evolution.projects[i];
+    xmlTextWriterWriteElement(xmlWriter, (xmlStr)(i?"project_b_id":"project_a_id"), f(goal.group));
+    xmlTextWriterWriteElement(xmlWriter, (xmlStr)(i?"project_b_base":"project_a_base"), f(goal.baseline));
+    xmlTextWriterWriteElement(xmlWriter, (xmlStr)(i?"project_b_target":"project_a_target"), f(goal.target));
+  }
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_planFocus", f(world.evolution.planFocus));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_planNumber", f(world.evolution.planNumber));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_planStartDay", f(world.evolution.planStartDay));
@@ -766,6 +796,13 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
     else if(xml_tag == "evolution_engTrainedMonth") world.evolution.engTrainedMonth = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_skilledLeftMonth") world.evolution.skilledLeftMonth = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_planState") world.evolution.planState = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "advisor_seats") world.evolution.advisorSeats = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "project_a_id" || xml_tag == "project_b_id")
+      world.evolution.projects[xml_tag == "project_b_id"].group = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "project_a_base" || xml_tag == "project_b_base")
+      world.evolution.projects[xml_tag == "project_b_base"].baseline = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "project_a_target" || xml_tag == "project_b_target")
+      world.evolution.projects[xml_tag == "project_b_target"].target = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_planFocus") world.evolution.planFocus = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_planNumber") world.evolution.planNumber = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_planStartDay") world.evolution.planStartDay = p<int>(xmlReader.read_inner_xml());

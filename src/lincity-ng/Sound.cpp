@@ -128,13 +128,10 @@ Sound::publishEffects() {
  /*
  * Load music theme from subfolder of 'music/'.
  */
-void Sound::loadMusicTheme() {
+void Sound::loadMusicTheme(const std::string& theme) {
   std::filesystem::path musicDir = getConfig()->appDataDir.get() / "music";
-  //Reset track counter:
-  totalTracks=0;
-  playlist.clear();
-  //Get the current music theme
-  std::string theme = getConfig()->musicTheme.get();
+  // Commit a complete playlist only after all entries have been validated.
+  std::vector<song> next;
   std::filesystem::path themeDir = musicDir / theme;
   std::filesystem::path xml_name = themeDir / (theme + ".xml");
 
@@ -185,14 +182,15 @@ void Sound::loadMusicTheme() {
       song tempSong;
       tempSong.title = title;
       tempSong.filename = filename;
-      tempSong.trackNumber = totalTracks;
+      tempSong.trackNumber = int(next.size());
       tempSong.lowestTechLevel = lowest_tech_level;
       if(highest_tech_level == 0)
         highest_tech_level = 10 * MAX_TECH_LEVEL;
       tempSong.highestTechLevel = highest_tech_level;
 
-      playlist.push_back(tempSong);
-      totalTracks++;
+      if(filename.empty() || !std::filesystem::is_regular_file(filename))
+        throw std::runtime_error("Missing soundtrack file: "+filename.string());
+      next.push_back(std::move(tempSong));
     }
     else {
       unexpectedXmlElement(reader);
@@ -205,11 +203,30 @@ void Sound::loadMusicTheme() {
       continue;
     unexpectedXmlElement(reader);
   }
+  if(next.empty()) throw std::runtime_error("Soundtrack is empty");
+  currentTrack=next.front();
+  playlist.swap(next);
+  totalTracks=int(playlist.size())-1;
+}
+
+bool Sound::selectMusicTheme(const std::string& theme) {
+  if(theme!="default" && theme!="classic") return false;
+  try {
+    loadMusicTheme(theme);
+  } catch(const std::exception& ex) {
+    std::cerr<<"Could not switch soundtrack: "<<ex.what()<<'\n';
+    return false;
+  }
+  musicAdvanceRequested=false;
+  getConfig()->musicTheme.session=theme;
+  getConfig()->musicTheme.sessionToConfig();
+  playMusic();
+  return true;
 }
 
 Sound::Sound() {
   assert(soundPtr==nullptr);soundPtr=this;
-  try { loadMusicTheme();totalTracks=int(playlist.size())-1;if(!playlist.empty())currentTrack=playlist.front(); }
+  try { loadMusicTheme(getConfig()->musicTheme.get()); }
   catch(const std::exception& ex){std::cerr<<"Music theme unavailable: "<<ex.what()<<'\n';}
   startuplog::mark("audio device initialization");
   if(!SDL_InitSubSystem(SDL_INIT_AUDIO)){std::cerr<<"Audio unavailable: "<<SDL_GetError()<<'\n';return;}

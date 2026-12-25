@@ -50,7 +50,7 @@ void FluSystem::update(World& w){
   int scaled=susceptible*pressure,exposed=scaled/1000;if(scaled%1000&&random()%1000<unsigned(scaled%1000))++exposed;exposed=std::min({exposed,susceptible,allowance,std::max(1,home.pop/8)});if(exposed){newCases[home.id]=exposed;allowance-=exposed;}
  }
  for(auto [id,count]:newCases)households[id].exposed[0]+=count;
- for(auto& home:homes){int ill=infectiousAt(home.id);if(!ill)continue;if((w.map({home.x,home.y})->flags&FLAG_HEALTH_COVER)&&w.civic.budget[CivicServices::HEALTH]>=75&&w.total_time%10==0)treat(home.id,std::max(1,ill*w.civic.budget[CivicServices::HEALTH]/2000));if(infectiousAt(home.id)>=3)w.civic.addIncident(CivicServices::MEDICAL_CALL,home.id,std::min(30,infectiousAt(home.id)));}
+ for(auto& home:homes){int ill=infectiousAt(home.id);if(!ill)continue;if((w.map({home.x,home.y})->flags&FLAG_HEALTH_COVER)&&w.civic.budget[CivicServices::HEALTH]>=75&&w.total_time%10==0)treat(home.id,std::max(1,ill*w.civic.budget[CivicServices::HEALTH]/2000));if(infectiousAt(home.id)>0)w.civic.addIncident(CivicServices::MEDICAL_CALL,home.id,std::min(30,infectiousAt(home.id)));}
  for(auto it=households.begin();it!=households.end();)if(total(it->second)==0)it=households.erase(it);else ++it;
  recount();if(active>=5&&w.total_time-lastNotice>=300){w.evolution.headline("Flu cases: "+std::to_string(active)+". Healthcare supports recovery; education lowers transmission.");lastNotice=w.total_time;}
 }

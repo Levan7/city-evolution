@@ -37,8 +37,17 @@ assert not app.xpath('.//Button[@name="ShowBuildingsButton"]')
 tr=E.parse(str(D/'gui/transport.xml'));assert not tr.xpath('.//Button[starts-with(@name,"Build")]')
 sp=E.parse(str(D/'gui/speedpanel.xml'));assert {n.getparent().get('row') for n in sp.findall('.//CheckButton')}=={'2'}
 assert E.parse(str(D/'gui/mainmenu.xml')).find('SwitchComponent/Panel/Image').get('src')=='images/evolution/city-menu.png'
+advisors=E.parse(str(D/'gui/advisors.xml'))
+for i in range(9):
+ for prefix in ('AdvisorOffice','AdvisorPortrait','AdvisorStatus','AdvisorName'):
+  assert len(advisors.xpath(f'//*[@name="{prefix}{i}"]'))==1
+for i in range(16):
+ with Image.open(D/'images/advisors'/f'{i}.png') as portrait:
+  assert portrait.size==(88,88)
+  portrait.verify()
+assert E.parse(str(D/'gui/options.xml')).find('.//Button[@name="Soundtrack"]') is not None
 tables=0
-for name in ['mainmenu','app','buttonpanel','speedpanel','transport','cityhall','publicservices']:
+for name in ['mainmenu','app','buttonpanel','speedpanel','transport','cityhall','publicservices','advisors','options']:
  t=E.parse(str(D/'gui'/f'{name}.xml'))
  for table in t.findall('.//TableLayout'):
   tables+=1;occupied=set();rows=int(table.get('rows'));cols=int(table.get('cols'))

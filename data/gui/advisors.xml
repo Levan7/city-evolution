@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet href="identity.xsl" type="text/xsl"?>
+<Window name="AdvisorList" width="800" height="574" border="12" titlesize="32" resizable="no">
+ <title><Paragraph color="#ffffff" font-size="19">CITY ADVISORS</Paragraph></title>
+ <background><FilledRectangle color="#14252dff"/></background>
+ <title-background><FilledRectangle color="#1c485eff"/></title-background>
+ <closebutton><text color="white">X</text></closebutton>
+ <contents>
+  <TableLayout rows="6" cols="3">
+   <rowsize row="1" fixed="38"/>
+   <rowsize row="5" fixed="36"/>
+   <rowsize row="6" fixed="46"/>
+   <cell row="1" col="1" colspan="3">
+    <Paragraph name="CabinetTerm" color="#ffd36a" font-size="17"/>
+   </cell>
+   <cell row="2" col="1">
+    <TableLayout rows="3" cols="2">
+     <colsize col="1" fixed="98"/>
+     <rowsize row="1" fixed="42"/>
+     <rowsize row="2" fixed="30"/>
+     <cell row="1" col="1" rowspan="3">
+      <Image name="AdvisorPortrait0" src="images/advisors/0.png" width="88" height="88"/>
+     </cell>
+     <cell row="1" col="2" valign="bottom"><Button name="AdvisorOffice0" width="144" height="35">
+          <image src="images/readable/plate-144-normal.png" resizable="yes"/>
+          <image-hover src="images/readable/plate-144-hover.png" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="16" font-weight="bold" halign="center">Briefing</text-caption>
+        </Button></cell>
+     <cell row="2" col="2" halign="center"><Paragraph name="AdvisorName0" color="#f2f1e7" font-size="16" halign="center"/></cell>
+     <cell row="3" col="2" valign="top"><Paragraph name="AdvisorStatus0" color="#7fd6e8" font-size="15" halign="center"/></cell>
+    </TableLayout>
+   </cell>
+   <cell row="2" col="2">
+    <TableLayout rows="3" cols="2">
+     <colsize col="1" fixed="98"/>
+     <rowsize row="1" fixed="42"/>
+     <rowsize row="2" fixed="30"/>
+     <cell row="1" col="1" rowspan="3">
+      <Image name="AdvisorPortrait1" src="images/advisors/1.png" width="88" height="88"/>
+     </cell>
+     <cell row="1" col="2" valign="bottom"><Button name="AdvisorOffice1" width="144" height="35">
+          <image src="images/readable/plate-144-normal.png" resizable="yes"/>
+          <image-hover src="images/readable/plate-144-hover.png" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="16" font-weight="bold" halign="center">Briefing</text-caption>
+        </Button></cell>
+     <cell row="2" col="2" halign="center"><Paragraph name="AdvisorName1" color="#f2f1e7" font-size="16" halign="center"/></cell>
+     <cell row="3" col="2" valign="top"><Paragraph name="AdvisorStatus1" color="#7fd6e8" font-size="15" halign="center"/></cell>
+    </TableLayout>
+   </cell>
+   <cell row="2" col="3">
+    <TableLayout rows="3" cols="2">
+     <colsize col="1" fixed="98"/>
+     <rowsize row="1" fixed="42"/>
+     <rowsize row="2" fixed="30"/>
+     <cell row="1" col="1" rowspan="3">
+      <Image name="AdvisorPortrait2" src="images/advisors/2.png" width="88" height="88"/>
+     </cell>
+     <cell row="1" col="2" valign="bottom"><Button name="AdvisorOffice2" width="144" height="35">
+          <image src="images/readable/plate-144-normal.png" resizable="yes"/>
+          <image-hover src="images/readable/plate-144-hover.png" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="16" font-weight="bold" halign="center">Briefing</text-caption>
+        </Button></cell>
+     <cell row="2" col="2" halign="center"><Paragraph name="AdvisorName2" color="#f2f1e7" font-size="16" halign="center"/></cell>
+     <cell row="3" col="2" valign="top"><Paragraph name="AdvisorStatus2" color="#7fd6e8" font-size="15" halign="center"/></cell>
+    </TableLayout>
+   </cell>
+   <cell row="3" col="1">
+    <TableLayout rows="3" cols="2">
+     <colsize col="1" fixed="98"/>
+     <rowsize row="1" fixed="42"/>
+     <rowsize row="2" fixed="30"/>
+     <cell row="1" col="1" rowspan="3">
+      <Image name="AdvisorPortrait3" src="images/advisors/3.png" width="88" height="88"/>
+     </cell>
+     <cell row="1" col="2" valign="bottom"><Button name="AdvisorOffice3" width="144" height="35">
+          <image src="images/readable/plate-144-normal.png" resizable="yes"/>
+          <image-hover src="images/readable/plate-144-hover.png" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="16" font-weight="bold" halign="center">Briefing</text-caption>
+        </Button></cell>
+     <cell row="2" col="2" halign="center"><Paragraph name="AdvisorName3" color="#f2f1e7" font-size="16" halign="center"/></cell>
+     <cell row="3" col="2" valign="top"><Paragraph name="AdvisorStatus3" color="#7fd6e8" font-size="15" halign="center"/></cell>
+    </TableLayout>
+   </cell>
+   <cell row="3" col="2">
+    <TableLayout rows="3" cols="2">
+     <colsize col="1" fixed="98"/>
+     <rowsize row="1" fixed="42"/>
+     <rowsize row="2" fixed="30"/>
+     <cell row="1" col="1" rowspan="3">
+      <Image name="AdvisorPortrait4" src="images/advisors/4.png" width="88" height="88"/>
+     </cell>
+     <cell row="1" col="2" valign="bottom"><Button name="AdvisorOffice4" width="144" height="35">
+          <image src="images/readable/plate-144-normal.png" resizable="yes"/>
+          <image-hover src="images/readable/plate-144-hover.png" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="16" font-weight="bold" halign="center">Briefing</text-caption>
+        </Button></cell>
+     <cell row="2" col="2" halign="center"><Paragraph name="AdvisorName4" color="#f2f1e7" font-size="16" halign="center"/></cell>
+     <cell row="3" col="2" valign="top"><Paragraph name="AdvisorStatus4" color="#7fd6e8" font-size="15" halign="center"/></cell>
+    </TableLayout>
+   </cell>
+   <cell row="3" col="3">
+    <TableLayout rows="3" cols="2">
+     <colsize col="1" fixed="98"/>
+     <rowsize row="1" fixed="42"/>
+     <rowsize row="2" fixed="30"/>
+     <cell row="1" col="1" rowspan="3">
+      <Image name="AdvisorPortrait5" src="images/advisors/5.png" width="88" height="88"/>
+     </cell>
+     <cell row="1" col="2" valign="bottom"><Button name="AdvisorOffice5" width="144" height="35">
+          <image src="images/readable/plate-144-normal.png" resizable="yes"/>
+          <image-hover src="images/readable/plate-144-hover.png" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="16" font-weight="bold" halign="center">Briefing</text-caption>
+        </Button></cell>
+     <cell row="2" col="2" halign="center"><Paragraph name="AdvisorName5" color="#f2f1e7" font-size="16" halign="center"/></cell>
+     <cell row="3" col="2" valign="top"><Paragraph name="AdvisorStatus5" color="#7fd6e8" font-size="15" halign="center"/></cell>
+    </TableLayout>
+   </cell>
+   <cell row="4" col="1">
+    <TableLayout rows="3" cols="2">
+     <colsize col="1" fixed="98"/>
+     <rowsize row="1" fixed="42"/>
+     <rowsize row="2" fixed="30"/>
+     <cell row="1" col="1" rowspan="3">
+      <Image name="AdvisorPortrait6" src="images/advisors/6.png" width="88" height="88"/>
+     </cell>
+     <cell row="1" col="2" valign="bottom"><Button name="AdvisorOffice6" width="144" height="35">
+          <image src="images/readable/plate-144-normal.png" resizable="yes"/>
+          <image-hover src="images/readable/plate-144-hover.png" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="16" font-weight="bold" halign="center">Briefing</text-caption>
+        </Button></cell>
+     <cell row="2" col="2" halign="center"><Paragraph name="AdvisorName6" color="#f2f1e7" font-size="16" halign="center"/></cell>
+     <cell row="3" col="2" valign="top"><Paragraph name="AdvisorStatus6" color="#7fd6e8" font-size="15" halign="center"/></cell>
+    </TableLayout>
+   </cell>
+   <cell row="4" col="2">
+    <TableLayout rows="3" cols="2">
+     <colsize col="1" fixed="98"/>
+     <rowsize row="1" fixed="42"/>
+     <rowsize row="2" fixed="30"/>
+     <cell row="1" col="1" rowspan="3">
+      <Image name="AdvisorPortrait7" src="images/advisors/7.png" width="88" height="88"/>
+     </cell>
+     <cell row="1" col="2" valign="bottom"><Button name="AdvisorOffice7" width="144" height="35">
+          <image src="images/readable/plate-144-normal.png" resizable="yes"/>
+          <image-hover src="images/readable/plate-144-hover.png" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="16" font-weight="bold" halign="center">Briefing</text-caption>
+        </Button></cell>
+     <cell row="2" col="2" halign="center"><Paragraph name="AdvisorName7" color="#f2f1e7" font-size="16" halign="center"/></cell>
+     <cell row="3" col="2" valign="top"><Paragraph name="AdvisorStatus7" color="#7fd6e8" font-size="15" halign="center"/></cell>
+    </TableLayout>
+   </cell>
+   <cell row="4" col="3">
+    <TableLayout rows="3" cols="2">
+     <colsize col="1" fixed="98"/>
+     <rowsize row="1" fixed="42"/>
+     <rowsize row="2" fixed="30"/>
+     <cell row="1" col="1" rowspan="3">
+      <Image name="AdvisorPortrait8" src="images/advisors/8.png" width="88" height="88"/>
+     </cell>
+     <cell row="1" col="2" valign="bottom"><Button name="AdvisorOffice8" width="144" height="35">
+          <image src="images/readable/plate-144-normal.png" resizable="yes"/>
+          <image-hover src="images/readable/plate-144-hover.png" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="16" font-weight="bold" halign="center">Briefing</text-caption>
+        </Button></cell>
+     <cell row="2" col="2" halign="center"><Paragraph name="AdvisorName8" color="#f2f1e7" font-size="16" halign="center"/></cell>
+     <cell row="3" col="2" valign="top"><Paragraph name="AdvisorStatus8" color="#7fd6e8" font-size="15" halign="center"/></cell>
+    </TableLayout>
+   </cell>
+   <cell row="5" col="1" colspan="3">
+    <Paragraph color="#bcd6dd" font-size="16">Select a department for its report, map locations and five-year proposal.</Paragraph>
+   </cell>
+   <cell row="6" col="1"><Button name="AdvisorAll" width="144" height="35">
+          <image src="images/readable/plate-144-normal.png" resizable="yes"/>
+          <image-hover src="images/readable/plate-144-hover.png" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="16" font-weight="bold" halign="center">All advice</text-caption>
+        </Button></cell>
+   <cell row="6" col="2"><Button name="AdvisorPlan" width="144" height="35">
+          <image src="images/readable/plate-144-normal.png" resizable="yes"/>
+          <image-hover src="images/readable/plate-144-hover.png" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="16" font-weight="bold" halign="center">City plan</text-caption>
+        </Button></cell>
+   <cell row="6" col="3"><Button name="AdvisorClose" width="144" height="35">
+          <image src="images/readable/plate-144-normal.png" resizable="yes"/>
+          <image-hover src="images/readable/plate-144-hover.png" resizable="yes"/>
+          <text-caption color="#ffffff" font-size="16" font-weight="bold" halign="center">Back</text-caption>
+        </Button></cell>
+  </TableLayout>
+ </contents>
+</Window>

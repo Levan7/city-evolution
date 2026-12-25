@@ -28,7 +28,7 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
    const int group = tile->getTransportGroup();
    return building && !building->isDead() && (group == GROUP_TRACK || group == GROUP_ROAD);
  };
- auto free=[&](int x,int y){return inside(x,y)&&!w.map({x,y})->reportingConstruction&&(w.map({x,y})->is_bare()||w.map({x,y})->is_water());};
+ auto free=[&](int x,int y){return inside(x,y)&&!isDistrict({x,y},DIST_HERITAGE)&&!w.map({x,y})->reportingConstruction&&(w.map({x,y})->is_bare()||w.map({x,y})->is_water());};
  const int gridX=(x0+x1)/2,gridY=(y0+y1)/2;
  auto corridor=[&](int x,int y){return (x-gridX+6*n)%6==0||(y-gridY+6*n)%6==0;};
  std::map<int,int> count;int pop=0,capacity=0,homes=0,ax=0,ay=0,jams=0,unpowered=0,employed=0,unfed=0;long long food=0,goods=0,labor=0,ore=0,coal=0;std::vector<Construction*> existing;
@@ -76,7 +76,11 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
  const auto budget=w.civic.monthlyFiscal(w);
  const int buffer=pop>=700 ? int(std::clamp(6LL*(budget.operating-budget.revenue),0LL,50000LL)) : 0;
  const int protectedCash=std::max(reserve,buffer);
- const int available=w.total_money>protectedCash ? w.total_money-protectedCash : 0;
+ int available=w.total_money>protectedCash ? w.total_money-protectedCash : 0;
+ if(planState==PLAN_ACTIVE) {
+   available=std::min(available,std::max(0,planBudgetYear-mayorSpent));
+   if(!available) { report="Plan spending paused. Check the yearly limit and protected cash."; return 0; }
+ }
  auto& road=w.tech_level>=roadConstructionGroup.tech?roadConstructionGroup:trackConstructionGroup;
  Message::ptr message;
  allowRoad &= mayorRoads && road.can_build(w,message);
@@ -322,7 +326,7 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
  want(laborShort>=3 && capacity-pop<std::max(20,pop/8) && farms && markets,
    starterHome,"build near employers that cannot fill shifts");
  if(!unfed && !strained && mayorSpent < planBudgetYear && planNextBuild(w, planBuilding, planReason) && planBuilding)
-   needs.push_back({planBuilding, planReason, true});
+   needs.insert(needs.begin(),{planBuilding, planReason, true});
  want(pop>160 && labor>pop && goodsShort && communes<std::min(6,2*count[GROUP_POTTERY]) &&
    (ore<100 || blockedWorkshops),communeConstructionGroup,"replace missing ore for idle potteries");
  want(communes<2,communeConstructionGroup,"supply renewable coal and ore before factories");
@@ -379,7 +383,7 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
    (unfed*3>homes || employed*2<occupied || homes>=10),marketConstructionGroup,
    "extend neighborhood supply and labor distribution");
  want(mayorServices&&pop>250&&!count[GROUP_FIRESTATION],fireStationConstructionGroup,"provide fire response");
- want(mayorServices&&pop>300&&!count[GROUP_HEALTH],healthCentreConstructionGroup,"provide healthcare");
+ want(mayorServices&&pop>300&&!count[GROUP_HEALTH]&&!count[GROUP_HOSPITAL],healthCentreConstructionGroup,"provide healthcare");
  want(mayorServices&&pop>400&&!count[GROUP_POLICE]&&w.civic.crime>30,policeGroup,"provide police response");
  want(mayorServices&&pop>400&&count[GROUP_SCHOOL]<std::max(pop>=800 ? 4 : 2,pop/500)&&goods>pop && available>50000,schoolConstructionGroup,"expand education with funded supplies");
  want(mayorServices&&pop>500&&workshops>1&&goods>pop&&!count[GROUP_UNIVERSITY],universityConstructionGroup,"train engineers for industry");
@@ -442,10 +446,56 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
    GROUP_SPARKLING_CELLAR, "process surplus wine for export");
  regional(supplyReady && gridReady && count[GROUP_PORT] && stocks[STUFF_GRAPES] >= 112,
    GROUP_DISTILLERY, "use surplus grapes to supply spirit exports");
+ regional(mayorServices && supplyReady && count[GROUP_POLICE] && (w.civic.missingFunds || w.civic.crime>35),
+   GROUP_COURTHOUSE,"expand justice coverage and aid investigations");
+ regional(mayorServices && supplyReady && pop>=900 && budget.revenue>budget.operating && w.civic.bankRate<=8,
+   GROUP_BANK,"offer low-rate municipal lending in a city with an operating surplus");
+ // Inspect the registered recipes for missing inputs. Only producers
+ // with a supported site strategy can be automatic; never treat a store as a producer.
+ if(supplyReady && mayorServices) {
+   std::array<long long,STUFF_COUNT> demand{};
+   for(auto* buyer:existing) for(auto item:freightCommodities)
+     if(buyer->localTradeRule(item).take)
+       demand[item]+=std::max(0,dailyNeed(*buyer,item)-buyer->commodityCount[item]);
+   for(int id=1;id<NUM_OF_GROUPS;++id) {
+     auto* supplier=ConstructionGroup::getConstructionGroup(id);
+     if(!supplier || count[id] || supplier->tech>w.tech_level || supplier->getCosts(w)>available) continue;
+     const auto& rules=supplier->commodityRuleCount;
+     for(auto item:freightCommodities) {
+       if(!demand[item] || stocks[item]>=demand[item] || !rules[item].give || rules[item].take) continue;
+       bool ready=true;
+       for(auto input:freightCommodities)
+         if(rules[input].take && !rules[input].give && stocks[input]<=0) ready=false;
+       if(!ready) continue;
+       bool viable=false;
+       switch(id) {
+         case GROUP_INDUSTRY_H: viable=ore>=200 && coal>=100 && gridReady && engineers>=3 && technicians>=10; break;
+         case GROUP_COMPUTER_FACTORY: case GROUP_CAR_FACTORY:
+           viable=gridReady && stocks[STUFF_STEEL]>=100 && technicians>=10; break;
+         case GROUP_BLACKSMITH: viable=coal>=40 && stocks[STUFF_STEEL]>=50; break;
+         case GROUP_WOOD_FARM: case GROUP_VINEYARD: viable=shortWater==0; break;
+         case GROUP_WINERY: case GROUP_SAWMILL: case GROUP_JEWELRY:
+           viable=item!=STUFF_GOODS || expandGoods; break;
+         case GROUP_COMMUNE: viable=item==STUFF_ORE || item==STUFF_COAL; break;
+         default: break;
+       }
+       if(viable) {
+         needs.push_back({supplier,"meet local "+std::string(commodityName(item))+" demand from existing buyers"});
+         break;
+       }
+     }
+   }
+ }
  // Funding/technology failures do not block cheaper necessities farther down the list.
  std::string blocked;
  for(const auto& need : needs) {
   auto& g = *need.g;
+  // A fallback request must not bypass a blocked plan target.
+  if(planState==PLAN_ACTIVE && !need.planned) {
+    bool target=false;
+    for(const auto& goal:projects) target|=goal.group==g.group;
+    if(target && (g.group==GROUP_PARKLAND ? !mayorParks : !mayorServices)) continue;
+  }
   message.reset();
   if(!g.can_build(w,message) || g.getCosts(w) > available) {
    if(blocked.empty()) {

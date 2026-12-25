@@ -2,6 +2,7 @@
 // City Evolution additions, GPL-2.0-or-later.
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -10,10 +11,17 @@ class World;
 class Construction;
 class ConstructionGroup;
 // One plain-language message from a city advisor. severity: 0 note, 1 warning, 2 urgent.
+enum Department { FINANCES, ECONOMY, MOBILITY, PLANNING, ENVIRONMENTAL, SAFETY, MEDICINE, LEARNING, UTILITIES, DEPARTMENTS };
 struct Advice {
   int severity;
   std::string title, text;
   std::vector<MapPoint> locations;
+  Department department = PLANNING;
+};
+struct AdvisorReport {
+  std::string name, office, summary, guidance;
+  int portrait = 0, severity = 0, focus = 0;
+  std::vector<Advice> issues;
 };
 struct CityEvolution {
   // ---- Skilled workforce (people, not buildings) -------------------------------
@@ -61,6 +69,10 @@ struct CityEvolution {
     credit -= 1000; return true;
   }
   std::vector<Advice> advise(World& world) const;
+  std::array<AdvisorReport, DEPARTMENTS> advisorReports(World& world) const;
+  static Department departmentFor(int group);
+  unsigned advisorSeats = 0;
+  int appointAdvisors();
 
   // ---- The mayor's mandate: where he works, how fast, and how much he may spend -------
   // mayorMode: 0 = OFF (he only advises and builds nothing), 2 = ON (builds inside his area and budget).
@@ -117,7 +129,15 @@ struct CityEvolution {
   // budget, or reject it. An approved plan steers what the mayor builds. After five years
   // (5 x NUMOF_DAYS_IN_YEAR days) the plan is judged against its goals.
   enum PlanState { PLAN_IDLE = 0, PLAN_PROPOSED = 1, PLAN_ACTIVE = 2, PLAN_REJECTED = 3 };
-  enum PlanFocus { FOCUS_LIVABLE = 1, FOCUS_SKILLS = 2, FOCUS_TECH = 3 };
+  enum PlanFocus { FOCUS_LIVABLE = 1, FOCUS_SKILLS = 2, FOCUS_TECH = 3,
+    FOCUS_INDUSTRY, FOCUS_HOUSING, FOCUS_TRANSIT, FOCUS_SAFETY, FOCUS_GREEN,
+    FOCUS_SUPPLY, FOCUS_RECOVERY, LAST_FOCUS = FOCUS_RECOVERY };
+  static const char* focusName(int focus);
+  // Two explicit construction targets for each new capital plan.
+  struct Project { int group=0, baseline=0, target=0; };
+  std::array<Project,2> projects{};
+  void suggestFocus(World&, int focus);
+  std::string planProgress(World&) const;
   static constexpr int PLAN_YEARS = 5, MAX_PLAN_BUDGET = 2000000;
   int planState = 0, planFocus = 0, planNumber = 0, planStartDay = 0, planNextProposalDay = 0;
   int planBudgetYear = 0, planEstimate = 0, planSpent = 0, planBudgetBefore = 0, planModeBefore = 0, planAuto = 0;
@@ -133,7 +153,7 @@ struct CityEvolution {
   void rejectPlan(World& world);
   void changePlanFocus(World& world);                  // propose again with the next focus
   void adjustPlanBudget(World& world, int delta);
-  bool planNextBuild(World& world, ConstructionGroup*& group, std::string& reason);
+  bool planNextBuild(World& world, ConstructionGroup*& group, std::string& reason) const;
   std::vector<std::string> planLines(World& world) const; // text for the City Hall page
   // Real active-play milliseconds, deliberately independent of simulation days.
   int skyMode = 0; // 0 occasional nights, 1 permanent day, 2 permanent night

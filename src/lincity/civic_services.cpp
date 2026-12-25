@@ -19,7 +19,10 @@ int idOf(const World& w,MapPoint p){return p.y*w.map.len()+p.x;}
 MapPoint pointOf(const World& w,int id){return {id%w.map.len(),id/w.map.len()};}
 Construction* at(const World& w,int id){int n=w.map.len();return id>=0&&id<n*n?w.map(pointOf(w,id))->reportingConstruction:nullptr;}
 int serviceFor(int kind){return kind==CivicServices::FIRE_CALL?CivicServices::FIRE:kind==CivicServices::MEDICAL_CALL?CivicServices::HEALTH:CivicServices::POLICE;}
-int groupFor(int service){return service==CivicServices::FIRE?GROUP_FIRESTATION:service==CivicServices::HEALTH?GROUP_HEALTH:GROUP_POLICE;}
+bool responds(int group, int service) {
+ if(service==CivicServices::HEALTH) return group==GROUP_HEALTH || group==GROUP_HOSPITAL;
+ return group==(service==CivicServices::FIRE ? GROUP_FIRESTATION : GROUP_POLICE);
+}
 }
 bool CivicServices::funded(int s,int day,int seed)const {int b=std::clamp(budget[s],0,100);return ((1LL*day+seed)*b)%100<b;}
 int CivicServices::cost(int service, int base, int day, int seed) const {
@@ -69,7 +72,7 @@ void CivicServices::monthly(World& w){
   }
   if(!GROUP_IS_RESIDENCE(g))continue;auto* r=static_cast<Residence*>(c);int count=r->local_population;if(count<=0)continue;int id=idOf(w,c->point);homes.push_back(id);pop+=count;if(!(c->flags&FLAG_EMPLOYED))unemployed+=count;
   int pollution=w.map(c->point)->pollution;if(pollution>1500)extreme+=count;if(pollution>worstPol){worstPol=pollution;worst=id;}
-  int risk=std::clamp((pollution-80)/12,0,350)*(1000-education/3)/1000;int target=count*risk/1000,old=illAt(id);int recovery=(w.map(c->point)->flags&FLAG_HEALTH_COVER)&&budget[HEALTH]>0?std::max(1,old*budget[HEALTH]/300):old/10;int value=std::clamp(old+(target-old)/3-recovery,0,count);if(value)next[id]=value;if(value>=3)addIncident(MEDICAL_CALL,id,std::min(30,value));
+  int risk=std::clamp((pollution-80)/12,0,350)*(1000-education/3)/1000;int target=count*risk/1000,old=illAt(id);int recovery=(w.map(c->point)->flags&FLAG_HEALTH_COVER)&&budget[HEALTH]>0?std::max(1,old*budget[HEALTH]/300):old/10;int value=std::clamp(old+(target-old)/3-recovery,0,count);if(value)next[id]=value;if(value>0)addIncident(MEDICAL_CALL,id,std::min(30,value));
  }
  sick=std::move(next);sickTotal=0;for(auto& [id,count]:sick)sickTotal+=count;
  int target=pop?int(std::min(1000LL,1LL*capacity*1000*std::max(100,budget[EDUCATION])/100/pop)):0;int delta=target-education;education=std::clamp(education+delta/12+(delta>0?1:delta<0?-1:0),0,1000);
@@ -114,11 +117,12 @@ void CivicServices::update(World& w){
  for(auto* c:w.map.constructions)if(!c->isDead()&&c->constructionGroup->group==GROUP_FIRE&&static_cast<Fire*>(c)->burning_days<FIRE_LENGTH)addIncident(FIRE_CALL,idOf(w,c->point),60);
  for(auto& c:incidents){++c.age;auto* b=at(w,c.target);if(c.kind==FIRE_CALL&&b&&b->constructionGroup->group!=GROUP_FIRE&&c.age>=(isCivicLandmarkGroup(b->constructionGroup->group)?120:600)&&!fireResponseAt(c.target)){forceBurn=c.target;b->torch();forceBurn=-1;c.age=0;}}
  incidents.erase(std::remove_if(incidents.begin(),incidents.end(),[&](auto& c){auto* b=at(w,c.target);return !b||c.severity<=0||(c.kind==FIRE_CALL&&b->constructionGroup->group==GROUP_FIRE&&static_cast<Fire*>(b)->burning_days>=FIRE_LENGTH)||(c.kind==MEDICAL_CALL&&(!GROUP_IS_RESIDENCE(b->constructionGroup->group)||illAt(c.target)+w.flu.infectiousAt(c.target)<=0))||(c.kind==CRIME_CALL&&c.age>=600)||(c.kind==ZOMBIE_CALL&&c.age>=1200);}),incidents.end());
- for(auto it=units.begin();it!=units.end();){auto& u=*it;int service=serviceFor(u.kind);auto* station=at(w,u.home);if(!station||idOf(w,station->point)!=u.home||station->constructionGroup->group!=groupFor(service)){it=units.erase(it);continue;}
+ for(auto it=units.begin();it!=units.end();){auto& u=*it;int service=serviceFor(u.kind);auto* station=at(w,u.home);if(!station||idOf(w,station->point)!=u.home||station->isDead()||!responds(station->constructionGroup->group,service)){it=units.erase(it);continue;}
   auto call=std::find_if(incidents.begin(),incidents.end(),[&](auto& c){return c.id==u.call;});if(call==incidents.end()&&!u.returning){u.path.resize(std::min(int(u.path.size()),u.step+1));std::reverse(u.path.begin(),u.path.end());u.step=0;u.credit=0;u.returning=true;}
   if(u.path.empty()){it=units.erase(it);continue;}
 
-  if(u.step+1<int(u.path.size())){u.credit+=u.kind==FIRE_CALL ? 2 : 6;int target=u.returning?u.home:call->target;int cost=terrainCost(w,u.path[u.step+1],u.home,target);if(!cost){auto newPath=route(w,u.path[u.step],target);if(newPath.empty()){it=units.erase(it);continue;}u.path=std::move(newPath);u.step=0;u.credit=0;}else if(u.credit>=cost){u.credit-=cost;++u.step;}}
+  if(u.step+1<int(u.path.size())){// Medical crews take three days per two road tiles so the player can follow a call.
+   u.credit+=u.kind==FIRE_CALL || u.kind==MEDICAL_CALL ? 2 : 6;int target=u.returning?u.home:call->target;int cost=terrainCost(w,u.path[u.step+1],u.home,target);if(!cost){auto newPath=route(w,u.path[u.step],target);if(newPath.empty()){it=units.erase(it);continue;}u.path=std::move(newPath);u.step=0;u.credit=0;}else if(u.credit>=cost){u.credit=std::min(24,u.credit-cost);++u.step;}}
   else if(u.returning){it=units.erase(it);continue;}
   else if(call!=incidents.end()) {
    ++u.working;
@@ -159,9 +163,48 @@ void CivicServices::update(World& w){
   }
   ++it;
  }
- if(w.total_time%5==0)for(auto& c:incidents){if(c.severity<=0)continue;bool assigned=false;for(auto& u:units)if(!u.returning&&u.call==c.id)assigned=true;if(assigned||units.size()>=128)continue;int s=serviceFor(c.kind),best=-1,lowest=std::numeric_limits<int>::max();std::vector<int> chosen;
-  for(auto* b:w.map.constructions){if(b->isDead()||b->constructionGroup->group!=groupFor(s)||!stationReady(*b,s))continue;int home=idOf(w,b->point),out=0;for(auto& u:units)if(u.home==home)++out;if(out>=std::max(1,budget[s]/50))continue;auto path=route(w,home,c.target);if(path.empty())continue;int distance=0;for(int id:path)distance+=terrainCost(w,id,home,c.target);if(distance<lowest){lowest=distance;best=home;chosen=std::move(path);}}
-  if(best>=0){Unit u;u.kind=c.kind;u.home=best;u.call=c.id;u.path=std::move(chosen);units.push_back(std::move(u));}
+ if(w.total_time%5==0 && !incidents.empty()) {
+  // Index the available stations once per dispatch round, even during an epidemic.
+  std::array<std::vector<int>,4> stations;
+  std::map<int,int> deployed;
+  std::set<int> assigned;
+  for(const auto& u:units) {
+   ++deployed[u.home];
+   if(!u.returning) assigned.insert(u.call);
+  }
+  for(auto* b:w.map.constructions) {
+   if(b->isDead()) continue;
+   for(int s:{HEALTH,FIRE,POLICE})
+    if(responds(b->constructionGroup->group,s) && stationReady(*b,s))
+     stations[s].push_back(idOf(w,b->point));
+  }
+  for(const auto& c:incidents) {
+   if(units.size()>=128) break;
+   if(c.severity<=0 || assigned.count(c.id)) continue;
+   int s=serviceFor(c.kind),best=-1,lowest=std::numeric_limits<int>::max();
+   std::vector<int> chosen;
+   for(int home:stations[s]) {
+    if(deployed[home]>=std::max(1,budget[s]/50)) continue;
+    auto path=route(w,home,c.target);
+    if(path.empty()) continue;
+    int distance=0;
+    for(int id:path) distance+=terrainCost(w,id,home,c.target);
+    if(distance<lowest || (distance==lowest && home<best)) {
+     lowest=distance;
+     best=home;
+     chosen=std::move(path);
+    }
+   }
+   if(best>=0) {
+    Unit u;
+    u.kind=c.kind;
+    u.home=best;
+    u.call=c.id;
+    u.path=std::move(chosen);
+    units.push_back(std::move(u));
+    ++deployed[best];
+   }
+  }
  }
  sickTotal=0;for(auto& [id,count]:sick)sickTotal+=count;
 }

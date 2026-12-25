@@ -79,3 +79,7 @@ target_include_directories(preview35-checks PRIVATE ../../src)
 add_executable(preview36-checks ../preview36_integration.cpp headless_adapters.cpp)
 target_link_libraries(preview36-checks PRIVATE LinCity::lib fmt::fmt)
 target_include_directories(preview36-checks PRIVATE ../../src)
+
+add_executable(preview37-checks ../preview37_integration.cpp headless_adapters.cpp)
+target_link_libraries(preview37-checks PRIVATE LinCity::lib fmt::fmt)
+target_include_directories(preview37-checks PRIVATE ../../src)
