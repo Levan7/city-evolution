@@ -62,6 +62,7 @@ public:
 
     void playSound(const std::string& name, float gain = 1.f);
     void playSound(const MapTile& tile);
+    void playPlacementSound();
     void playASound(MIX_Audio *chunk);
     void playMusic();
     void update();
@@ -99,6 +100,7 @@ private:
     SDL_Thread* loaderThread = nullptr;
     std::atomic<bool> stopEffects{false}, effectsReady{false};
     bool effectsPublished = false;
+    bool placementPending = false;
     struct LoadedEffect {
       std::string name;
       std::vector<std::string> groups;

@@ -43,9 +43,9 @@ int main(int argc, char** argv) {
             const float x=i*.01f;
             require(std::abs(musicGain(i)-1.10f*(1.10f*x*(1.8f-.8f*x)))<1e-6f,
                 "Music must be exactly 10% above Preview 38");
-            require(std::abs(effectGain(i)-.90f*x)<1e-6f,
-                "Effects must be 90% of their pre-38 gain");
-            require(std::abs(rainGain(i,.28f)-.90f*x*.28f)<1e-6f,
+            require(std::abs(effectGain(i)-.90f*.93f*x)<1e-6f,
+                "Effects must be 7% below Hotfix 1");
+            require(std::abs(rainGain(i,.28f)-.90f*.93f*x*.28f)<1e-6f,
                 "Rain preserves its original relative emphasis");
         }
         require(defaultSoundVolume==100 && defaultMusicVolume==80,

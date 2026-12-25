@@ -315,6 +315,17 @@ Sound::playSound(const std::string& name, float gain) {
   MIX_PlayTrack(soundTrack, 0);
 }
 
+void Sound::playPlacementSound() {
+  if(!audioOpen || !getConfig()->soundEnabled.get()) return;
+  publishEffects();
+  if(!effectsPublished) {
+    placementPending = true;
+    return;
+  }
+  placementPending = false;
+  playSound("Build");
+}
+
 void
 Sound::playSound(const MapTile& tile) {
   publishEffects();
@@ -332,6 +343,7 @@ Sound::playSound(const MapTile& tile) {
     resourceGroup = tile.reportingConstruction->soundGroup;
   else
     resourceGroup = tile.getTileResourceGroup();
+  if(!resourceGroup) return;
   int count = resourceGroup->chunks.size();
   if(count)
     playASound(resourceGroup->chunks[rand() % count]);
@@ -403,6 +415,10 @@ Sound::musicHalted(void *userdata, MIX_Track *) {
 
 void Sound::update() {
   publishEffects();
+  if(placementPending && effectsPublished) {
+    placementPending = false;
+    playPlacementSound();
+  }
   if(musicAdvanceRequested.exchange(false)&&audioOpen&&getConfig()->musicEnabled.get())changeTrack(NEXT_OR_FIRST_TRACK);
 }
 

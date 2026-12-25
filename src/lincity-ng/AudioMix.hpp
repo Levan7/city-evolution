@@ -11,7 +11,7 @@ namespace AudioMix {
 inline constexpr int defaultMusicVolume = 80;
 inline constexpr int defaultSoundVolume = 100;
 inline constexpr float musicCeiling = 1.21f;
-inline constexpr float effectCeiling = .90f;
+inline constexpr float effectCeiling = .90f * .93f; // 7% below Hotfix 1
 inline constexpr float rainCeiling = effectCeiling * .42f;
 inline constexpr float stormIntensity = .42f;
 inline constexpr float limiterKnee = .82f;

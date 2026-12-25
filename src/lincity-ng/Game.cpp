@@ -436,10 +436,13 @@ Game::executeUserOperation(MapPoint point) {
     userOperation.execute(*world, point);
 
     getMpsMap().setTile(world->map(point));
-    if(userOperation.action != UserOperation::ACTION_BULLDOZE)
-      getSound()->playSound(*world->map(point));
-    else
+    if(userOperation.action == UserOperation::ACTION_BUILD ||
+       userOperation.action == UserOperation::ACTION_FLOOD)
+      getSound()->playPlacementSound();
+    else if(userOperation.action == UserOperation::ACTION_BULLDOZE)
       getSound()->playSound("Raze");
+    else
+      getSound()->playSound(*world->map(point));
   } catch(const Message::Exception& ex) {
     handleMessage(ex.getMessage());
   }

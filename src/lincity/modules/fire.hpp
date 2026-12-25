@@ -46,8 +46,8 @@ class World;
 #define DAYS_BETWEEN_FIRES (NUMOF_DAYS_IN_YEAR*2)
 #define FIRE_ANIMATION_SPEED (200 + rand()%350 -175)
 #define FIRE_DAYS_PER_SPREAD (NUMOF_DAYS_IN_YEAR/8)
-#define FIRE_LENGTH (NUMOF_DAYS_IN_YEAR*5)
-#define AFTER_FIRE_LENGTH (NUMOF_DAYS_IN_YEAR*10)
+#define FIRE_LENGTH (NUMOF_DAYS_IN_MONTH*3)
+#define AFTER_FIRE_LENGTH (NUMOF_DAYS_IN_MONTH)
 
 class FireConstructionGroup: public ConstructionGroup {
 public:

@@ -68,8 +68,8 @@ bool CivicLandmark::protesting() const {
 void CivicLandmark::update() {
   if(ruined) {
     if(world.civic.burningAt(point.y*world.map.len()+point.x)) return;
-    // Simulation suspends updates while the incident is active. A crew must
-    // extinguish the fire before the restoration countdown can begin.
+    // Once a crew extinguishes the fire or the fuel burns out, start the
+    // restoration countdown. Keep the existing historical rules.
     if(!rebuildDays) rebuildDays=30;
     if(--rebuildDays==0) {
       ruined=false;
@@ -111,7 +111,7 @@ void CivicLandmark::torch() {
     ruined=true;
     protestUntil=0;
     rebuildDays=0;
-    world.evolution.headline(constructionGroup->name+" ruined. Fire crews must extinguish the fire before rebuilding.");
+    world.evolution.headline(constructionGroup->name+" ruined. Rebuilding starts once the fire is extinguished or burns out.");
   }
 }
 
@@ -132,7 +132,7 @@ void CivicLandmark::report(Mps& m,bool) const {
     (modern?"Modern city hall":"Gothic city hall"):"Parliament");
   m.add_sd("Public approval %",world.evolution.approval);
   const bool burning=world.civic.burningAt(point.y*world.map.len()+point.x);
-  if(burning) m.add_s(ruined?"Ruined - awaiting fire crews":"Fire - crews needed");
+  if(burning) m.add_s(ruined?"Ruined - fire still burning":"Fire - crews needed");
   else if(ruined) m.add_sd("Rebuilding: days left",rebuildDays?rebuildDays:30);
   else m.add_s(protesting()?"Public demonstration":"Public square is quiet");
   m.add_sd("Police protection %",world.civic.policeProtection(world,point));

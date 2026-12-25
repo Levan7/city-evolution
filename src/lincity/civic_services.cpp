@@ -35,7 +35,7 @@ int CivicServices::cost(int service, int base, int day, int seed) const {
 int CivicServices::illAt(int id)const{auto i=sick.find(id);return i==sick.end()?0:i->second;}
 bool CivicServices::burningAt(int id)const{for(auto& c:incidents)if(c.kind==FIRE_CALL&&c.target==id&&c.severity>0)return true;return false;}
 bool CivicServices::fireResponseAt(int id)const{for(auto& u:units)if(!u.returning&&u.kind==FIRE_CALL&&u.step+1>=int(u.path.size()))for(auto& c:incidents)if(c.id==u.call&&c.target==id)return true;return false;}
-bool CivicServices::beginFire(World& w,Construction& c){int id=idOf(w,c.point);if(forceBurn==id||c.constructionGroup->group==GROUP_FIRE)return false;if(burningAt(id))return true;bool added=addIncident(FIRE_CALL,id,60);if(added)w.evolution.headline("Fire reported: crews are responding.");return added;}
+bool CivicServices::beginFire(World& w,Construction& c){int id=idOf(w,c.point);if(forceBurn==id||c.constructionGroup->group==GROUP_FIRE)return false;if(burningAt(id))return true;if(isCivicLandmarkGroup(c.constructionGroup->group)&&static_cast<CivicLandmark&>(c).ruined)return false;bool added=addIncident(FIRE_CALL,id,60);if(added)w.evolution.headline("Fire reported: crews are responding.");return added;}
 bool CivicServices::addIncident(int kind,int target,int severity){
  for(auto& c:incidents)if(c.kind==kind&&c.target==target)return true;
  if(incidents.size()>=64){if(kind!=FIRE_CALL&&kind!=ZOMBIE_CALL)return false;auto it=std::find_if(incidents.begin(),incidents.end(),[](auto& c){return c.kind==MEDICAL_CALL||c.kind==CRIME_CALL;});if(it==incidents.end())return false;incidents.erase(it);}
@@ -115,7 +115,25 @@ void CivicServices::update(World& w){
  if(w.total_time%NUMOF_DAYS_IN_MONTH==0)monthly(w);
  if(!zombiesEnabled)incidents.erase(std::remove_if(incidents.begin(),incidents.end(),[](auto& c){return c.kind==ZOMBIE_CALL;}),incidents.end());
  for(auto* c:w.map.constructions)if(!c->isDead()&&c->constructionGroup->group==GROUP_FIRE&&static_cast<Fire*>(c)->burning_days<FIRE_LENGTH)addIncident(FIRE_CALL,idOf(w,c->point),60);
- for(auto& c:incidents){++c.age;auto* b=at(w,c.target);if(c.kind==FIRE_CALL&&b&&b->constructionGroup->group!=GROUP_FIRE&&c.age>=(isCivicLandmarkGroup(b->constructionGroup->group)?120:600)&&!fireResponseAt(c.target)){forceBurn=c.target;b->torch();forceBurn=-1;c.age=0;}}
+ for(auto& c:incidents) {
+  ++c.age;
+  auto* b=at(w,c.target);
+  if(c.kind!=FIRE_CALL || !b || c.severity<=0 || b->constructionGroup->group==GROUP_FIRE) continue;
+  if(isCivicLandmarkGroup(b->constructionGroup->group)) {
+   auto* landmark=static_cast<CivicLandmark*>(b);
+   if(!landmark->ruined && c.age>=120 && (!fireResponseAt(c.target) || c.age>=360)) {
+    forceBurn=c.target; landmark->torch(); forceBurn=-1;
+   }
+   // A ruined landmark has only finite fuel. Do not restart its incident
+   // timer when torch() finds it already ruined, including in old saves.
+   if(landmark->ruined && c.age>=240) {
+    c.severity=0;
+    w.evolution.headline(b->constructionGroup->name+" fire burned out; reconstruction will begin.");
+   }
+  } else if(c.age>=600 && !fireResponseAt(c.target)) {
+   forceBurn=c.target; b->torch(); forceBurn=-1; c.age=0;
+  }
+ }
  incidents.erase(std::remove_if(incidents.begin(),incidents.end(),[&](auto& c){auto* b=at(w,c.target);return !b||c.severity<=0||(c.kind==FIRE_CALL&&b->constructionGroup->group==GROUP_FIRE&&static_cast<Fire*>(b)->burning_days>=FIRE_LENGTH)||(c.kind==MEDICAL_CALL&&(!GROUP_IS_RESIDENCE(b->constructionGroup->group)||illAt(c.target)+w.flu.infectiousAt(c.target)<=0))||(c.kind==CRIME_CALL&&c.age>=600)||(c.kind==ZOMBIE_CALL&&c.age>=1200);}),incidents.end());
  for(auto it=units.begin();it!=units.end();){auto& u=*it;int service=serviceFor(u.kind);auto* station=at(w,u.home);if(!station||idOf(w,station->point)!=u.home||station->isDead()||!responds(station->constructionGroup->group,service)){it=units.erase(it);continue;}
   auto call=std::find_if(incidents.begin(),incidents.end(),[&](auto& c){return c.id==u.call;});if(call==incidents.end()&&!u.returning){u.path.resize(std::min(int(u.path.size()),u.step+1));std::reverse(u.path.begin(),u.path.end());u.step=0;u.credit=0;u.returning=true;}

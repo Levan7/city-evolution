@@ -111,7 +111,8 @@ World::do_periodic_events(void) {
     do_pollution();
 
   int fire_rate = DAYS_BETWEEN_FIRES*100/map.len()*100/map.len();
-  int fire_tech = GROUP_FIRESTATION_TECH;
+  // Early fire stations should not also unlock random disasters sooner.
+  constexpr int fire_tech = 22 * (MAX_TECH_LEVEL / 1000);
   if(total_time % fire_rate == 9 && tech_level > fire_tech)
     do_random_fire();
 

@@ -10,4 +10,5 @@
     <resourceID name="Water"/>
     <sound file="Click.wav"/>
   </group>
+  <sound file="Build1.wav" />
 </resources>

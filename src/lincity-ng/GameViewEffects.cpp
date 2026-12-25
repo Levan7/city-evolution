@@ -376,7 +376,7 @@ void GameView::drawNightLayers(Painter& painter,const std::string& key,const Rec
                                  p + Vector2(1.5f, 1) * zoom));
   };
   if(key=="GothicCityHall:0") {
-    for(Vector2 fixture : {Vector2(214,360),Vector2(286,353)})
+    for(Vector2 fixture : {Vector2(214,260),Vector2(286,253)})
       venueLamp(fixture, Color(255,221,154,int(amount*25)));
   } else if(key=="ModernCityHall:0") {
     for(Vector2 fixture : {Vector2(195,262),Vector2(304,262)})
@@ -388,7 +388,7 @@ void GameView::drawNightLayers(Painter& painter,const std::string& key,const Rec
     for(Vector2 fixture : {Vector2(150,254),Vector2(235,254)})
       venueLamp(fixture,Color(255,221,154,int(amount*25)));
   } else if(key=="GothicHome:0") {
-    venueLamp(Vector2(185,230), Color(255,221,154,int(amount*20)));
+    venueLamp(Vector2(185,170), Color(255,221,154,int(amount*20)));
   } else if(powered && key == "Airport:0") {
     for(Vector2 fixture : {Vector2(492, 164), Vector2(588, 162), Vector2(519, 255),
                            Vector2(340, 284), Vector2(409, 285)})

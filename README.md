@@ -6,9 +6,18 @@
 
 City Evolution is an open-source city-building simulation developed by **Levan at Biscuit Maker Games**. Grow a small settlement into a modern city where industry, transportation, technology, public services and political decisions are connected.
 
-[**Download Preview 38 Hotfix 1**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
+[**Download Preview 38 Hotfix 2**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
 
 [![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
+
+## Preview 38 Hotfix 2 — Construction & Civic Fixes
+
+- Successful manual construction, transit placement, water placement and City Park construction now use a consistent construction sound, even when an object has no individual sound sample.
+- Reduce sound-effect gain by 7% relative to Hotfix 1; leave music and saved slider values unchanged.
+- Pan with the middle mouse button while selecting a City Park or district. The selected tool remains active.
+- Replace recurring debt-crossing interruptions with a deduplicated City Times notice. Actual unaffordable purchases remain blocked and explained.
+- Reduce Gothic home and Gothic City Hall sprite heights while preserving their tile footprints and night/snow rendering.
+- Unlock fire stations at 0% technology. Ruined civic landmarks and ordinary fires burn out naturally without crews; civic rebuilding takes 30 game days and preserves the historical modernization rules.
 
 ## Preview 38 Hotfix 1 — Audio & Terrain Balance
 

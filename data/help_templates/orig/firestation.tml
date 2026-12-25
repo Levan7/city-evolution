@@ -1,11 +1,9 @@
 Fire stations
 
-Fire stations prevent the start and spread of fire within
-the range that they cover. They need to be supplied with goods and labor
-to work. They also cost money to run.
-
-When you build a fire station, it does not start straight away.
-There is usually a three month wait before fire cover is provided.
+Fire stations are available at 0% technology. Funded stations
+send crews to fires; goods and labor improve service capacity.
+Roads speed the response. A fire can destroy buildings before
+crews arrive, but unattended fires and smoke eventually clear.
 
 To see the area that your fire stations cover, click on the
 fire station button under the mini screen.

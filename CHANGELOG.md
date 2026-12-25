@@ -2,6 +2,15 @@
 
 ## City Evolution — Preview 38
 
+### Hotfix 2
+
+- Successful manual construction, transit placement, water placement and City Park construction now use a consistent construction sound, even when an object has no individual sound sample.
+- Reduce sound-effect gain by 7% relative to Hotfix 1; leave music and saved slider values unchanged.
+- Pan with the middle mouse button while selecting a City Park or district. The selected tool remains active.
+- Replace recurring debt-crossing interruptions with a deduplicated City Times notice. Actual unaffordable purchases remain blocked and explained.
+- Reduce Gothic home and Gothic City Hall sprite heights while preserving their tile footprints and night/snow rendering.
+- Unlock fire stations at 0% technology. Ruined civic landmarks and ordinary fires burn out naturally without crews; civic rebuilding takes 30 game days and preserves the historical modernization rules.
+
 ### Hotfix 1
 
 - Restore ordinary effects to 90% of their pre-Preview 38 gain at the same SoundFX setting, and raise music by 10% over Preview 38. Preserve individual volume preferences and the audio recordings. Smooth peak protection helps prevent overload during overlapping sounds.

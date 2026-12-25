@@ -279,6 +279,10 @@ void Game::captureUi(const std::filesystem::path& directory) {
   auto* gothicHome = getCheckButton(*gui, "BuildGothicHome");
   if(gothicHome->isEnabled())
     throw std::runtime_error("Gothic housing remained available at maximum technology");
+  world->tech_level = 0;
+  buttonpanel->updateTech();
+  if(!getCheckButton(*gui, "BPMFireButton")->isEnabled())
+    throw std::runtime_error("Fire station unavailable at zero technology");
   world->tech_level = coalmineConstructionGroup.tech - 1;
   buttonpanel->updateTech();
   if(!gothicHome->isEnabled())
@@ -313,6 +317,25 @@ void Game::captureUi(const std::filesystem::path& directory) {
     gameview->event(event);
   };
   gameview->beginCityPark();
+  const auto beforePan = gameview->getScreenPoint({16,34});
+  Event panDown(Event::MOUSEBUTTONDOWN);
+  panDown.inside = true;
+  panDown.mousebutton = SDL_BUTTON_MIDDLE;
+  panDown.mousepos = beforePan;
+  gameview->event(panDown);
+  Event panMove(Event::MOUSEMOTION);
+  panMove.inside = true;
+  panMove.mousepos = beforePan + Vector2(48,0);
+  panMove.mousemove = Vector2(48,0);
+  gameview->event(panMove);
+  Event panUp(Event::MOUSEBUTTONUP);
+  panUp.inside = true;
+  panUp.mousebutton = SDL_BUTTON_MIDDLE;
+  panUp.mousepos = panMove.mousepos;
+  gameview->event(panUp);
+  if(gameview->getScreenPoint({16,34}).x == beforePan.x)
+    throw std::runtime_error("Middle-button panning failed with City Park selected");
+  gameview->show({16,34});
   parkPointer(Event::MOUSEBUTTONDOWN, {10,34});
   parkPointer(Event::MOUSEMOTION, {27,34});
   gui->draw(*painter);

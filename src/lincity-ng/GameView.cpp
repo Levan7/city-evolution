@@ -764,6 +764,7 @@ void placeCityPark(World& world, MapPoint a, MapPoint b, GameView& view) {
       : x==centerX ? 1 : y==centerY ? 2 : 0;
     static_cast<Parkland*>(world.map(p)->reportingConstruction)->setParkTile(style);
   }
+  if(getSound()) getSound()->playPlacementSound();
   view.printStatusMessage("Built a " + std::to_string(width) + "×" + std::to_string(height) + " City Park.");
 }
 }
@@ -795,7 +796,11 @@ GameView::event(const Event& event) {
     if(event.type == Event::KEYDOWN && event.scancode == SDL_SCANCODE_ESCAPE) {
       districtMode = false; districtDrag = false; printStatusMessage("Area selection cancelled."); setDirty(); return;
     }
-    if(event.type == Event::MOUSEBUTTONDOWN && event.mousebutton == SDL_BUTTON_LEFT && event.inside) {
+    if(event.type == Event::MOUSEBUTTONDOWN && event.mousebutton == SDL_BUTTON_MIDDLE && event.inside) {
+      districtDrag = false;
+      setDirty();
+    }
+    if(event.type == Event::MOUSEBUTTONDOWN && event.mousebutton == SDL_BUTTON_LEFT && event.inside && !dragging) {
       districtStart = districtEnd = getTile(event.mousepos); districtDrag = true; setDirty(); return;
     }
     if(event.type == Event::MOUSEMOTION && districtDrag) { districtEnd = getTile(event.mousepos); setDirty(); }
@@ -819,7 +824,8 @@ GameView::event(const Event& event) {
       }
       setDirty(); return;
     }
-    if(event.type == Event::MOUSEBUTTONUP || event.type == Event::MOUSEBUTTONDOWN) return;
+    if((event.type == Event::MOUSEBUTTONUP || event.type == Event::MOUSEBUTTONDOWN) &&
+       event.mousebutton != SDL_BUTTON_MIDDLE) return;
   }
   switch(event.type) {
   case Event::MOUSEMOTION: {

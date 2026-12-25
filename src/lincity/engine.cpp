@@ -22,7 +22,8 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 ** ---------------------------------------------------------------------- */
 
-#include <algorithm>         // for max
+#include <algorithm>
+#include <string>         // for max
 #include <cassert>           // for assert
 #include <climits>           // for INT_MAX
 #include <cstdlib>           // for rand
@@ -63,9 +64,14 @@ World::expense(int amt, Stat<int>& account, bool allowCredit) {
   if(&account != &stats.expenses.construction && &account != &stats.expenses.coalSurvey)
     civic.monthToDate.operating += amt;
   setUpdated(Updatable::MONEY);
-  // TODO: move to ng
-  if(oldBal > 0 && newBal <= 0)
-    pushMessage(OutOfMoneyMessage::create(false));
+  // Crossing zero can happen many times during ordinary tax/expense cycles.
+  // Report the condition in City Times instead of interrupting the player.
+  if(oldBal > 0 && newBal <= 0) {
+    const std::string notice = "Treasury in debt: review the Finance Advisor and budget.";
+    const auto& news = evolution.news;
+    if(std::find(news.begin(), news.end(), notice) == news.end())
+      evolution.headline(notice);
+  }
 }
 
 void

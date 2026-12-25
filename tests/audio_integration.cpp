@@ -23,6 +23,12 @@ struct SoundMixChecks {
   static void effect(Sound& sound, int volume, float emphasis=1.f) {
     checkTrack(sound.soundTrack,AudioMix::effectGain(volume,emphasis),"Effect gain was not applied");
   }
+  static void placement(Sound& sound, int volume) {
+    if(!sound.waves.count("Build"))
+      throw std::runtime_error("Global placement sound missing");
+    sound.playPlacementSound();
+    effect(sound,volume);
+  }
   static void rain(Sound& sound, int volume, float intensity) {
     checkTrack(sound.rainTrack,AudioMix::rainGain(volume,intensity),"Rain gain was not applied");
   }
@@ -101,6 +107,7 @@ int main(int argc, char** argv) {
         SoundMixChecks::effect(sound,65,.35f);
         sound.setSoundVolume(80);
         SoundMixChecks::effect(sound,80,.35f);
+        SoundMixChecks::placement(sound,80);
         sound.playASound(green->chunks.front());
         SoundMixChecks::effect(sound,80);
         sound.changeTrack(NEXT_OR_FIRST_TRACK);
@@ -125,6 +132,7 @@ int main(int argc, char** argv) {
         sound.enableMusic(true);
         sound.changeTrack(NEXT_TRACK);
         sound.playSound("Click");
+        sound.playPlacementSound();
         sound.playASound(nullptr);
         sound.update();
       }
