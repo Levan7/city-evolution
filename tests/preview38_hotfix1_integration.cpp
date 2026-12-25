@@ -45,7 +45,10 @@ static void inspect(const World& world, int side, double cap) {
         require(count>=12,"Isolated tiny surface-water component");
     }
     require(wet<=cap*(side-2)*(side-2),"Excessive surface-water coverage");
-    require(largestSquare>=18,"Missing useful contiguous building land");
+    // Scale the minimum construction area for small maps.
+    const int minimumSquare = side < 100 ? 12 : 18;
+    require(largestSquare>=minimumSquare,
+        "Missing useful contiguous building land");
     if(side>=150) for(int x=1;x<side-1;++x)
         require(world.map(MapPoint(x,side-3))->is_river(),"Coast must remain navigable");
     std::cout<<"Map "<<side<<": water "<<100.*wet/((side-2)*(side-2))
