@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify conservative simultaneous true-peak headroom of the packaged audio.
+"""Verify packaged audio levels and conservative overlap protection.
 
 Pass the compiled audio-mix-checks executable as the argument. The test uses
 FFmpeg to measure the decoded samples, and the actual C++ gains rather than
@@ -48,7 +48,15 @@ mg, sg, rg = map(float, subprocess.check_output([sys.argv[1], "--gains"], text=T
 worst_music = max((peaks[p], p.name) for p in tracks)
 worst_effect = max((peaks[p], p.name) for p in sounds)
 worst = mg * worst_music[0] + sg * worst_effect[0] + rg * peaks[rain]
-assert 0 < worst < 1, f"Packaged audio may clip when all three tracks overlap: {worst:.3f}"
+def protected(value):
+    return float(subprocess.check_output([sys.argv[1], "--limit-peak", str(value)], text=True))
+
+
+for individual in (mg * worst_music[0], sg * worst_effect[0], rg * peaks[rain]):
+    assert abs(protected(individual) - individual) < 1e-5, "A single track should not trigger limiting"
+output = protected(worst)
+assert 0 < output <= .96 and output < worst, "Overlapping samples must not clip"
+assert worst * .55 < 1, "Fallback gain must have conservative headroom"
 print(f"PASS {len(tracks)} music tracks and {len(sounds)} registered effects")
 print(f"Worst peak assets: {worst_music[1]}, {worst_effect[1]}, {rain.name}")
-print(f"Conservative simultaneous full-volume peak: {20 * math.log10(worst):.2f} dBFS")
+print(f"Conservative overlap input: {20 * math.log10(worst):.2f} dBFS; limited sample: {20 * math.log10(output):.2f} dBFS")

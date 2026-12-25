@@ -2,6 +2,13 @@
 
 ## City Evolution — Preview 38
 
+### Hotfix 1
+
+- Restore ordinary effects to 90% of their pre-Preview 38 gain at the same SoundFX setting, and raise music by 10% over Preview 38. Preserve individual volume preferences and the audio recordings. Smooth peak protection helps prevent overload during overlapping sounds.
+- Remove scattered tiny surface-water spots from newly generated terrain while preserving underground water and major waterways.
+- Use a smaller coast on 150×150 maps and expand coastline gradually with map size. Keep rivers narrower on medium maps, leaving more contiguous construction land.
+- Existing city saves retain their terrain; unwanted water tiles can be cleared manually with the bulldozer. The barren sandbox remains unchanged.
+
 ### City Voices & Midnight Skies
 
 - Visit **City Hall → Advisors**. Each of the nine departments opens with a headline, a personal note about your city and a suggestion for what to do next. The detailed figures, affected buildings and **Go to** links follow.

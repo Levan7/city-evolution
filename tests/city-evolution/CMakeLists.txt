@@ -90,3 +90,7 @@ target_include_directories(preview38-checks PRIVATE ../../src)
 
 add_executable(audio-mix-checks ../audio_mix_check.cpp)
 target_include_directories(audio-mix-checks PRIVATE ../../src)
+
+add_executable(preview38-hotfix1-checks ../preview38_hotfix1_integration.cpp headless_adapters.cpp)
+target_link_libraries(preview38-hotfix1-checks PRIVATE LinCity::lib fmt::fmt)
+target_include_directories(preview38-hotfix1-checks PRIVATE ../../src)

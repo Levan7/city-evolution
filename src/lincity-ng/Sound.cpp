@@ -52,6 +52,12 @@
 #include "lincity/world.hpp"              // for MapTile
 #include "util/xmlutil.hpp"               // for xmlParse, unexpectedXmlAttr...
 
+// SDL_mixer supplies the final floating-point mix before device conversion.
+static void SDLCALL protectAudioPeaks(void*, MIX_Mixer*, const SDL_AudioSpec* spec,
+                                    float* pcm, int samples) {
+  AudioMix::limitMix(pcm, samples, spec ? spec->channels : 1);
+}
+
 Sound* soundPtr = 0;
 
 Sound *getSound()
@@ -235,6 +241,11 @@ Sound::Sound() {
   if(!MIX_Init()){std::cerr<<"Mixer unavailable: "<<SDL_GetError()<<'\n';return;}
   mixerInitialized=true;mixer=MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,nullptr);
   if(!mixer){std::cerr<<"Couldn't open audio: "<<SDL_GetError()<<'\n';return;}
+  if(!MIX_SetPostMixCallback(mixer, protectAudioPeaks, nullptr)) {
+    std::cerr << "Audio peak protection unavailable: " << SDL_GetError() << '\n';
+    // Conservative emergency headroom for the three bundled audio tracks.
+    MIX_SetMixerGain(mixer, .55f);
+  }
   musicTrack=MIX_CreateTrack(mixer);soundTrack=MIX_CreateTrack(mixer);
   if(!musicTrack||!soundTrack){std::cerr<<"Couldn't create audio tracks: "<<SDL_GetError()<<'\n';return;}
   audioOpen=true;

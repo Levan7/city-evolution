@@ -2,17 +2,20 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 
 // All volume changes, including existing preferences and track changes, use
 // the same gain mapping. Leave the mastered soundtrack and samples intact.
 // Three tracks can overlap: music, one effect and the rain ambience.
 namespace AudioMix {
 inline constexpr int defaultMusicVolume = 80;
-inline constexpr int defaultSoundVolume = 80;
-inline constexpr float musicCeiling = 1.10f;
-inline constexpr float effectCeiling = .28f;
-inline constexpr float rainCeiling = .12f;
+inline constexpr int defaultSoundVolume = 100;
+inline constexpr float musicCeiling = 1.21f;
+inline constexpr float effectCeiling = .90f;
+inline constexpr float rainCeiling = effectCeiling * .42f;
 inline constexpr float stormIntensity = .42f;
+inline constexpr float limiterKnee = .82f;
+inline constexpr float limiterCeiling = .96f;
 
 inline float fraction(int volume) {
     return std::clamp(volume, 0, 100) * .01f;
@@ -21,7 +24,7 @@ inline float fraction(int volume) {
 inline float musicGain(int volume) {
     const float x = fraction(volume);
     // Lift saved mid-range music settings while keeping 0 silent and 100
-    // bounded. The small gain above unity uses the masters' measured headroom.
+    // bounded. Hotfix 1 raises the Preview 38 music curve by 10%.
     return musicCeiling * x * (1.8f - .8f * x);
 }
 
@@ -35,8 +38,37 @@ inline float rainGain(int volume, float intensity) {
 }
 
 inline float fadeRain(float current, float target, float elapsedMs) {
-    // Retain a gentle fade even though rain has a lower maximum gain.
+    // Keep the rain transition gentle, with a 600ms maximum-volume fade.
     const float step = rainCeiling * std::clamp(elapsedMs, 0.f, 100.f) / 600.f;
     return current + std::clamp(target - current, -step, step);
+}
+
+// Linked-channel soft peak protection. Single tracks normally fall below
+// the knee. Only loud overlapping peaks are gently compressed, without a
+// persistent reduction in music or effect volume. No allocation or locks.
+inline float limitedPeak(float peak) {
+    if(peak <= limiterKnee) return peak;
+    const float span = limiterCeiling - limiterKnee;
+    const float excess = peak - limiterKnee;
+    return limiterKnee + span * (excess / (span + excess));
+}
+
+inline void limitMix(float* pcm, int samples, int channels) {
+    if(!pcm || samples <= 0) return;
+    channels = std::max(1, channels);
+    for(int i = 0; i < samples;) {
+        const int count = std::min(channels, samples - i);
+        float peak = 0.f;
+        for(int c = 0; c < count; ++c) {
+            float& sample = pcm[i+c];
+            if(!std::isfinite(sample)) sample = 0.f;
+            peak = std::max(peak, std::abs(sample));
+        }
+        if(peak > limiterKnee) {
+            const float gain = limitedPeak(peak) / peak;
+            for(int c = 0; c < count; ++c) pcm[i+c] *= gain;
+        }
+        i += count;
+    }
 }
 }

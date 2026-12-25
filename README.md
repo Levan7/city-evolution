@@ -6,9 +6,16 @@
 
 City Evolution is an open-source city-building simulation developed by **Levan at Biscuit Maker Games**. Grow a small settlement into a modern city where industry, transportation, technology, public services and political decisions are connected.
 
-[**Download Preview 38**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
+[**Download Preview 38 Hotfix 1**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
 
 [![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
+
+## Preview 38 Hotfix 1 — Audio & Terrain Balance
+
+- Restore ordinary effects to 90% of their pre-Preview 38 gain at the same SoundFX setting, and raise music by 10% over Preview 38. Preserve individual volume preferences and the audio recordings. Smooth peak protection helps prevent overload during overlapping sounds.
+- Remove scattered tiny surface-water spots from newly generated terrain while preserving underground water and major waterways.
+- Use a smaller coast on 150×150 maps and expand coastline gradually with map size. Keep rivers narrower on medium maps, leaving more contiguous construction land.
+- Existing city saves retain their terrain; unwanted water tiles can be cleared manually with the bulldozer. The barren sandbox remains unchanged.
 
 ## What's new in Preview 38 — City Voices & Midnight Skies
 

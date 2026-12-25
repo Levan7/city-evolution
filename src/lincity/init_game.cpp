@@ -60,6 +60,7 @@
 
 //static void init_mappoint_array(void);
 static void setup_land(Map& map, int global_aridity, bool without_trees);
+static void remove_small_water_bodies(Map& map);
 static void random_start(World& world,
   bool without_trees);
 static void coal_reserve_setup(Map& map);
@@ -302,7 +303,7 @@ create_new_city(city_settings *city, int mapSize, int old_setup_ground,
     int riverMouth = length / 2;
     for(int x = 1; x < length - 1; ++x)
       if(world.map({x,length - 2})->is_river()) { riverMouth = x; break; }
-    const int depth = std::min(14, length / 6);
+    const int depth = std::clamp(length / 18, 5, 22);
     for(int y = length - depth - 1; y < length; ++y) {
       const int width = 2 + (y - (length - depth - 1)) * 2;
       for(int x = std::max(1, riverMouth - width); x <= std::min(length - 2, riverMouth + width); ++x) {
@@ -319,25 +320,37 @@ create_new_city(city_settings *city, int mapSize, int old_setup_ground,
     for(int y = 1; y < length-1; ++y)
       for(int x = 1; x < length-1; ++x)
         if(world.map({x,y})->is_river()) rivers.emplace_back(x,y);
-    const int banks = length >= 300 ? 2 : 1;
-    for(auto p : rivers)
-      for(int dy = -banks; dy <= banks; ++dy)
-        for(int dx = -banks; dx <= banks; ++dx)
-          if(std::abs(dx) + std::abs(dy) <= banks) {
-            MapPoint q(p.x+dx,p.y+dy);
-            if(world.map.is_visible(q)) set_river_tile(*world.map(q));
+    // Medium worlds keep their natural river widths. A modest widening is
+    // allowed on huge/vast maps only when the river network is still compact.
+    if(length >= 300) {
+      std::vector<unsigned char> added(length * length, 0);
+      std::vector<MapPoint> banks;
+      for(auto p : rivers)
+        for(auto q : {p.n(), p.s(), p.e(), p.w()})
+          if(world.map.is_visible(q) && !world.map(q)->is_water() &&
+             !added[q.y * length + q.x]) {
+            added[q.y * length + q.x] = 1;
+            banks.push_back(q);
           }
-    // A continuous, irregular coastal band with navigable water along
-    // the southern edge. Existing rivers/estuaries join it where they meet.
+      const int visible = (length-2) * (length-2);
+      const double maxRiverShare = length >= 400 ? .10 : .085;
+      if(rivers.size() + banks.size() <= static_cast<size_t>(visible * maxRiverShare))
+        for(auto p : banks) set_river_tile(*world.map(p));
+    }
+    // Keep one continuous coast, even on desert maps. Its width increases
+    // gradually (roughly 4.5%, 6%, 9%, 12% at the four large presets).
+    const double share = WorldSetup::coastFraction(length);
     for(int x = 0; x < length; ++x) {
       const double t = x / static_cast<double>(length-1);
-      const int depth = std::max(6, static_cast<int>(length *
-        (0.13 + 0.035 * std::sin(t*6.283185307 + 0.7) +
-         0.02 * std::sin(t*18.84955592))));
+      const int depth = std::max(3, static_cast<int>(std::round((length-2) * share *
+        (1.0 + .20 * std::sin(t*6.283185307 + 0.7) +
+         .10 * std::sin(t*18.84955592))) + 1));
       for(int y = length-depth; y < length; ++y)
         set_river_tile(*world.map({x,y}));
     }
   }
+  // Current saves are never changed. Only newly generated water is cleaned.
+  remove_small_water_bodies(world.map);
   setup_land(world.map, global_aridity, city && city->without_trees);
   ore_reserve_setup(world.map);
 
@@ -681,13 +694,37 @@ static void new_setup_river_ground(Map& map,
     new_setup_river(map, global_aridity);
 
 
-    if (sea_level > map.alt_max/3)
-    {   sea_level = map.alt_max/3;}
-    //now flood everything below sea_level
-    for(MapTile& t : map) {
-      if(map.is_visible(t.point) && t.ground.altitude < sea_level) {
-        t.ground.altitude = sea_level;
-        set_river_tile(t);
+    // Large worlds receive their coast in create_new_city. Flooding every
+    // low point here as well created a second sea and countless inland spots.
+    // Small worlds may have a modest edge-connected natural shore.
+    if(len < 150) {
+      sea_level = std::min(sea_level, map.alt_max / 3);
+      const int budget = int((len-2)*(len-2) * .05);
+      auto lower = [&](MapPoint a, MapPoint b) {
+        return map(a)->ground.altitude > map(b)->ground.altitude;
+      };
+      std::priority_queue<MapPoint, std::vector<MapPoint>, decltype(lower)> edge(lower);
+      std::vector<unsigned char> queued(len*len, 0);
+      auto enqueue = [&](MapPoint p) {
+        if(!map.is_visible(p) || queued[p.y*len+p.x] ||
+           map(p)->ground.altitude >= sea_level) return;
+        queued[p.y*len+p.x] = 1;
+        edge.push(p);
+      };
+      for(int i=1; i<len-1; ++i) {
+        enqueue({1,i}); enqueue({len-2,i});
+        enqueue({i,1}); enqueue({i,len-2});
+      }
+      int flooded=0;
+      while(!edge.empty() && flooded < budget) {
+        MapPoint p=edge.top(); edge.pop();
+        auto& t=*map(p);
+        if(!t.is_water()) {
+          t.ground.altitude=sea_level;
+          set_river_tile(t);
+          ++flooded;
+        }
+        for(auto q : {p.n(),p.s(),p.e(),p.w()}) enqueue(q);
       }
     }
 
@@ -705,11 +742,14 @@ static void new_setup_river_ground(Map& map,
 static void new_setup_river(Map& map, int global_aridity) {
   int r = 5 + std::binomial_distribution(10, 0.5)(BasicUrbg::get());
   int c = (100 - global_aridity/4) * r * map.len()*map.len() / 1000000;
+  const int n = map.len()-2;
+  const int budget = int(n*n*WorldSetup::riverFraction(map.len()));
+  int carved=0;
 
   std::cout << "pooring " << c << " lakes ..." << std::endl;
   std::cout.flush();
 
-  for(int i = c; i > 0; i--) {
+  for(int i = c; i > 0 && carved < budget; i--) {
     MapPoint start(
       std::uniform_int_distribution(0, map.len()-1)(BasicUrbg::get()),
       std::uniform_int_distribution(0, map.len()-1)(BasicUrbg::get())
@@ -728,55 +768,49 @@ static void new_setup_river(Map& map, int global_aridity) {
     std::unordered_set<MapPoint> visited;
     std::vector<MapTile *> downstream; // for backtracking later
 
-    // follow the water flow downhill
+    // Plan each tributary to a real outlet before committing it. If it
+    // would exceed the water budget, discard the whole candidate rather
+    // than cutting a channel off halfway across buildable land.
+    bool outlet=false;
+    auto discardVisited = [&]() {
+      while(!edge.empty() && visited.count(edge.top()->point)) edge.pop();
+    };
     while(true) {
-      // get the lowest tile and make sure it's not already visited
-      MapTile *next;
-      do {
-        next = edge.top();
-        edge.pop();
-      } while(visited.count(next->point));
-      // get the runner up (second lowest) because we use it to move diagonal
-      MapTile *runnerUp = edge.top();
-      while(visited.count(runnerUp->point)) {
-        edge.pop();
-        runnerUp = edge.top();
+      discardVisited();
+      if(edge.empty()) break;
+      MapTile* next=edge.top();
+      edge.pop();
+      discardVisited();
+
+      // Prefer one of the two low neighbours to avoid unnaturally straight rivers.
+      if(!edge.empty()) {
+        MapTile* runnerUp=edge.top();
+        const int d1=level-next->ground.altitude;
+        const int d2=level-runnerUp->ground.altitude;
+        if(d2>=0 && std::bernoulli_distribution(
+           !d1 ? .5 : std::clamp(double(d2)/(d1+d2),0.0,1.0))(BasicUrbg::get())) {
+          edge.pop();
+          edge.push(next);
+          next=runnerUp;
+        }
       }
 
-      // this helps with going down hills that are not straight
-      int d1 = level - next->ground.altitude;
-      int d2 = level - runnerUp->ground.altitude;
-      if(d2 >= 0 && std::bernoulli_distribution(
-        !d1 ? .5 : (double)d2 / (d1 + d2))(BasicUrbg::get())
-      ) {
-        edge.pop();
-        edge.push(next);
-        next = runnerUp;
-      }
-
-      MapTile& t = *next;
-      MapPoint p = t.point;
-      // check for being done
+      MapTile& t=*next;
+      MapPoint p=t.point;
       if(map.is_border(p) || t.is_river()) {
-        #ifdef DEBUG
-        std::cerr << "river ending at " << p
-          << " alt " << t.ground.altitude
-          << (t.is_river() ? " at river" : "") << std::endl;
-        #endif
-        break; // reached map edge or another river/lake
+        outlet=true;
+        break;
       }
-
-      // river flows through this tile
-      set_river_tile(t);
+      if(downstream.size()>=static_cast<size_t>(budget-carved)) break;
       visited.insert(p);
       downstream.push_back(&t);
-      level = t.ground.altitude;
-
-      // add adjacent tiles to the queue
-      for(MapPoint q : {p.n(), p.s(), p.e(), p.w()})
-        if(!visited.count(q))
-          edge.push(map(q));
+      level=t.ground.altitude;
+      for(auto q : {p.n(),p.s(),p.e(),p.w()})
+        if(!visited.count(q)) edge.push(map(q));
     }
+    if(!outlet || downstream.empty()) continue;
+    carved+=static_cast<int>(downstream.size());
+    for(auto* tile : downstream) set_river_tile(*tile);
 
     // now backtrack upstream to compute the water level of lakes
     level = INT_MIN;
@@ -784,6 +818,7 @@ static void new_setup_river(Map& map, int global_aridity) {
       MapTile& t = **it;
       if(t.ground.altitude <= level) {
         t.ground.altitude = level;
+        t.ground.water_alt = level;
         t.flags |= FLAG_IS_LAKE;
       }
       else {
@@ -800,6 +835,48 @@ static void set_river_tile(MapTile& tile) {
   tile.flags |= FLAG_IS_RIVER;
   tile.flags |= FLAG_HAS_UNDERGROUND_WATER;
   tile.ground.water_alt = tile.ground.altitude;
+}
+
+// Eliminate small disconnected pockets from the hydrology pass. Use the
+// same four-neighbour connectivity as navigable water. Preserve groundwater
+// and all substantial rivers, lakes and coastlines.
+static void remove_small_water_bodies(Map& map) {
+  const int n=map.len();
+  std::vector<unsigned char> seen(n*n,0);
+  std::vector<MapPoint> component;
+  auto dry=[](MapTile& tile) {
+    tile.setTerrain(GROUP_BARE);
+    tile.flags &= ~(FLAG_IS_RIVER | FLAG_IS_LAKE);
+    tile.flags |= FLAG_HAS_UNDERGROUND_WATER;
+    tile.ground.water_alt=3*tile.ground.altitude/4;
+  };
+  for(int y=1;y<n-1;++y)
+    for(int x=1;x<n-1;++x) {
+      MapPoint start(x,y);
+      if(seen[y*n+x] || !map(start)->is_water()) continue;
+      component.clear();
+      component.push_back(start);
+      seen[y*n+x]=1;
+      for(size_t i=0;i<component.size();++i) {
+        const MapPoint p=component[i];
+        for(auto q : {p.n(),p.s(),p.e(),p.w()})
+          if(map.is_visible(q) && !seen[q.y*n+q.x] && map(q)->is_water()) {
+            seen[q.y*n+q.x]=1;
+            component.push_back(q);
+          }
+      }
+      if(component.size()<12)
+        for(auto p : component) dry(*map(p));
+    }
+  // Invisible border tiles should not retain orphaned water flags.
+  for(MapTile& t : map) {
+    if(!map.is_border(t.point) || !t.is_water()) continue;
+    const auto p=t.point;
+    bool nearWater=false;
+    for(auto q : {p.n(),p.s(),p.e(),p.w()})
+      if(map.is_visible(q) && map(q)->is_water()) {nearWater=true;break;}
+    if(!nearWater) dry(t);
+  }
 }
 
 /*
@@ -993,9 +1070,7 @@ static void random_start(World& world, bool without_trees) {
         } while (flag == 0 && (--watchdog) > 1);
         for (y = yy + 4; y < yy + 22; y++)
             for (x = xx + 4; x < xx + 22; x++)
-                /* Don't put the village on a river, but don't care of
-                 * isolated random water tiles putted by setup_land
-                 */
+                /* Keep the starter village on a dry core. */
                 if (map(MapPoint(x,y))->flags & FLAG_IS_RIVER)
                 {
                     flag = 0;
@@ -1035,11 +1110,11 @@ static void random_start(World& world, bool without_trees) {
   /*  Draw the start scene. */
   MapPoint p(xx, yy);
 
-  // erase random water tiles in our way
+  // Clear only residual non-river water in the starter footprint (normally empty).
   for(int y = 5; y < 21; y++)
   for(int x = 6; x < 21; x++) {
     MapTile& t = *map(p.e(x).s(y));
-    if(t.is_water())
+    if(t.is_lake())
       t.setTerrain(GROUP_BARE);
   }
 
@@ -1160,9 +1235,7 @@ static void do_rand_ecology(MapTile& tile, int r, bool without_trees) {
   }
   else if (r >= -80) {
     int r2 = r3 % 40;
-    if     (r2 <= 0)
-      tile.setTerrain(GROUP_WATER);
-    else if(r2 <= 6 || without_trees)
+    if(r2 <= 6 || without_trees)
       tile.setTerrain(GROUP_BARE);
     else if(r2 <= 15)
       tile.setTerrain(GROUP_TREE);
@@ -1173,9 +1246,7 @@ static void do_rand_ecology(MapTile& tile, int r, bool without_trees) {
   }
   else if (r >= -120) {
     int r2 = r3 % 40;
-    if     (r2 <= 1)
-      tile.setTerrain(GROUP_WATER);
-    else if(r2 <= 6 || without_trees)
+    if(r2 <= 6 || without_trees)
       tile.setTerrain(GROUP_BARE);
     else if(r2 <= 16)
       tile.setTerrain(GROUP_TREE);
@@ -1187,9 +1258,7 @@ static void do_rand_ecology(MapTile& tile, int r, bool without_trees) {
   else {
     /* wetland */
     int r2 = r3 % 40;
-    if     (r2 <= 3)
-      tile.setTerrain(GROUP_WATER);
-    else if(r2 <= 8 || without_trees)
+    if(r2 <= 8 || without_trees)
       tile.setTerrain(GROUP_BARE);
     else if(r2 <= 20)
       tile.setTerrain(GROUP_TREE);

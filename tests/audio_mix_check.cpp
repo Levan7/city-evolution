@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -19,6 +20,12 @@ int main(int argc, char** argv) {
                       << rainGain(100, stormIntensity) << '\n';
             return 0;
         }
+        if(argc == 3 && std::string(argv[1]) == "--limit-peak") {
+            float sample = std::stof(argv[2]);
+            limitMix(&sample, 1, 1);
+            std::cout << sample << '\n';
+            return 0;
+        }
         require(musicGain(0) == 0 && effectGain(0) == 0 && rainGain(0, .42f) == 0,
             "Zero volume must be silent on all buses");
         require(musicGain(-50) == 0 && effectGain(-50) == 0 && rainGain(-50, .42f) == 0,
@@ -32,12 +39,24 @@ int main(int argc, char** argv) {
             require(effectGain(i, -1.f) == 0.f &&
                 effectGain(i, 5.f) == effectGain(i), "Event emphasis must clamp");
         }
-        require(musicGain(50) >= .70f && musicGain(50) <= .85f,
-            "Existing 50% music setting should receive a modest lift");
-        require(musicGain(defaultMusicVolume) >= .95f && musicGain(defaultMusicVolume) <= 1.05f,
-            "Default music playback should be near the mastered level");
-        require(effectGain(defaultSoundVolume) >= .15f &&
-            effectGain(defaultSoundVolume) <= .30f, "Default effects should be gentle but audible");
+        for(int i=0;i<=100;++i) {
+            const float x=i*.01f;
+            require(std::abs(musicGain(i)-1.10f*(1.10f*x*(1.8f-.8f*x)))<1e-6f,
+                "Music must be exactly 10% above Preview 38");
+            require(std::abs(effectGain(i)-.90f*x)<1e-6f,
+                "Effects must be 90% of their pre-38 gain");
+            require(std::abs(rainGain(i,.28f)-.90f*x*.28f)<1e-6f,
+                "Rain preserves its original relative emphasis");
+        }
+        require(defaultSoundVolume==100 && defaultMusicVolume==80,
+            "Fresh audio preferences should use the new defaults");
+        float pcm[]={.7f,-.35f, 1.7f,-.85f, std::numeric_limits<float>::quiet_NaN(),.3f, -100.f};
+        limitMix(pcm,7,2);
+        require(pcm[0]==.7f && pcm[1]==-.35f, "Ordinary stereo samples must be unchanged");
+        require(pcm[2]<=limiterCeiling && pcm[2]>limiterKnee &&
+            std::abs(pcm[3]+.5f*pcm[2])<1e-6f, "Overload protection preserves stereo balance");
+        require(pcm[4]==0.f && pcm[5]==.3f && std::abs(pcm[6])<=limiterCeiling,
+            "Non-finite samples and partial frames must be safe");
         require(effectGain(100, .28f) < effectGain(100),
             "Weather and other event-specific emphasis must be preserved");
         require(rainGain(100, 0.f) == 0 && rainGain(100, -.5f) == 0 &&

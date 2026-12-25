@@ -29,6 +29,14 @@ inline std::string label(int side) {
   return name + "  " + std::to_string(side) + " x " + std::to_string(side);
 }
 inline int boundedSize(int side) { return std::clamp(side, 50, 400); }
+// Fraction of the visible map reserved for the southern ocean. Scale with
+// map size so medium worlds remain land-rich and vast worlds gain coastline.
+inline constexpr double coastFraction(int side) {
+  return side < 150 ? 0.0 : 0.045 + 0.00030 * std::clamp(side - 150, 0, 250);
+}
+inline constexpr double riverFraction(int side) {
+  return 0.032 + 0.00008 * std::clamp(side - 50, 0, 350);
+}
 inline int altitudeStep(int low, int high) { return std::max(1, (high - low) / 10); }
 }
 #endif
