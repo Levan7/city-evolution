@@ -113,7 +113,7 @@ World::do_pollution() {
       map(*it)->pollution -= 2;
       break;
     default:
-      assert(false);
+      continue; // Do not diffuse into an uninitialized neighbor.
     }
 
     int pflow = map(*it)->pollution/16;

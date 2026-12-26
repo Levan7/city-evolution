@@ -47,7 +47,11 @@ int main(){
   initializeModules();
   auto w=new_barren_city(50);
   w->tech_level=0;w->total_money=1000000;
-  require(fireStationConstructionGroup.tech==0 && fireStationConstructionGroup.can_build(*w),"fire station available at zero tech");
+  require(fireStationConstructionGroup.tech==MAX_TECH_LEVEL/100 && !fireStationConstructionGroup.can_build(*w),"fire station locked at zero tech");
+  w->tech_level=fireStationConstructionGroup.tech-1;
+  require(!fireStationConstructionGroup.can_build(*w),"fire station locked immediately before unlock");
+  w->tech_level=fireStationConstructionGroup.tech;
+  require(fireStationConstructionGroup.can_build(*w),"fire station available at one percent tech");
   w->buildConstruction(fireStationConstructionGroup,{15,20});
   w->buildConstruction(cityHallGroup,{20,20});
   auto* hall=static_cast<CivicLandmark*>(w->map({20,20})->construction);

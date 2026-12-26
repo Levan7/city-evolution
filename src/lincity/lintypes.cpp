@@ -362,7 +362,7 @@ void Construction::detach()
       "warning: detaching {} at {}, but it doesn't seem to be on the map.",
       constructionGroup->name, point
     );
-    assert(false);
+    return;
   }
 
   int size = constructionGroup->size;

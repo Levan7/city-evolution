@@ -34,6 +34,7 @@
 #include <string>                 // for string, basic_string
 
 #include "NewYear.hpp"
+#include "CityOverview.hpp"
 #include "gui/Component.hpp"      // for Component
 #include "gui/Vector2.hpp"        // for Vector2
 #include "lincity/MapPoint.hpp"   // for MapPoint
@@ -93,7 +94,8 @@ public:
     void cancelCityPark();
     bool inDistrictMode() const { return districtMode; }
     void setDirty() { Component::setDirty(); }
-    void setMapDirty() { refreshMap = true; }
+    void setMapDirty() { refreshMap = true; overviewDirty = true; }
+    bool overviewMode() const { return zoom <= CityOverview::maxZoom && !showTerrainHeight; }
 
     //Show City Tile(x/y) by centering the screen
     void show(MapPoint point, bool redraw = true );
@@ -275,6 +277,12 @@ private:
     bool buttonsConnected;
 
     std::unique_ptr<Texture> mapTexture;
+    std::unique_ptr<Texture> overviewTexture;
+    bool overviewDirty = true;
+    int overviewLight = -1;
+    int overviewSide = 0;
+    unsigned overviewRevision = 0;
+    bool drawOverview(Painter& painter);
     bool refreshMap;
     int lastLightLevel = -1;
     int lastWinterFrame = -1;

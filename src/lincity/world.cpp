@@ -408,6 +408,15 @@ World::World(int mapSize) :
 }
 
 World::~World() {
+  // A building removed from the map (bulldozed, burned, exhausted, road taken up) is only
+  // freed by the next simulated day. If the world is closed before that day, it would leak.
+  // Free every such building here, while the map and its tiles still exist. Live buildings
+  // are not touched: each one is freed by its own map tile when the map is destroyed.
+  for(Construction* cst : map.constructions) {
+    if(cst->isDead())
+      delete cst;
+  }
+  map.constructions.clear();
 }
 
 void

@@ -990,11 +990,12 @@ MainMenu::loadGameSaveButtonClicked(Button *) {
   CheckButton *sel = saveGameSelection.getSelection();
   if(!sel) return;
 
-  int i;
-  for(i = 0; buttonNames[i] != sel->getName(); i++)
-    if(i == buttonNames.size() - 1) { assert(false); return; }
-
-  assert(!!game);
+  const auto slot = std::find(buttonNames.begin(), buttonNames.end(), sel->getName());
+  if(slot == buttonNames.end() || !game) {
+    std::cerr << "warning: invalid save slot or no active game" << std::endl;
+    return;
+  }
+  const auto i = slot - buttonNames.begin();
   World& world = game->getWorld();
 
   getSound()->playSound( "Click" );

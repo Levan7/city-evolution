@@ -25,6 +25,7 @@
 #include "Game.hpp"
 #include "StartupLog.hpp"
 #include "lincity/modules/civic_buildings.hpp"
+#include "lincity/init_game.hpp"
 #include "lincity/resources.hpp"
 
 #include <SDL3/SDL.h>                       // for SDL_KeyCode, Uint32, SDL_...
@@ -281,8 +282,13 @@ void Game::captureUi(const std::filesystem::path& directory) {
     throw std::runtime_error("Gothic housing remained available at maximum technology");
   world->tech_level = 0;
   buttonpanel->updateTech();
+  if(getCheckButton(*gui, "BPMFireButton")->isEnabled())
+    throw std::runtime_error("Fire station available before its technology unlock");
+  world->tech_level = fireStationConstructionGroup.tech;
+  buttonpanel->updateTech();
   if(!getCheckButton(*gui, "BPMFireButton")->isEnabled())
-    throw std::runtime_error("Fire station unavailable at zero technology");
+    throw std::runtime_error("Fire station unavailable at one percent technology");
+  announcedBuildings.insert(GROUP_FIRESTATION);
   world->tech_level = coalmineConstructionGroup.tech - 1;
   buttonpanel->updateTech();
   if(!gothicHome->isEnabled())
@@ -674,6 +680,53 @@ void Game::captureUi(const std::filesystem::path& directory) {
   if(manager->hasOpenWindows())
     throw std::runtime_error("Save failure dialog did not close");
   std::cout << "PASS live window lifecycle, advisor navigation and failed quicksave" << std::endl;
+  // Real renderer regression: large maps at maximum zoom-out must use a
+  // single cached overview. Panning and atmospheric frames do not rerasterize
+  // it, while a map edit and switching cities invalidate it.
+  for(int side : {150,400}) {
+    auto broad = new_barren_city(side);
+    broad->total_money=5000000;
+    broad->tech_level=MAX_TECH_LEVEL;
+    const int mid=side/2;
+    for(int i=1;i<side-1;++i) {
+      broad->map({mid-10,i})->setTerrain(GROUP_WATER);
+      broad->map({mid+10,i})->setTerrain(GROUP_TREE2);
+    }
+    for(int i=mid-5;i<mid+8;++i)
+      broad->buildConstruction(roadConstructionGroup,{i,mid});
+    setWorld(std::move(broad));
+    gameview->chooseLayer(0);
+    gameview->mapOverlay=GameView::overlayNone;
+    gameview->festive=false;
+    world->evolution.setHolidaySnow(false);
+    world->evolution.skyMode=1;
+    world->evolution.weatherMode=1;
+    world->evolution.snowCover=12000;
+    gameview->setZoom(.03125f);
+    gameview->show({mid,mid});
+    gameview->setMapDirty();
+    gui->draw(*painter);
+    if(!gameview->overviewTexture || gameview->overviewSide!=side-2)
+      throw std::runtime_error("Native overview missing or stale after map switch");
+    const auto revision=gameview->overviewRevision;
+    for(int frame=0;frame<8;++frame) {
+      gameview->show({mid+frame%2,mid});
+      gui->draw(*painter);
+    }
+    if(gameview->overviewRevision!=revision)
+      throw std::runtime_error("Panning unnecessarily rebuilt the city raster");
+    saveUiScreenshot(directory / ("overview-"+std::to_string(side)+".png"));
+    world->map({mid+1,mid+1})->setTerrain(GROUP_TREE);
+    gameview->setMapDirty();
+    gui->draw(*painter);
+    if(gameview->overviewRevision!=revision+1)
+      throw std::runtime_error("Overview did not update after map edit");
+    gameview->resetZoom();
+    gui->draw(*painter);
+    if(gameview->overviewMode())
+      throw std::runtime_error("Detailed sprites did not resume after zooming in");
+  }
+  std::cout << "PASS cached native overviews at 150 and 400 tiles, panning and map updates" << std::endl;
 
 }
 #endif

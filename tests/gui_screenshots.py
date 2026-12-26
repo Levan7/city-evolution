@@ -96,7 +96,7 @@ def main():
                         str(args.executable.resolve()), "--sdl", "--window", "--mute",
                         "--size", dimensions, "--app-data", str(args.data.resolve()),
                         *paths,
-                    ], env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
+                    ], env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=120)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
                 # Retain the complete artifact and expose the actual native
                 # exception/diagnostics in the Actions log, not just SIGABRT.

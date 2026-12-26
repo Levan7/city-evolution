@@ -103,13 +103,20 @@ endif()
 set(LINCITYNG_RELOCATABLE "NO" CACHE BOOL "Build a relocatable binary")
 
 
-option(LINCITYNG_STRICT_WARNINGS "Treat enabled first-party compiler warnings as errors" OFF)
-if(LINCITYNG_STRICT_WARNINGS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-  # Existing style debt is left visible. Return-type/format-security errors
-  # in game targets are never silently ignored.
-  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Wformat>
-                      $<$<COMPILE_LANGUAGE:CXX>:-Wformat-security>
-                      $<$<COMPILE_LANGUAGE:CXX>:-Werror>)
+option(LINCITYNG_STRICT_WARNINGS "Treat safety-critical first-party compiler warnings as errors" OFF)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  # Always show mainstream first-party warnings, including in Release.
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Wall>
+                      $<$<COMPILE_LANGUAGE:CXX>:-Wformat>
+                      $<$<COMPILE_LANGUAGE:CXX>:-Wformat-security>)
+  if(LINCITYNG_STRICT_WARNINGS)
+    # Enforce safety-critical warnings while the remaining legacy -Wall
+    # diagnostics are cleaned up. Keep all of them visible in CI.
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Werror=return-type>
+                        $<$<COMPILE_LANGUAGE:CXX>:-Werror=format>
+                        $<$<COMPILE_LANGUAGE:CXX>:-Werror=format-security>
+                        $<$<COMPILE_LANGUAGE:CXX>:-Werror=uninitialized>)
+  endif()
 endif()
 
 ### compilation options
@@ -145,7 +152,6 @@ if(NOT CMAKE_CROSSCOMPILING AND INCLUDE_WHAT_YOU_USE AND
   NOT CMAKE_CXX_FLAGS_${BUILD_TYPE_UPPER} MATCHES "(^| )-w( |$)"
 )
   set(CMAKE_CXX_INCLUDE_WHAT_YOU_USE ${INCLUDE_WHAT_YOU_USE}
-    -w
     -Xiwyu "--mapping_file=${CMAKE_SOURCE_DIR}/mk/iwyu.map"
     -Xiwyu --verbose=3
   )

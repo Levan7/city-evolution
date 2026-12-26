@@ -6,9 +6,16 @@
 
 City Evolution is an open-source city-building simulation developed by **Levan at Biscuit Maker Games**. Grow a small settlement into a modern city where industry, transportation, technology, public services and political decisions are connected.
 
-[**Download Preview 38 Hotfix 2**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
+[**Download Preview 38 Hotfix 3**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
 
 [![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
+
+## Preview 38 Hotfix 3 — Stability & Performance
+
+- Zoom out to a fast, cached city overview. Roads, buildings, water, forests, snow and district boundaries remain visible. Zoom back in for the full isometric artwork and animations.
+- Fire stations unlock at **1% technology**. Fires still expire naturally without firefighters, and damaged civic landmarks rebuild.
+- Fix deferred construction cleanup when exiting a city after bulldozing, improve error handling and expand native and sanitizer regression checks.
+- Existing cities retain their terrain and saved buildings. The soundtracks, audio balance and full-detail building artwork are unchanged.
 
 ## Preview 38 Hotfix 2 — Construction & Civic Fixes
 
@@ -17,7 +24,7 @@ City Evolution is an open-source city-building simulation developed by **Levan a
 - Pan with the middle mouse button while selecting a City Park or district. The selected tool remains active.
 - Replace recurring debt-crossing interruptions with a deduplicated City Times notice. Actual unaffordable purchases remain blocked and explained.
 - Reduce Gothic home and Gothic City Hall sprite heights while preserving their tile footprints and night/snow rendering.
-- Unlock fire stations at 0% technology. Ruined civic landmarks and ordinary fires burn out naturally without crews; civic rebuilding takes 30 game days and preserves the historical modernization rules.
+- Hotfix 2 originally unlocked fire stations at 0% technology (superseded by Hotfix 3’s 1% unlock). Ruined civic landmarks and ordinary fires burn out naturally without crews; civic rebuilding takes 30 game days and preserves the historical modernization rules.
 
 ## Preview 38 Hotfix 1 — Audio & Terrain Balance
 

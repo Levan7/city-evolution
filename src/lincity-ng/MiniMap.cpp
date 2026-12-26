@@ -518,8 +518,8 @@ MiniMap::speedButtonClicked(CheckButton* button, int)
             setSimulationDelay(SIM_DELAY_FAST);
             break;
         default:
-            assert(false);
-            break;
+            std::cerr << "warning: unknown simulation speed" << std::endl;
+            return;
     }
 }
 
@@ -589,7 +589,6 @@ MiniMap::scrollPageDown(bool down) {
   }
   else {
       std::cout << "Unknown active component in MiniMapSwitch: " << viewname << std::endl;
-      assert(false);
   }
 #endif
 }
@@ -1060,7 +1059,7 @@ MiniMap::updateStatusMessage() {
   } break;
   default:
     std::cerr << "error: unknown minimap mode: " << mMode << std::endl;
-    assert(false);
+    return;
   }
   game->getGameView().printStatusMessage(m);
 }

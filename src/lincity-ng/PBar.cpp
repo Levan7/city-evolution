@@ -75,8 +75,7 @@ LCPBar::parse(xmlpp::TextReader& reader) {
     bars = {Bar::POP, Bar::TECH, Bar::MONEY,
       Bar::POL, Bar::LOVOLT, Bar::HIVOLT, Bar::WATER, Bar::WASTE, Bar::HOUSE};
   else {
-    std::cerr << "Unknown LCBar component '" << getName() << "' found.\n";
-    assert(false);
+    throw std::runtime_error("Unknown statistics bar: " + getName());
   }
 
   std::unique_ptr<Component> component = parseEmbeddedComponent(reader);
@@ -169,7 +168,8 @@ LCPBar::refresh() {
       cap = stats.history.tenants.at(0).capacity;
       break;
     default:
-      assert(false);
+      std::cerr << "warning: unknown statistics bar" << std::endl;
+      continue;
     }
 
     float diffNorm;
@@ -228,7 +228,8 @@ LCPBar::refresh() {
       break;
 
     default:
-      assert(false);
+      std::cerr << "warning: unknown statistics bar" << std::endl;
+      continue;
     }
 
     Paragraph *valPar = getParagraph(*this,

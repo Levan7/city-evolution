@@ -31,5 +31,5 @@ for file, size, group_name in [
                  if any(r.get("name") == group_name for r in g.findall("resourceID")))
     sprite = group.find("image")
     assert sprite.attrib == {"file": file, "x": str(size[0]//2), "y": str(size[1])}
-assert "0% technology" in (root / "data/help/en/firestation.xml").read_text()
+assert "1% technology" in (root / "data/help/en/firestation.xml").read_text()
 print("PASS global Build samples, compact Gothic sprites and early fire-station help")

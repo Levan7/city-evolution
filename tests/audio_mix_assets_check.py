@@ -5,7 +5,9 @@ Pass the compiled audio-mix-checks executable as the argument. The test uses
 FFmpeg to measure the decoded samples, and the actual C++ gains rather than
 duplicating the mixer configuration.
 """
+import argparse
 import concurrent.futures
+import shutil
 import math
 from pathlib import Path
 import re
@@ -30,6 +32,23 @@ def peak(path):
     return 10 ** (float(values[-1]) / 20)
 
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("binary", nargs="?", type=Path,
+                    default=Path(__file__).resolve().parents[1] /
+                    "build/linux/tests/city-evolution/audio-mix-checks")
+args = parser.parse_args()
+if not args.binary.is_file():
+    if len(sys.argv)>1:
+        parser.error(f"audio-mix-checks not found: {args.binary}")
+    print("SKIP audio asset peak checks: build audio-mix-checks or pass its path.")
+    sys.exit(0)
+if not shutil.which("ffmpeg"):
+    print("SKIP audio asset peak checks: FFmpeg not installed.")
+    sys.exit(0)
+binary = str(args.binary.resolve())
+# Validate the helper before decoding any assets.
+mg, sg, rg = map(float, subprocess.check_output([binary, "--gains"], text=True).split())
+
 tracks = {
     (manifest.parent / entry.attrib["filename"]).resolve()
     for manifest in (music / "default/default.xml", music / "classic/classic.xml")
@@ -44,12 +63,11 @@ rain = (effects / "RainAmbience.wav").resolve()
 samples = sorted(tracks | sounds | {rain})
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
     peaks = dict(zip(samples, pool.map(peak, samples)))
-mg, sg, rg = map(float, subprocess.check_output([sys.argv[1], "--gains"], text=True).split())
 worst_music = max((peaks[p], p.name) for p in tracks)
 worst_effect = max((peaks[p], p.name) for p in sounds)
 worst = mg * worst_music[0] + sg * worst_effect[0] + rg * peaks[rain]
 def protected(value):
-    return float(subprocess.check_output([sys.argv[1], "--limit-peak", str(value)], text=True))
+    return float(subprocess.check_output([binary, "--limit-peak", str(value)], text=True))
 
 
 for individual in (mg * worst_music[0], sg * worst_effect[0], rg * peaks[rain]):

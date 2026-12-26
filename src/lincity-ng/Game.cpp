@@ -211,6 +211,7 @@ Game::getWorld() const {
 void
 Game::setWorld(std::unique_ptr<World>&& world) {
   this->world = std::move(world);
+  gameview->setMapDirty();
   gameview->resetAirportFlights();
   gameview->cancelCityPark();
   autosavePlayTime = 0;
@@ -429,7 +430,8 @@ Game::executeUserOperation(MapPoint point) {
       break;
 
     default: {
-      assert(false);
+      std::cerr << "warning: unknown map operation" << std::endl;
+      return;
     }
     }
 
@@ -797,7 +799,9 @@ Game::run() {
             next_building_animation = tick + ANIMATE_DELAY;
           }
           getGameView().setDirty();
-          getGameView().setMapDirty();
+          // Overview terrain is static between actual simulation/map updates.
+          // Weather particles still animate independently of the cached map.
+          if(!getGameView().overviewMode()) getGameView().setMapDirty();
 
           // reschedule
           const bool movingStreetActors = world->evolution.pedestrians
@@ -961,7 +965,8 @@ Game::handleMessage(Message::ptr message_) {
           "everyone from the city and won the game."));
       break;
     default:
-      assert(false);
+      std::cerr << "warning: unknown rocket result" << std::endl;
+      dialog.messageAddText(_("The rocket result was not recognized."));
     }
     dialog.build();
   }
@@ -1072,7 +1077,6 @@ Game::handleMessage(Message::ptr message_) {
         << typeid(message_raw).name() << ": "
         << message->str() << std::endl;
 // #endif
-      assert(false);
     }
     else {
 // #ifdef DEBUG
@@ -1085,7 +1089,6 @@ Game::handleMessage(Message::ptr message_) {
       dialog
         .messageAddText(_("unrecognized reason"))
         .imageFile("images/gui/dialogs/error.png");
-      assert(false);
     }
     dialog.build();
   }
@@ -1133,7 +1136,6 @@ Game::handleMessage(Message::ptr message_) {
         " {}, but we're not exactly sure why."),
         _(message->getGroup().name)));
       dialog.imageFile("images/gui/dialogs/warning.png");
-      assert(false);
     }}
     dialog.build();
   }
@@ -1158,14 +1160,10 @@ Game::handleMessage(Message::ptr message_) {
       << typeid(message_raw).name() << ": "
       << message_->str() << std::endl;
 // #endif
-    // DialogBuilder()
-    //   .titleText(_("Error!"))
-    //   .messageAddTextBold(_("The requested action failed for an unrecognized "
-    //     "reason."))
-    //   .imageFile("images/gui/dialogs/error.png")
-    //   .buttonSet(DialogBuilder::ButtonSet::OK)
-    //   .build();
-    assert(false);
+    DialogBuilder().titleText(_("Error"))
+      .messageAddText(message_->str())
+      .imageFile("images/gui/dialogs/error.png")
+      .buttonSet(DialogBuilder::ButtonSet::OK).build();
   }
 }
 

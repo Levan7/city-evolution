@@ -2,6 +2,14 @@
 
 ## City Evolution — Preview 38
 
+### Hotfix 3
+
+- Introduce a cached isometric city overview at maximum zoom-out (tiles eight pixels wide or smaller). Draw roads, water, districts, terrain, buildings and snow in a lightweight representation; preserve detailed sprites and street animation at normal zoom. Stop drawing off-map tiles at distant zoom levels.
+- Fire stations unlock at 1% technology instead of 0%; fires still burn out naturally and ruined civic landmarks still rebuild without crews.
+- Release detached buildings when a city closes, including buildings bulldozed immediately before exiting or replaced on the same tile.
+- Handle invalid map actions, unknown message types, save slot selections and statistics modes safely in release builds. Keep compiler warnings visible and enforce critical return-type, format and initialization diagnostics in CI.
+- Make the audio asset check safe to run by itself. Add native large-map overview, demolition/ownership and packaged AppImage smoke checks, plus leak-enabled CI checks for ownership and transit.
+
 ### Hotfix 2
 
 - Successful manual construction, transit placement, water placement and City Park construction now use a consistent construction sound, even when an object has no individual sound sample.

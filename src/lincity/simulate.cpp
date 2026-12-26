@@ -140,10 +140,7 @@ World::end_of_month_update(void) {
     if(rand() % 1000 < people_pool)
       people_pool -= 10;
   }
-  if(people_pool < 0) {
-    assert(false);
-    people_pool = 0;
-  }
+  people_pool = std::max(0, people_pool);
   stats.population.population_m += people_pool * NUMOF_DAYS_IN_MONTH;
 
   if(tech_level > TECH_LEVEL_LOSS_START) {

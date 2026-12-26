@@ -42,6 +42,8 @@
 #include <fmt/format.h>                   // for format
 #include <libxml++/parsers/textreader.h>  // for TextReader
 #include <libxml++/ustring.h>             // for ustring
+#include <algorithm>
+#include <cstring>
 #include <array>
 #include <cstdio>                         // for stderr
 #include <cmath>                          // for sqrt, fabs, fabsf, floorf
@@ -314,7 +316,7 @@ void GameView::setZoom(float newzoom){
     MapPoint centerTile  = getCenter();
 
     //if ( newzoom < .0625 ) return;
-    if ( newzoom < .0312 ) return;
+    if ( newzoom < .0312f ) return;
     if ( newzoom > 4 ) return;
 
     zoom = newzoom;
@@ -1878,6 +1880,74 @@ void GameView::markTile(Painter& painter, MapPoint point) {
 /*
  *  Paint an isometric View of the City in the component.
  */
+bool GameView::drawOverview(Painter& painter) {
+  auto& world = getWorld();
+  const int side = world.map.len()-2;
+  if(overviewDirty || !overviewTexture || overviewSide != side) {
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> image(
+      SDL_CreateSurface(CityOverview::width(side), CityOverview::height(side),
+                        SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
+    if(!image || !SDL_LockSurface(image.get())) return false;
+    auto* pixels = static_cast<Uint8*>(image->pixels);
+    std::memset(pixels, 0, std::size_t(image->pitch)*image->h);
+    const auto& sky = world.evolution;
+    const bool cloudy = sky.currentWeather()!=0;
+    const int snow = (sky.snowCover/1500)*1500;
+    const int dark = (sky.darkness()/100)*100;
+    for(int y=0; y<side; ++y) for(int x=0; x<side; ++x) {
+      auto& tile = *world.map({x+1,y+1});
+      const auto group = tile.getGroup();
+      CityOverview::Pixel color;
+      int cover = 26;
+      switch(group) {
+        case GROUP_BARE: color={104,143,72,255}; cover=82; break;
+        case GROUP_DESERT: color={182,164,105,255}; cover=85; break;
+        case GROUP_TREE: case GROUP_TREE2: case GROUP_TREE3:
+          color=hideHigh ? CityOverview::Pixel{104,143,72,255}
+                         : CityOverview::Pixel{55,99,57,255};
+          cover=hideHigh?82:58; break;
+        case GROUP_WATER: color={67,112,172,255}; cover=0; break;
+        case GROUP_ROAD: case GROUP_ROAD_BRIDGE: color={101,105,110,255}; cover=18; break;
+        case GROUP_TRACK: case GROUP_TRACK_BRIDGE: color={147,119,83,255}; cover=18; break;
+        case GROUP_RAIL: case GROUP_RAIL_BRIDGE: color={81,87,94,255}; cover=18; break;
+        case GROUP_FIRE: color={244,99,35,255}; cover=0; break;
+        default: {
+          const auto c = getMiniMap()->getColorNormal(tile);
+          color={static_cast<Uint8>(55+c.r*3/4), static_cast<Uint8>(55+c.g*3/4),
+                 static_cast<Uint8>(55+c.b*3/4),255};
+          break;
+        }
+      }
+      if(GROUP_IS_BARE(group)) {
+        const int noise=(x*73+y*137+x*y*11)%19-9;
+        for(int i=0;i<3;++i) color[i]=static_cast<Uint8>(std::clamp(int(color[i])+noise,0,255));
+      }
+      const int id = (y+1)*world.map.len()+x+1;
+      if(world.transit.viaducts.count(id)) { color={174,171,155,255}; cover=18; }
+      else if((world.transit.view==1 || world.transit.view==2) && world.transit.tunnels.count(id)) {
+        color={41,171,170,255}; cover=0;
+      }
+      CityOverview::tile(pixels,image->pitch,side,x,y,
+                         CityOverview::tint(color,snow,cover,dark,cloudy));
+    }
+    SDL_UnlockSurface(image.get());
+    try {
+      overviewTexture.reset(texture_manager->create(image.get()));
+      overviewTexture->setScaleMode(Texture::ScaleMode::NEAREST);
+    } catch(const std::exception& e) {
+      fmt::println(stderr,"warning: could not create city overview: {}", e.what());
+      return false;
+    }
+    overviewDirty=false;
+    overviewSide=side;
+    ++overviewRevision;
+  }
+  const auto corner = getScreenPoint({1,1}) - Vector2(side*tileWidth/2,tileHeight);
+  painter.drawStretchTexture(overviewTexture.get(),
+    Rect2D(corner,corner+Vector2(side*tileWidth,side*tileHeight)));
+  return true;
+}
+
 void GameView::draw(Painter& painter)
 {
     publishTileImages();
@@ -1886,14 +1956,22 @@ void GameView::draw(Painter& painter)
     if(loadingTileTextures() || !visibleTileFrameReady)
       refreshMap = true;
     visibleTileFrameReady = tileImagesPublished;
-    updateStreetActors();
+    const bool overview = overviewMode();
+    if(!overview) updateStreetActors();
     int frame=getWorld().evolution.visualTime/80;
-    if(!getWorld().transit.routes.empty()&&frame!=lastTransitFrame){refreshMap=true;lastTransitFrame=frame;}
+    if(!overview && !getWorld().transit.routes.empty()&&frame!=lastTransitFrame){refreshMap=true;lastTransitFrame=frame;}
     const auto& sky = getWorld().evolution;
     const int winterFrame = sky.snowCover >= 3000 && sky.pedestrians ? sky.visualTime/100 : -1;
-    if(winterFrame != lastWinterFrame) { refreshMap = true; lastWinterFrame = winterFrame; }
+    if(!overview && winterFrame != lastWinterFrame) { refreshMap = true; lastWinterFrame = winterFrame; }
     const int lightLevel = sky.darkness()/25 + sky.currentWeather()*100 + sky.snowCover/150*1000;
-    if(lightLevel != lastLightLevel) { refreshMap = true; lastLightLevel = lightLevel; }
+    if(!overview && lightLevel != lastLightLevel) { refreshMap = true; lastLightLevel = lightLevel; }
+    if(overview) {
+      const int light = sky.darkness()/100 + sky.currentWeather()*16 + sky.snowCover/1500*128;
+      if(light != overviewLight) {
+        setMapDirty();
+        overviewLight=light;
+      }
+    }
     // Constraining the position here shouldn't be necessary if other parts of the code are correct.
     // if( constrainViewportPosition(true) ) {
     //     // Returning causes the display to lag. I'm not sure why it's needed anyway.
@@ -1932,6 +2010,19 @@ void GameView::draw(Painter& painter)
     upperRightTile.x += extratiles;
     lowerLeftTile.y +=  extratiles;
 
+    // At distant zoom levels, draw only playable tiles. Near the city the
+    // original textured border remains unchanged. Preserve diagonal order.
+    auto visibleTiles = [&](auto draw) {
+      const int last = upperRightTile.x-upperLeftTile.x;
+      for(int k=0; k<=2*(lowerLeftTile.y-upperLeftTile.y); ++k) {
+        const int x=upperLeftTile.x+(k+1)/2, y=upperLeftTile.y+k/2;
+        const auto span = zoom<=.25f && !showTerrainHeight
+          ? CityOverview::row(x,y,last,getWorld().map.len())
+          : CityOverview::Span{0,last};
+        for(int i=span.first;i<=span.last;++i)
+          draw(MapPoint(x+i,y-i));
+      }
+    };
     if(!mapTexture || refreshMap) {
       if(!mapTexture
         || mapTexture->getWidth() != (int)getWidth()
@@ -1945,21 +2036,12 @@ void GameView::draw(Painter& painter)
       painter.clear();
 
       if(mapOverlay != overlayOnly) {
-        for(int k = 0; k <= 2 * (lowerLeftTile.y - upperLeftTile.y); k++)
-        for(int i = 0; i <= upperRightTile.x - upperLeftTile.x; i++) {
-          currentTile.x = upperLeftTile.x + i + k / 2 + k % 2;
-          currentTile.y = upperLeftTile.y - i + k / 2;
-          drawTile(painter, currentTile);
-        }
+        if(!overview || !drawOverview(painter))
+          visibleTiles([&](MapPoint p){ drawTile(painter,p); });
       }
-      if(analysisLayer || mapOverlay != overlayNone) {
-        for(int k = 0; k <= 2 * (lowerLeftTile.y - upperLeftTile.y); k++)
-        for(int i = 0; i <= upperRightTile.x - upperLeftTile.x; i++) {
-          currentTile.x = upperLeftTile.x + i + k / 2 + k % 2;
-          currentTile.y = upperLeftTile.y - i + k / 2;
-          drawOverlay(painter, currentTile);
-        }
-      }
+      if(analysisLayer || mapOverlay != overlayNone)
+        visibleTiles([&](MapPoint p){ drawOverlay(painter,p); });
+
       painter.popRenderTarget();
       refreshMap = false;
     }
@@ -1970,21 +2052,19 @@ void GameView::draw(Painter& painter)
     const bool surveyCoal = miningGroup == GROUP_COALMINE && getWorld().coal_survey_done;
     const bool surveyMineral = isDepositIndustry(miningGroup) && depositSurveyDone(getWorld(), miningGroup);
     if(surveyCoal || surveyMineral) {
-      for(int k = 0; k <= 2 * (lowerLeftTile.y - upperLeftTile.y); ++k)
-      for(int i = 0; i <= upperRightTile.x - upperLeftTile.x; ++i) {
-        const MapPoint p(upperLeftTile.x + i + (k+1)/2, upperLeftTile.y - i + k/2);
-        if(!inCity(p)) continue;
+      visibleTiles([&](MapPoint p) {
+        if(!inCity(p)) return;
         const int coal = surveyCoal ? getWorld().map(p)->coal_reserve : 0;
-        if(surveyCoal ? coal <= 0 : !hasResourceDeposit(getWorld(), p, miningGroup)) continue;
+        if(surveyCoal ? coal <= 0 : !hasResourceDeposit(getWorld(), p, miningGroup)) return;
         const auto screen = getScreenPoint(p);
         const bool rich = surveyMineral || coal >= COAL_RESERVE_SIZE / 2;
         painter.setFillColor(miningGroup == GROUP_OIL_WELL ? Color(117, 202, 230, 168) :
           (rich ? Color(255, 156, 49, 165) : Color(239, 212, 80, 120)));
         fillDiamond(painter, Rect2D(screen.x-tileWidth/2, screen.y-tileHeight,
                                    screen.x+tileWidth/2, screen.y));
-      }
+      });
     }
-    if(mapOverlay != overlayOnly) {
+    if(mapOverlay != overlayOnly && !overview) {
       const auto& world = getWorld();
       const int side = world.map.len();
       auto poleTop = [&](MapPoint p) {
@@ -2022,6 +2102,7 @@ void GameView::draw(Painter& painter)
       drawTransit(painter,1);drawEmergencyActors(painter);drawCityLife(painter);drawRiverTraffic(painter);drawAirportFlights(painter);drawCircuitRaces(painter);
       if(flightTime>=0) drawSleigh(painter);
     }
+    if(mapOverlay != overlayOnly && overview) drawCityLife(painter);
 
     int cost = 0;
     //display commodities continously
@@ -2136,7 +2217,7 @@ void GameView::draw(Painter& painter)
         {
             markTile( painter, tileUnderMouse );
             tiles++;
-            if( (getUserOperation()->action == UserOperation::ACTION_BULLDOZE ) && realTile( currentTile ) != lastRazed ) {
+            if( (getUserOperation()->action == UserOperation::ACTION_BULLDOZE ) && realTile( tileUnderMouse ) != lastRazed ) {
                     cost += bulldozeCost( tileUnderMouse );
             } else {
                 cost += buildCost( tileUnderMouse );
