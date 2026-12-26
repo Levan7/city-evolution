@@ -716,8 +716,16 @@ void Game::captureUi(const std::filesystem::path& directory) {
     if(gameview->overviewRevision!=revision)
       throw std::runtime_error("Panning unnecessarily rebuilt the city raster");
     saveUiScreenshot(directory / ("overview-"+std::to_string(side)+".png"));
+    // A map-only edit must schedule a paint even when the desktop is idle.
+    // Do not force a paint here: that would hide a missing invalidation.
+    gui->draw(*painter);
+    auto* desktop = dynamic_cast<Desktop*>(gui.get());
+    if(!desktop || desktop->needsRedraw())
+      throw std::runtime_error("Expected an idle desktop before map edit");
     world->map({mid+1,mid+1})->setTerrain(GROUP_TREE);
     gameview->setMapDirty();
+    if(!desktop->needsRedraw())
+      throw std::runtime_error("Map edit did not schedule a desktop redraw");
     gui->draw(*painter);
     if(gameview->overviewRevision!=revision+1)
       throw std::runtime_error("Overview did not update after map edit");

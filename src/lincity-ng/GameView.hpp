@@ -94,7 +94,13 @@ public:
     void cancelCityPark();
     bool inDistrictMode() const { return districtMode; }
     void setDirty() { Component::setDirty(); }
-    void setMapDirty() { refreshMap = true; overviewDirty = true; }
+    // Invalidating the cached map must also schedule a desktop repaint.
+    // Otherwise Desktop::draw can return without visiting this component.
+    void setMapDirty() {
+        refreshMap = true;
+        overviewDirty = true;
+        setDirty();
+    }
     bool overviewMode() const { return zoom <= CityOverview::maxZoom && !showTerrainHeight; }
 
     //Show City Tile(x/y) by centering the screen
