@@ -90,7 +90,7 @@ TableLayout::parse(xmlpp::TextReader& reader) {
     } else if(element == "colsize") {
       parseRowColProperties(reader, false);
     } else if(element == "cell") {
-      int row, col;
+      int row = 0, col = 0; // XML positions are one-based; zero means missing.
       int colspan = 1, rowspan = 1;
       Cell::Alignment halign = Cell::CENTER;
       Cell::Alignment valign = Cell::CENTER;
@@ -100,9 +100,9 @@ TableLayout::parse(xmlpp::TextReader& reader) {
         xmlpp::ustring value = reader.get_value();
         if(parseAttribute(reader));
         else if(name == "row")
-          row = xmlParse<int>(value) - 1;
+          row = xmlParse<int>(value);
         else if(name == "col")
-          col = xmlParse<int>(value) - 1;
+          col = xmlParse<int>(value);
         else if(name == "rowspan")
           rowspan = xmlParse<int>(value);
         else if(name == "colspan")
@@ -140,13 +140,16 @@ TableLayout::parse(xmlpp::TextReader& reader) {
       }
       reader.move_to_element();
 
-      if(row < 0 || row >= rows)
-        throw std::runtime_error(fmt::format("invalid row: {}", row));
-      if(col < 0 || col >= cols)
-        throw std::runtime_error(fmt::format("invalid column: {}", col));
-      if(rowspan < 0 || row + rowspan > rows)
+      if(row <= 0 || row > rows)
+        throw std::runtime_error(fmt::format("missing or invalid row: {}", row));
+      if(col <= 0 || col > cols)
+        throw std::runtime_error(fmt::format("missing or invalid column: {}", col));
+      // Convert only validated positions, then compare spans without addition overflow.
+      --row;
+      --col;
+      if(rowspan <= 0 || rowspan > rows - row)
         throw std::runtime_error(fmt::format("invalid rowspan: {}", rowspan));
-      if(colspan < 0 || col + colspan > cols)
+      if(colspan <= 0 || colspan > cols - col)
         throw std::runtime_error(fmt::format("invalid colspan: {}", colspan));
 
       std::unique_ptr<Component> component = parseEmbeddedComponent(reader);
