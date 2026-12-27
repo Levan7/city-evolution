@@ -162,7 +162,10 @@ void RocketPad::animate(unsigned long real_time) {
     frameIt->frame = 7;
   } break;
   default:
-    assert(false);
+    std::cerr << "warning: invalid rocket animation stage; resetting launch animation\n";
+    stage=BUILDING;
+    frameIt->frame=0;
+    break;
   }
 }
 

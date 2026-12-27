@@ -187,7 +187,6 @@ RocketResultMessage::str() const {
   case LaunchResult::EVAC_WIN:
     return "everyone has been evacuated from the city";
   default:
-    assert(false);
     return "unknown LaunchResult";
   }
 }

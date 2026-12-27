@@ -70,27 +70,27 @@ Game::updateMoney() const {
   std::ostringstream moneyText;
   std::string        postfix ="";
   std::string        moneystr="";
-  int money = world->total_money;
+  long long money = world->total_money; // widen before abs, including INT_MIN
 
-  /*   */if ( abs(money) > 100000000 ) {
+  /*   */if ( std::abs(money) > 100000000 ) {
     money/=1000000;
     postfix=_("M") + std::string(" ");
-  } else if ( abs(money) > 100000    ) {
+  } else if ( std::abs(money) > 100000    ) {
     money/=1000;
     postfix=_("k") + std::string(" ");
   }
 
   do {
     int tmpmoney;
-    if (abs(money)<1000) {
+    if (std::abs(money)<1000) {
       string_begadd_number(moneystr, money, false);
       money=0;
     } else {
-      tmpmoney=abs(money)%1000;
+      tmpmoney=std::abs(money)%1000;
       money/=1000;
       string_begadd_number(moneystr, tmpmoney, true);
     }
-  } while (abs(money)>0);
+  } while (std::abs(money)>0);
 
   moneyText << moneystr << postfix << _("$");
 

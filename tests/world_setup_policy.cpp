@@ -22,5 +22,6 @@ int main() {
   assert(altitudeStep(50,55)==1);
   assert(altitudeStep(0,100)==10);
   assert(emptyStartMoney==200000);
+  assert(villageStartMoney==100000);
   std::cout << "PASS: world-size bounds/progression across 11,101 inputs, presets, budget and flat-map altitude safety\n";
 }

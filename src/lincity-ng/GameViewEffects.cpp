@@ -35,6 +35,7 @@
 #include "lincity/modules/residence.hpp"
 #include "lincity/modules/civic_buildings.hpp"
 #include "lincity/traffic_era.hpp"
+#include "RailVisual.hpp"
 
 #include <SDL3/SDL.h>                     // for SDL_Scancode, SDL_BUTTON_LEFT
 #include <SDL3_image/SDL_image.h>         // for IMG_Load
@@ -143,6 +144,16 @@ void GameView::updateStreetActors() {
   trafficRefresh -= delta;
   if(trafficRefresh <= 0 && (e.pedestrians || getConfig()->carsEnabled.get())) {
     trafficRefresh = 5000;
+    // Retire only well outside the camera, not at a visible road end.
+    // Otherwise permanent actors in an old district could fill the cap
+    // and prevent activity when the player pans to a new neighbourhood.
+    streetActors.erase(std::remove_if(streetActors.begin(),streetActors.end(),
+      [&](const StreetActor& actor) {
+        const auto p=getScreenPoint(actor.point);
+        const float margin=std::max(240.f,3*tileWidth);
+        return p.x < -margin || p.y < -margin ||
+          p.x > getWidth()+margin || p.y > getHeight()+margin;
+      }),streetActors.end());
     std::vector<MapPoint> streets;
     for(auto* c : world.map.constructions) if(road(c->point)) {
       auto screen = getScreenPoint(c->point);
@@ -165,11 +176,15 @@ void GameView::updateStreetActors() {
   for(auto it = streetActors.begin(); it != streetActors.end();) {
     auto& a = *it;
     if(!road(a.point)){it=streetActors.erase(it);continue;}
-    if(!road(a.next)){a.next=a.point;a.progress=0;a.route=planStreetTrip(world,a.point,a.style++);a.routeIndex=0;}
+    if(a.next!=a.point && !isStreetStep(world,a.point,a.next)) {
+      a.next=a.point;a.progress=0;a.route.clear();a.routeIndex=0;
+    }
     if(a.point==a.next || a.progress>=1.f) {
       if(a.point!=a.next){a.previous=a.point;a.point=a.next;a.progress-=1.f;}
-      if(a.routeIndex>=a.route.size()){it=streetActors.erase(it);continue;}
-      if(!road(a.route[a.routeIndex])){a.route=planStreetTrip(world,a.point,++a.style);a.routeIndex=0;}
+      if(a.routeIndex>=a.route.size() || !isStreetStep(world,a.point,a.route[a.routeIndex])) {
+        a.route=continueStreetTrip(world,a.point,++a.style);
+        a.routeIndex=0;
+      }
       if(a.route.empty()){it=streetActors.erase(it);continue;}
       a.next=a.route[a.routeIndex++];
     }
@@ -268,6 +283,75 @@ void GameView::drawStreetActors(Painter& painter, MapPoint tile) {
 }
 
 
+void GameView::updateRailActors() {
+  railActorsByTile.clear();
+  const auto& w=getWorld();
+  const int side=w.map.len();
+  for(const auto& route : w.transit.routes) {
+    if(route.mode!=TransitSystem::RAIL || route.path.size()<2) continue;
+    const auto start=route.path.front(), end=route.path.back();
+    const unsigned seed=RailVisual::hash(unsigned(start.x+start.y*side)
+      ^ (unsigned(end.x+end.y*side)*977u));
+    const auto era=RailVisual::era(w.tech_level,MAX_TECH_LEVEL,seed);
+    const int segments=int(route.path.size())-1;
+    const int coaches=RailVisual::coaches(era,segments);
+    const float elapsed=w.evolution.visualTime/(RailVisual::steam(era)?900.f:620.f)+seed%29;
+    for(int car=0;car<=coaches;++car) {
+      const auto p=RailVisual::position(segments,coaches,car,elapsed);
+      const auto from=route.path[p.segment], to=route.path[p.segment+1];
+      if(!w.map.is_visible(from)||!w.map.is_visible(to) ||
+         w.map(from)->getTransportGroup()!=GROUP_RAIL || w.map(to)->getTransportGroup()!=GROUP_RAIL ||
+         std::abs(from.x-to.x)+std::abs(from.y-to.y)!=1) continue;
+      const auto tile=p.fraction<.5f?from:to;
+      railActorsByTile.emplace(tile.y*side+tile.x,RailActor{from,to,p.fraction,era,p.returning,car,seed});
+    }
+  }
+}
+
+void GameView::drawRailActors(Painter& painter,MapPoint tile) {
+  const auto& w=getWorld();
+  const auto range=railActorsByTile.equal_range(tile.y*w.map.len()+tile.x);
+  const int dark=w.evolution.darkness();
+  for(auto it=range.first;it!=range.second;++it) {
+    const auto& a=it->second;
+    const auto step=getScreenPoint(a.to)-getScreenPoint(a.from);
+    const auto p=getScreenPoint(a.from)+step*a.fraction-Vector2(0,tileHeight/2);
+    if(p.x < -100*zoom || p.x > getWidth()+100*zoom ||
+       p.y < -100*zoom || p.y > getHeight()+100*zoom) continue;
+    // The locomotive remains at the same end of the consist when reversing.
+    // Its physical orientation does not flip or teleport at a terminus.
+    const int dx=a.to.x-a.from.x,dy=a.to.y-a.from.y;
+    const char* direction=dx>0?"SE":dy>0?"SW":dx<0?"NW":"NE";
+    const char* prefix=a.car?(RailVisual::steam(a.era)?"rail-coach-":"rail-modern-coach-"):
+      a.era==RailVisual::Era::Steam?"rail-steam-":
+      a.era==RailVisual::Era::LateSteam?"rail-late-steam-":
+      a.era==RailVisual::Era::Diesel?"rail-diesel-":"train-";
+    auto* texture=texture_manager->load(std::string("images/transit/")+prefix+direction+".png");
+    const bool original=!a.car && a.era==RailVisual::Era::Electric;
+    const float width=texture->getWidth()*zoom,height=texture->getHeight()*zoom;
+    const float bottom=original?4*zoom:19*zoom;
+    const Rect2D rect(p.x-width/2,p.y-height+bottom,p.x+width/2,p.y+bottom);
+    texture->setLighting(255-dark*110/1000,255-dark*95/1000,255-dark*65/1000);
+    painter.drawStretchTexture(texture,rect);
+    texture->setLighting(255,255,255);
+    if(original) drawNightLayers(painter,std::string("Traffic:train-")+direction+":0",rect,true,true);
+    if(!a.car && RailVisual::smoke(a.era) && zoom>=.35f) {
+      const bool steam=RailVisual::steam(a.era);
+      auto* smoke=texture_manager->load("images/transit/rail-smoke.png");
+      smoke->setLighting(255-dark*110/1000,255-dark*95/1000,255-dark*65/1000);
+      const Vector2 origin=p+step*(steam?.22f:.05f)-Vector2(0,(steam?29.f:18.f)*zoom);
+      for(int n=0;n<5;++n) {
+        const float age=std::fmod(w.evolution.visualTime/1800.f+n*.2f+(a.seed%17)/17.f,1.f);
+        const float radius=(4+age*12)*zoom*(steam?1.f:.65f);
+        const auto center=origin+step*(a.returning?age*.45f:-age*.45f)+Vector2(age*6*zoom,-age*28*zoom);
+        smoke->setOpacity(static_cast<unsigned char>((steam?144:85)*(1-age)));
+        painter.drawStretchTexture(smoke,Rect2D(center.x-radius,center.y-radius,center.x+radius,center.y+radius));
+      }
+      smoke->setOpacity(255); smoke->setLighting(255,255,255);
+    }
+  }
+}
+
 void GameView::drawTransit(Painter& painter,int modeFilter,MapPoint tile) {
   auto& w=getWorld();auto& transit=w.transit;
   auto center=[this](MapPoint p){return getScreenPoint(p)-Vector2(0,tileHeight/2);};
@@ -304,6 +388,7 @@ void GameView::drawTransit(Painter& painter,int modeFilter,MapPoint tile) {
   }
   const char* directions[]={"SE","SW","NW","NE"};
   for(size_t ri=0;ri<transit.routes.size();++ri){const auto& route=transit.routes[ri];bool raised=route.mode>=2;
+    if(route.mode==TransitSystem::RAIL) continue;
     if((modeFilter==0 && raised)||(modeFilter==1 && !raised)||(route.mode==2 && transit.view!=2&&transit.view!=1))continue;
     int segments=int(route.path.size())-1;if(segments<1)continue;
     const float travel=route.mode==0?650.f:420.f;
@@ -629,6 +714,10 @@ void GameView::drawStreetLamps(Painter& painter,MapPoint tile) {
 
 void GameView::resetAirportFlights() {
   airportFlights.clear();
+  streetActors.clear();
+  streetActorsByTile.clear();
+  railActorsByTile.clear();
+  lastAtmosphereTime=-1; trafficRefresh=0;
   riverBoats.clear();
   riverRoutesAt = -1;
   flightWaveStarted = -1;
@@ -650,6 +739,73 @@ void GameView::planAirportFlights() {
   // cannot turn an in-flight trip into a different route.
   for(size_t i = 0; i < airports.size(); ++i)
     airportFlights.push_back({airports[i], airports[(i+1) % airports.size()], int(i % 5) * 400});
+}
+
+// Draw original soft wave crests before foreground buildings. All textures
+// are shared by 16 shore masks and 24 phases; no per-tile allocation.
+void GameView::drawWaterSurface(Painter& painter, MapPoint tile) {
+  if(zoom < WaterVisual::minimumZoom || overviewMode() || waterTextureFailed) return;
+  const auto& world = getWorld();
+  const auto& sky = world.evolution;
+  const auto pos = getScreenPoint(tile);
+  if(pos.x < -tileWidth/2 || pos.x > getWidth()+tileWidth/2 ||
+     pos.y < 0 || pos.y > getHeight()+tileHeight) return;
+  const MapPoint neighbours[] = {tile.n(),tile.e(),tile.s(),tile.w()};
+  int mask=0;
+  for(int i=0;i<4;++i)
+    if(world.map.is_visible(neighbours[i]) && !world.map(neighbours[i])->is_water())
+      mask |= 1<<i;
+  const int frame=WaterVisual::frame(sky.visualTime);
+  auto& texture=waterTextures[mask*WaterVisual::frames+frame];
+  if(!texture) {
+    std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)> surface(
+      SDL_CreateSurface(WaterVisual::width,WaterVisual::height,SDL_PIXELFORMAT_RGBA32),
+      SDL_DestroySurface);
+    if(!surface || !SDL_LockSurface(surface.get())) { waterTextureFailed=true; return; }
+    auto* pixels=static_cast<Uint8*>(surface->pixels);
+    for(int y=0;y<WaterVisual::height;++y)
+      for(int x=0;x<WaterVisual::width;++x) {
+        const auto sample=WaterVisual::pixel(mask,frame,x,y);
+        std::copy(sample.begin(),sample.end(),pixels+y*surface->pitch+x*4);
+      }
+    SDL_UnlockSurface(surface.get());
+    try {
+      texture.reset(texture_manager->create(surface.get()));
+      texture->setScaleMode(Texture::ScaleMode::LINEAR);
+    } catch(const std::exception& error) {
+      fmt::println(stderr,"warning: animated water unavailable: {}",error.what());
+      waterTextureFailed=true;
+      return;
+    }
+  }
+  const int dark=sky.darkness();
+  const bool storm=sky.currentWeather()==3;
+  // Confined streams and tiny lakes have softer banks than the open coast.
+  const bool narrow=(mask&(mask-1))!=0;
+  texture->setLighting(255-dark*148/1000,255-dark*136/1000,255-dark*113/1000);
+  texture->setOpacity(narrow ? (storm?190:138) : (storm?255:218));
+  painter.drawStretchTexture(texture.get(),Rect2D(pos.x-tileWidth/2,pos.y-tileHeight,
+                                                    pos.x+tileWidth/2,pos.y));
+  texture->setOpacity(255);
+  texture->setLighting(255,255,255);
+
+  // Sparse raindrop rings. Every ring expands within the central diamond,
+  // away from trees, bridges and the shoreline.
+  if(zoom>=.5f && (sky.currentWeather()==2 || storm)) {
+    const unsigned seed=RailVisual::hash(unsigned(tile.x)*131u+unsigned(tile.y)*977u);
+    if(seed%3==0) {
+      const float phase=((sky.visualTime+int(seed%1000))%1000)/1000.f;
+      const auto center=pos-Vector2(0,tileHeight/2);
+      const float radius=(2.f+phase*10.f)*zoom;
+      painter.setLineColor(Color(205,232,240,int(115*(1.f-phase))));
+      Vector2 ring[12];
+      for(int i=0;i<12;++i) {
+        const float a=WaterVisual::tau*i/12;
+        ring[i]=center+Vector2(std::cos(a)*radius,std::sin(a)*radius*.5f);
+      }
+      painter.drawPolygon(12,ring);
+    }
+  }
 }
 
 void GameView::drawRiverTraffic(Painter& painter) {

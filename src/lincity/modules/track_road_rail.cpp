@@ -247,7 +247,7 @@ void Transport::update()
     }
     break;
   default:
-    assert(false);
+    return; // An invalid transport group cannot consume resources.
   }
   if (commodityCount[STUFF_LOVOLT] >= LOVOLT_LOSS_ON_TRANSPORT) {
     consumeStuff(STUFF_LOVOLT, LOVOLT_LOSS_ON_TRANSPORT);

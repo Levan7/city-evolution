@@ -350,7 +350,7 @@ void MainMenu::refreshWorldSetup() {
     ? "Scenarios keep their original size, buildings and starting money."
     : barren ? "Flat land. No buildings, roads, trees or rivers. Wells can access groundwater."
     : getCheckButton(*newGameMenu, "WithVillage")->isChecked()
-      ? "Generated landscape with the original starter village."
+      ? "Starter village with $100,000 to expand."
       : "Empty world: no buildings or roads. Start from scratch with $200,000.");
 }
 
@@ -1172,6 +1172,9 @@ void MainMenu::captureUi(const std::filesystem::path& directory) {
   const auto ui = resizeUserInterface();
   menu->resize(ui.width,ui.height);
   menu->draw(*painter);
+  if(getCheckButton(*newGameMenu,"WithVillage")->isChecked() &&
+     getParagraph(*newGameMenu,"WorldSetupSummary")->getText().find("$100,000")==std::string::npos)
+    throw std::runtime_error("Starter village budget missing from New world");
   saveUiScreenshot(directory / "new-world.png");
 
   switchMenu(optionsMenu);

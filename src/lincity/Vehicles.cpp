@@ -57,7 +57,8 @@ Vehicle::Vehicle(World& world, MapPoint point, VehicleModel model0,
 
   this->stuff_id = STUFF_LABOR;
   //TODO Choose a random model for suitable stuff
-  this->model = model0;
+  this->model = VEHICLE_BLUECAR; // only implemented model
+  (void)model0;
   this->strategy = vehicleStrategy;
   this->initial_cargo = world.map(point)->reportingConstruction
     ? world.map(point)->reportingConstruction->tellstuff(stuff_id,-2)
@@ -66,14 +67,8 @@ Vehicle::Vehicle(World& world, MapPoint point, VehicleModel model0,
   frameIt = world.map(point)->createframe();
   frameIt->frame = -2; //special value to indicate fresh fast forward car
   framePt = point;
-  switch(model) {
-  case VEHICLE_BLUECAR:
-    frameIt->resourceGroup=ResourceGroup::resMap[TrafficEra::motorVehicle(world.tech_level,MAX_TECH_LEVEL,unsigned(point.x*131+point.y*17))?"Bluecar":"HorseTraffic"];
-    speed0=frameIt->resourceGroup==ResourceGroup::resMap["HorseTraffic"]?BLUE_CAR_SPEED*2:BLUE_CAR_SPEED;
-    break;
-  default:
-    assert(false);
-  }
+  frameIt->resourceGroup=ResourceGroup::resMap[TrafficEra::motorVehicle(world.tech_level,MAX_TECH_LEVEL,unsigned(point.x*131+point.y*17))?"Bluecar":"HorseTraffic"];
+  speed0=frameIt->resourceGroup==ResourceGroup::resMap["HorseTraffic"]?BLUE_CAR_SPEED*2:BLUE_CAR_SPEED;
   speed = speed0;
 }
 
@@ -87,7 +82,11 @@ void Vehicle::drive(void) {
   speed = speed0;
   int xstep = next.x - prev.x;
   int ystep = next.y - prev.y;
-  if(xstep == 2)
+  if(next == prev && next != point) { // reverse at a road end
+    const auto dx=next.x-point.x, dy=next.y-point.y;
+    direction=dx>0?2:dx<0?6:dy>0?0:4;
+  }
+  else if(xstep == 2)
     direction = 2;
   else if(xstep == -2)
     direction = 6;
@@ -338,8 +337,16 @@ void Vehicle::getNewHeadings() {
   if(point.y <= prev.y && fresh(point.n())) headings.set(2);
   if(point.y >= prev.y && fresh(point.s())) headings.set(3);
 
-  //absolutely nowhere to go
+  // Prefer a fresh legal heading. If all choices were exhausted, reverse
+  // along an intact street instead of vanishing at the end of the road.
   if(headings.none()) {
+    if(world.map.is_visible(point) && world.map.is_visible(prev) && point!=prev) {
+      const auto from=world.map(point)->getTransportGroup();
+      const auto to=world.map(prev)->getTransportGroup();
+      if((from==GROUP_TRACK || from==GROUP_ROAD) && (to==GROUP_TRACK || to==GROUP_ROAD)) {
+        next=prev; recentPositions.clear(); return;
+      }
+    }
     death_counter = 0;
     return;
   }
@@ -367,6 +374,7 @@ Vehicle::update(unsigned long real_time) {
   //get a new heading
   if(point == next)
     getNewHeadings();
+  if(death_counter<=0) { delete this; return; }
   // check if it is time to make a step
   if(real_time > anim) { //move to dest
     drive();

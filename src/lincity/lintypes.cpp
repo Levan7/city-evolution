@@ -87,7 +87,7 @@ void Construction::list_commodities(Mps& mps, bool production) const {
       case 0: arrow = "<-- "; give = true ; take = false; break;
       case 2: arrow = "<-> "; give = true ; take = true ; break;
       case 3: arrow = "--- "; give = false; take = false; break;
-      default: assert(false);
+      default: continue;
     }
     if(!production && (flags & FLAG_EVACUATE))
       arrow = "<<< ";

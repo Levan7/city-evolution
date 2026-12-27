@@ -24,7 +24,7 @@
 
 #include "tile.hpp"
 
-#include <cassert>                  // for assert
+#include <stdexcept>
 
 #include "lincity/all_buildings.hpp"  // for GROUP_BARE_BUL_COST, GROUP_BARE_C...
 #include "lincity/groups.hpp"         // for GROUP_BARE, GROUP_DESERT, GROUP_TREE
@@ -123,6 +123,5 @@ TileConstructionGroup tree3ConstructionGroup(
 
 //Dont use this one after all maptiles are no constructions
 Construction *TileConstructionGroup::createConstruction(World& world) {
-  assert(false);
-  return nullptr;
+  throw std::logic_error("Terrain cannot be created as a building");
 }

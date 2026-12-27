@@ -35,6 +35,9 @@
 
 #include "NewYear.hpp"
 #include "CityOverview.hpp"
+#include "WaterVisual.hpp"
+#include "RailVisual.hpp"
+#include <array>
 #include "gui/Component.hpp"      // for Component
 #include "gui/Vector2.hpp"        // for Vector2
 #include "lincity/MapPoint.hpp"   // for MapPoint
@@ -167,6 +170,9 @@ private:
     void planAirportFlights();
     void drawAirportFlights(Painter& painter);
     void drawRiverTraffic(Painter& painter);
+    void drawWaterSurface(Painter&, MapPoint);
+    std::array<std::unique_ptr<Texture>,16*WaterVisual::frames> waterTextures;
+    bool waterTextureFailed=false;
     struct RiverBoat {
       std::string sprite;
       std::vector<MapPoint> path;
@@ -179,6 +185,11 @@ private:
     int riverRoutesAt = -1;
     void drawCircuitRaces(Painter& painter);
     void drawTransit(Painter&,int modeFilter=-1,MapPoint tile=MapPoint(-1,-1));
+    struct RailActor { MapPoint from,to; float fraction; RailVisual::Era era; bool returning; int car; unsigned seed; };
+    std::unordered_multimap<int,RailActor> railActorsByTile;
+    void updateRailActors();
+    void drawRailActors(Painter&,MapPoint);
+    int lastWaterFrame=-1;
     int lastTransitFrame=-1;
     void updateStreetActors();
     void drawEmergencyActors(Painter& painter);

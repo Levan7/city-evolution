@@ -1747,6 +1747,8 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
             painter.setFillColor(getMiniMap()->getColorNormal(*getWorld().map(tile)));
             fillDiamond( painter, tilerect );
         }
+        if(mapOverlay == overlayNone && !analysisLayer && cstgrp->group == GROUP_WATER)
+          drawWaterSurface(painter, tile);
         if(mapOverlay != overlayOnly && (cstgrp->group == GROUP_ROAD || cstgrp->group == GROUP_TRACK
           || cstgrp->group == GROUP_ROAD_BRIDGE || cstgrp->group == GROUP_TRACK_BRIDGE))
         {
@@ -1756,6 +1758,7 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
           drawStreetActors(painter,tile);
         }
         if(mapOverlay != overlayOnly && (cstgrp->group==GROUP_ROAD || cstgrp->group==GROUP_ROAD_BRIDGE || cstgrp->group==GROUP_TRACK || cstgrp->group==GROUP_TRACK_BRIDGE || cstgrp->group==GROUP_RAIL || cstgrp->group==GROUP_RAIL_BRIDGE)) drawTransit(painter,0,tile);
+        if(mapOverlay != overlayOnly && (cstgrp->group==GROUP_RAIL || cstgrp->group==GROUP_RAIL_BRIDGE)) drawRailActors(painter,tile);
 
         if(!hideHigh && mapOverlay!=overlayOnly) {
           auto* parent=getWorld().map(upperLeft)->reportingConstruction;
@@ -1780,7 +1783,7 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
           bool motor=TrafficEra::motorVehicle(getWorld().tech_level,MAX_TECH_LEVEL,unsigned(upperLeft.x*131+upperLeft.y*17));
           const char* name=cstgrp->group==GROUP_ORGANIC_FARM?"horse-cart":cstgrp->group==GROUP_WAREHOUSE?(motor?"truck":"horse-cart"):"horse";
           auto texture=texture_manager->load(std::string("images/transit/")+name+".png");
-          auto p=getScreenPoint(lowerRightTile)-Vector2(tileWidth*.2f,tileHeight*.65f);
+          auto p=getScreenPoint(lowerRightTile)-Vector2(tileWidth*.28f,tileHeight*.83f);
           float width=texture->getWidth()*zoom,height=texture->getHeight()*zoom;
           Rect2D detailRect(p.x-width/2,p.y-height,p.x+width/2,p.y);
           int dark=getWorld().evolution.darkness();texture->setLighting(255-dark*110/1000,255-dark*95/1000,255-dark*65/1000);painter.drawStretchTexture(texture,detailRect);texture->setLighting(255,255,255);
@@ -1957,7 +1960,14 @@ void GameView::draw(Painter& painter)
       refreshMap = true;
     visibleTileFrameReady = tileImagesPublished;
     const bool overview = overviewMode();
-    if(!overview) updateStreetActors();
+    if(!overview) {
+      updateStreetActors();
+      updateRailActors();
+      const int waterFrame=WaterVisual::frame(getWorld().evolution.visualTime);
+      if(zoom>=WaterVisual::minimumZoom && waterFrame!=lastWaterFrame) {
+        refreshMap=true; lastWaterFrame=waterFrame;
+      }
+    }
     int frame=getWorld().evolution.visualTime/80;
     if(!overview && !getWorld().transit.routes.empty()&&frame!=lastTransitFrame){refreshMap=true;lastTransitFrame=frame;}
     const auto& sky = getWorld().evolution;

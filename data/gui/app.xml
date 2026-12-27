@@ -60,7 +60,7 @@
         <colsize col="3" fixed="220" />
         <cell row="1" col="1" valign="bottom">
           <Document background="#102333ee">
-            <Paragraph halign="left" color="#e0eff8" name="dateParagraph" height="40" font-size="16">January 0000</Paragraph>
+            <Paragraph halign="left" color="#e0eff8" name="dateParagraph" height="40" font-size="16"></Paragraph>
           </Document>
         </cell>
         <cell row="1" col="2" valign="bottom">
@@ -70,7 +70,7 @@
         </cell>
         <cell row="1" col="3" valign="bottom">
           <Document background="#102333ee">
-            <Paragraph halign="right" color="#e0eff8" name="moneyParagraph" height="40" font-size="16">-123 456789$</Paragraph>
+            <Paragraph halign="right" color="#e0eff8" name="moneyParagraph" height="40" font-size="16"></Paragraph>
           </Document>
         </cell>
       </TableLayout>

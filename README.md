@@ -6,9 +6,16 @@
 
 City Evolution is an open-source city-building simulation developed by **Levan at Biscuit Maker Games**. Grow a small settlement into a modern city where industry, transportation, technology, public services and political decisions are connected.
 
-[**Download Preview 38 Hotfix 3**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
+[**Download Preview 39**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
 
 [![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
+
+## Preview 39 — Living Waters & Railway Eras
+
+- Watch translucent waves wash towards the banks of rivers, lakes and oceans, with gentle surface ripples and expanding rain rings. At maximum zoom-out the cached overview remains lightweight.
+- Build connected railway stations: early services use steam locomotives and coaches, while advancing technology brings later steam, diesel and electric trains. Steam and diesel leave animated exhaust, and historical steam services can survive into the modern era.
+- Horses, carriages, cars and pedestrians choose new connected routes when they reach the end of their trip. New villages start with $100,000; empty worlds retain $200,000.
+- Keep previous saves, soundtracks and the 1% fire station unlock. Expand regression coverage for route reversals, water, rail animation, HUD initialization and audio.
 
 ## Preview 38 Hotfix 3 — Stability & Performance
 
@@ -50,7 +57,7 @@ City Evolution is an open-source city-building simulation developed by **Levan a
 
 ## Game systems
 
-City Evolution is designed around connected, measurable city systems. The following overview covers the cumulative features through Preview 38.
+City Evolution is designed around connected, measurable city systems. The following overview covers the cumulative features through Preview 39.
 
 | Area | Changes |
 | --- | --- |

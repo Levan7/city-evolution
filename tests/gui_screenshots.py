@@ -109,6 +109,16 @@ def main():
                     failures.append(f"{dimensions} config file not created on first run")
                 if not list((user / "data" / "nested").rglob("quicksave.scn.gz")):
                     failures.append(f"{dimensions} save directory not created on first run")
+            # A controlled clear-water fixture differs only in wave phase.
+            with Image.open(output / "shore-early.png") as first, Image.open(
+                output / "shore-late.png"
+            ) as second:
+                x, y = width // 2, height // 2
+                box = (x-190,y-160,x+190,y+160)
+                delta = ImageChops.difference(first.convert("RGB").crop(box),
+                                              second.convert("RGB").crop(box))
+                if sum(delta.convert("L").histogram()[5:]) < 200:
+                    failures.append(f"{dimensions} shoreline animation not visible")
             # Identical camera and weather. The added fireworks must be visible.
             with Image.open(output / "holiday-park.png") as park, Image.open(
                 output / "new-year.png"
@@ -193,6 +203,12 @@ def main():
                                 alternate.convert("RGB").crop(selector)).getbbox()
                         expected.paste(actual.crop(selector), selector)
                         matched = bool(different) and compare(expected, actual)
+                    elif name == "new-world":
+                        # Only the starter-village description changed. Native
+                        # capture verifies its new amount; compare all other UI.
+                        cell = (30, 436, 435, 486) if width == 1280 else (48, 675, 650, 715)
+                        expected.paste(actual.crop(cell), cell)
+                        matched = compare(expected, actual)
                     elif name == "homes-drawer":
                         # Preview 35 adds exactly one card to the previously empty
                         # fifth-row middle cell. Preserve every other pixel region.

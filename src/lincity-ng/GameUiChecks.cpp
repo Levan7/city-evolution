@@ -23,6 +23,7 @@
 
 #include <numeric>
 #include "Game.hpp"
+#include "lincity/world_setup.hpp"
 #include "StartupLog.hpp"
 #include "lincity/modules/civic_buildings.hpp"
 #include "lincity/init_game.hpp"
@@ -680,6 +681,61 @@ void Game::captureUi(const std::filesystem::path& directory) {
   if(manager->hasOpenWindows())
     throw std::runtime_error("Save failure dialog did not close");
   std::cout << "PASS live window lifecycle, advisor navigation and failed quicksave" << std::endl;
+  // Native water and railway fixtures. The two water captures differ
+  // only in wave phase; the policy test also checks every mask and frame.
+  {
+    auto coast=new_barren_city(60);
+    coast->total_money=5000000;
+    coast->tech_level=MAX_TECH_LEVEL;
+    for(int x=22;x<=38;++x)
+      for(int y=30;y<=39;++y)
+        coast->map({x,y})->setTerrain(GROUP_WATER);
+    coast->map.desert_water_frontiers(MapPoint(20,20),MapPoint(41,42));
+    for(int x=22;x<=38;++x) coast->buildConstruction(railConstructionGroup,{x,27});
+    for(int x=22;x<=24;++x) coast->buildConstruction(trackConstructionGroup,{x,25});
+    coast->total_money=WorldSetup::villageStartMoney;
+    setWorld(std::move(coast));
+    if(getParagraph(*gui,"moneyParagraph")->getText().find("100 000")==std::string::npos ||
+       getParagraph(*gui,"dateParagraph")->getText().empty())
+      throw std::runtime_error("Initial HUD not populated from the active city");
+    auto& sky=world->evolution;
+    sky.setHolidaySnow(false); sky.skyMode=1; sky.weatherMode=1;
+    sky.snowCover=0; sky.pedestrians=true;
+    // Force the end of a live visual actor's trip, not merely a route lookup.
+    GameView::StreetActor actor{{23,25},{24,25},{22,25},1.f,false,5,5};
+    actor.route={{24,25}}; actor.routeIndex=1;
+    gameview->streetActors={actor};
+    gameview->trafficRefresh=5000; gameview->lastAtmosphereTime=0; sky.visualTime=50;
+    gameview->updateStreetActors();
+    if(gameview->streetActors.size()!=1 || gameview->streetActors.front().point!=MapPoint(24,25) ||
+       gameview->streetActors.front().next!=MapPoint(23,25))
+      throw std::runtime_error("Visible street actor disappeared at a dead end");
+    sky.pedestrians=false; gameview->streetActors.clear(); gameview->streetActorsByTile.clear();
+    gameview->festive=false;
+    gameview->chooseLayer(0); gameview->mapOverlay=GameView::overlayNone;
+    gameview->resetZoom(); gameview->show({30,30});
+    auto capture=[&](const char* name,int time) {
+      sky.visualTime=time; gameview->setMapDirty(); gui->draw(*painter);
+      saveUiScreenshot(directory / name);
+    };
+    capture("shore-early.png",375);
+    capture("shore-late.png",1125);
+    if(gameview->waterTextureFailed || std::none_of(gameview->waterTextures.begin(),
+       gameview->waterTextures.end(),[](const auto& tex){return bool(tex);}))
+      throw std::runtime_error("Native water textures were not drawn");
+    TransitRoute rail; rail.mode=TransitSystem::RAIL;
+    for(int x=22;x<=38;++x) rail.path.emplace_back(x,27);
+    world->transit.routes.push_back(rail);
+    world->tech_level=MAX_TECH_LEVEL/10;
+    gameview->show({30,27});
+    capture("rail-steam.png",3000);
+    if(gameview->railActorsByTile.size()<3)
+      throw std::runtime_error("Native steam train consist was not generated");
+    world->tech_level=MAX_TECH_LEVEL;
+    capture("rail-modern.png",3000);
+    if(gameview->railActorsByTile.size()<3)
+      throw std::runtime_error("Native modern train consist was not generated");
+  }
   // Real renderer regression: large maps at maximum zoom-out must use a
   // single cached overview. Panning and atmospheric frames do not rerasterize
   // it, while a map edit and switching cities invalidate it.

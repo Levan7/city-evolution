@@ -1,5 +1,13 @@
 # Changelog
 
+## City Evolution — Preview 39
+
+- Animate rivers, lakes and oceans with soft rolling shore foam, moving ripples and rain rings. Water remains still in the cached distant overview to protect large-map performance.
+- Active surface rail routes show early steam locomotives, later steam, diesel and electric trains with coaches. Steam and diesel exhaust rise and disperse; a small number of high-technology routes retain historical steam trains.
+- Street actors replan at dead ends and after road edits instead of vanishing at ordinary route endings. Keep decorative animals closer to the ground of their building lots.
+- Starter villages receive $100,000 in cash; empty maps retain $200,000. Existing saves and premade scenarios retain their finances. Initialize the date and treasury from the active city before its first frame.
+- Replace the six remaining engine assert(false) fallbacks with explicit handling. Add wave, train, street turnaround, starting-budget and native screenshot checks, and extend CI sanitizers to the game audio test.
+
 ## City Evolution — Preview 38
 
 ### Hotfix 3

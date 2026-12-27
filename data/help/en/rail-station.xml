@@ -4,4 +4,5 @@
   <img src="images/tiles/lower-revamp-rail-station.png" width="220" height="118" />
   <Paragraph style="hp">Build homes near this stop and jobs near another stop on the same connected network. Buses use roads, railway stations use rails; underground and elevated stations use their matching track layer. Staff and supplies are required. Open Transport report for ridership and operating costs.</Paragraph>
   <p style="hp">Railway stations and tracks unlock together at 4% technology. The walking catchment extends 30 tiles from each edge. Tracks connect on any side. A railway station can serve underground or elevated lines that touch it or run beneath or above it. Stations require workers and electricity.</p>
+  <p style="hp">On active surface railway routes, early locomotives use steam power and pull coaches. At 20% technology larger steam engines appear; at 40% diesel services become common, and at 65% electric services join the fleet. Some historical locomotives remain visible. These appearances do not change station staffing, fares or supply requirements.</p>
 </Document>

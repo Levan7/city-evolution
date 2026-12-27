@@ -11,11 +11,11 @@
   "data/gui/credits.xml": "2cdf6e652c5899eff12a82ae4d1e1926d7a34bea0fd4bc6ded119523d4343279",
   "data/gui/pbar2nd.xml": "f8526c75dd0755ba923c5e174d0fac3211eedc9ba3d7c8f192b9c28b713001e0",
   "data/gui/pbar.xml": "e9ab45949bf7401503f4181c29bc7b2fd746dd286fe6073b29932ee4214b9e58",
-  "data/gui/app.xml": "ffd7200b9603774e6ae83c964819744db2c7b297f6c6cca4146e7462e174ac77",
+  "data/gui/app.xml": "9090b778a35a394bfaefce4652f2a62bfc5b0dfce8f7ede1c4f27857ca8a1806",
   "data/gui/helpwindow.xml": "bc4ab0445e8e0735b1f0b95a3f18aaa378cb3a7475f3a22c5fa2741d4e9f583b",
   "data/gui/mps.xml": "8e5ab82339018572c4b524f40f4aff315503f33774fe07d6f9b1d194d4b62264",
   "data/gui/minimapswitchbuttons.xml": "dda82a6000a5f9b00d267ec849de0d581428702cabbb57389989ef9b7f69db1e",
-  "data/gui/mainmenu.xml": "2a5fba285d7ee2dfb1f73d24af28e65e3ceb0984b0f5c2b23b5e88096f163708",
+  "data/gui/mainmenu.xml": "592d89bab71c737d05b5a1c1668580f2928129ff464d29657d3c545e4b1e6e1c",
   "data/images/gui/mapview/minimap_bg.png": "f9f302cd87d4d919c91170696619f6a8a92f2f0a808098a9249675bf78193d13",
   "data/images/evolution/city-menu.png": "3766636cc16a8ffb29dc1389dd1605df35dffb3c6c11c4d629bebb67188ed1cb"
 }

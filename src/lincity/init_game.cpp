@@ -354,9 +354,13 @@ create_new_city(city_settings *city, int mapSize, int old_setup_ground,
   setup_land(world.map, global_aridity, city && city->without_trees);
   ore_reserve_setup(world.map);
 
-  if(city->with_village)
+  if(city->with_village) {
     random_start(world, city->without_trees);
-  else
+    // Starter structures are supplied in kind; a cash reserve makes it
+    // possible to expand immediately. No-site fallback stays an empty world.
+    world.total_money = world.map.constructions.empty()
+      ? WorldSetup::emptyStartMoney : WorldSetup::villageStartMoney;
+  } else
     world.total_money = WorldSetup::emptyStartMoney;
 
   generateMineralDeposits(world);

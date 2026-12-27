@@ -225,6 +225,9 @@ Game::setWorld(std::unique_ptr<World>&& world) {
   getButtonPanel().updateTech();
   getMpsMap().query(nullptr);
   gameview->show(this->world->map.recentPoint);
+  this->world->setUpdated(World::Updatable::MONEY);
+  updateDate();
+  updateMoney();
   getSound()->setTechLevel(this->world->tech_level);
 
   announcedBuildings.clear();

@@ -14,6 +14,7 @@ inline constexpr std::array<SizePreset, 6> sizes{{
   {200, "Large"}, {300, "Huge"}, {400, "Vast"}
 }};
 inline constexpr int emptyStartMoney = 200000;
+inline constexpr int villageStartMoney = 100000;
 inline int nextSize(int current, bool larger) {
   if(larger) {
     for(const auto& size : sizes) if(size.side > current) return size.side;

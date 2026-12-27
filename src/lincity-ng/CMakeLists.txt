@@ -18,6 +18,8 @@ add_executable(lincity-ng
   GameViewEffects.cpp
   GameView.hpp
   CityOverview.hpp
+  WaterVisual.hpp
+  RailVisual.hpp
   NewYear.hpp
   HelpWindow.cpp
   HelpWindow.hpp

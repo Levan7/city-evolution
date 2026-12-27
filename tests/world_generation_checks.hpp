@@ -59,6 +59,7 @@ inline int verifyWorldGeneration(const std::filesystem::path& scratch, bool init
     village.with_village = true;
     auto town = new_city(&village, 100);
     require(!town->map.constructions.empty(), "village option did not create a village");
+    require(town->total_money == WorldSetup::villageStartMoney, "starter-village reserve missing");
     std::cout << "PASS starter-village regression\nPASS all " << worlds + 1 << " generated-world checks\n";
     return 0;
   } catch(const std::exception& error) {
