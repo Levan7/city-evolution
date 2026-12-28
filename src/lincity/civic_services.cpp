@@ -35,7 +35,7 @@ int CivicServices::cost(int service, int base, int day, int seed) const {
 int CivicServices::illAt(int id)const{auto i=sick.find(id);return i==sick.end()?0:i->second;}
 bool CivicServices::burningAt(int id)const{for(auto& c:incidents)if(c.kind==FIRE_CALL&&c.target==id&&c.severity>0)return true;return false;}
 bool CivicServices::fireResponseAt(int id)const{for(auto& u:units)if(!u.returning&&u.kind==FIRE_CALL&&u.step+1>=int(u.path.size()))for(auto& c:incidents)if(c.id==u.call&&c.target==id)return true;return false;}
-bool CivicServices::beginFire(World& w,Construction& c){int id=idOf(w,c.point);if(forceBurn==id||c.constructionGroup->group==GROUP_FIRE)return false;if(burningAt(id))return true;if(isCivicLandmarkGroup(c.constructionGroup->group)&&static_cast<CivicLandmark&>(c).ruined)return false;bool added=addIncident(FIRE_CALL,id,60);if(added)w.evolution.headline("Fire reported: crews are responding.");return added;}
+bool CivicServices::beginFire(World& w,Construction& c){int id=idOf(w,c.point);if(forceBurn==id||c.constructionGroup->group==GROUP_FIRE)return false;if(burningAt(id))return true;if(isCivicLandmarkGroup(c.constructionGroup->group)&&static_cast<CivicLandmark&>(c).ruined)return false;bool added=addIncident(FIRE_CALL,id,60);if(added)w.evolution.headline("Fire reported: emergency crews needed.");return added;}
 bool CivicServices::addIncident(int kind,int target,int severity){
  for(auto& c:incidents)if(c.kind==kind&&c.target==target)return true;
  if(incidents.size()>=64){if(kind!=FIRE_CALL&&kind!=ZOMBIE_CALL)return false;auto it=std::find_if(incidents.begin(),incidents.end(),[](auto& c){return c.kind==MEDICAL_CALL||c.kind==CRIME_CALL;});if(it==incidents.end())return false;incidents.erase(it);}
@@ -365,6 +365,12 @@ std::string CivicServices::financialAdvice(const World& w) const {
  return result;
 }
 
+bool CivicServices::policeAvailable(const World& w) const {
+ // Existing stations from older saves still count as available even if
+ // technology has since fallen below the new construction threshold.
+ return w.tech_level >= policeGroup.tech || w.stats.groupCount[GROUP_POLICE] > 0;
+}
+
 int CivicServices::policeProtection(const World& w,MapPoint target) const {
  if(budget[POLICE]<=0) return 0;
  const int targetId=idOf(w,target);
@@ -454,8 +460,15 @@ void CivicServices::lawAndFinance(World& w,int population,int unemployed,int cou
    w.evolution.headline("Banking stress: lending defaults reached "+std::to_string(defaultRate)+
      "% annualized. High interest and hardship are reducing household wellbeing.");
  }
+ // Start the grace period only after the police tool is available.
+ // Keep any actual historical loss/ledger intact, but pause new scandals
+ // and outstanding notifications while there is no way to build police.
+ if(!policeAvailable(w)) {
+  corruptionMonths=0;
+  return;
+ }
  // Three consecutive months below the minimum funding threshold, or
- // without police, can trigger a municipal corruption scandal.
+ // without staffed police, can trigger a municipal corruption scandal.
  if(population>=100&&(budget[POLICE]<40||stations==0)) {
   corruptionMonths=std::min(24,corruptionMonths+1);
   if(corruptionMonths>=3 && w.total_money>1000 && missingFunds<1000000 && random()%100<35) {

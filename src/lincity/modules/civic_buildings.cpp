@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "civic_buildings.hpp"
+#include "firestation.hpp"
 #include "lincity/world.hpp"
 #include "lincity-ng/Mps.hpp"
 #include <algorithm>
@@ -9,7 +10,7 @@
 #include <libxml/xmlwriter.h>
 CivicBuildingGroup policeGroup("Police station",63,2,8000),glassOfficeGroup("Cyan glass offices",67,3,85000),bronzeOfficeGroup("Charcoal / bronze offices",68,3,85000),decoOfficeGroup("Art Deco offices",69,3,85000);
 ResidenceConstructionGroup ivoryTowerGroup("Ivory / blue apartments","Ivory / blue apartments",true,64,3,cyan(24),0,1000,50,60000,MAX_TECH_LEVEL*60/100,0),brickTowerGroup("Red brick apartments","Red brick apartments",true,65,3,cyan(24),0,1000,50,60000,MAX_TECH_LEVEL*60/100,0),sandTowerGroup("Sand / green apartments","Sand / green apartments",true,66,3,cyan(24),0,1000,50,60000,MAX_TECH_LEVEL*60/100,0);
-CivicBuildingGroup::CivicBuildingGroup(const std::string& name,int group,int size,int cost):ConstructionGroup(name,name,true,group,size,blue(24),0,1000,50,cost,group==63?0:MAX_TECH_LEVEL*60/100,0){
+CivicBuildingGroup::CivicBuildingGroup(const std::string& name,int group,int size,int cost):ConstructionGroup(name,name,true,group,size,blue(24),0,1000,50,cost,group==GROUP_POLICE?MAX_TECH_LEVEL/200:MAX_TECH_LEVEL*60/100,0){
  commodityRuleCount[STUFF_LABOR]={2000,true,false};commodityRuleCount[STUFF_GOODS]={4000,group==63,group!=63};commodityRuleCount[STUFF_WASTE]={1000,false,true};
  if(group!=63){commodityRuleCount[STUFF_LOVOLT]={2000,true,false};commodityRuleCount[STUFF_WATER]={2000,true,false};}
 }
@@ -81,7 +82,11 @@ void CivicLandmark::update() {
   }
   // A rescued landmark retains its original architecture. Only a
   // destructive unrest fire permits modernization on reconstruction.
-  if(!world.civic.burningAt(point.y*world.map.len()+point.x)) unrestFire=false;
+  // Never roll a new protest against a burning landmark. In particular,
+  // an ordinary fire must not be relabelled as unrest during a later month.
+  if(world.civic.burningAt(point.y*world.map.len()+point.x)) return;
+  unrestFire=false;
+  unrestRisk=0;
   if(world.total_time%NUMOF_DAYS_IN_MONTH != 0 || protesting() ||
      world.stats.population.housed_m.stat<=0) return;
   const int approval=world.evolution.approval;
@@ -90,6 +95,9 @@ void CivicLandmark::update() {
   if(world.civic.random()%100 >= chance) return;
   protestUntil=world.total_time+20+static_cast<int>(world.civic.random()%21);
   world.evolution.headline("Citizens are demonstrating at "+constructionGroup->name+". Query it to read their demands.");
+  // Peaceful demonstrations remain possible from the start; deliberate
+  // ignition is introduced only when the player can unlock fire stations.
+  if(world.tech_level < fireStationConstructionGroup.tech) return;
   const int protection=world.civic.policeProtection(world,point);
   unrestRisk=CivicServices::protestFireRisk(approval,protection);
   if(world.civic.random()%100 < unsigned(unrestRisk)) {
@@ -136,6 +144,8 @@ void CivicLandmark::report(Mps& m,bool) const {
   else if(ruined) m.add_sd("Rebuilding: days left",rebuildDays?rebuildDays:30);
   else m.add_s(protesting()?"Public demonstration":"Public square is quiet");
   m.add_sd("Police protection %",world.civic.policeProtection(world,point));
+  if(world.tech_level < fireStationConstructionGroup.tech && !burning && !ruined)
+    m.add_s("Unrest fires unlock at 1% tech");
   m.add_s("Citizens' priorities:");
   const auto advice=world.evolution.advise(world);
   if(advice.empty()) m.add_s("Maintain city services");

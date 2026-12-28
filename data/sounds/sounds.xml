@@ -452,4 +452,83 @@ used for high traffic, the second half as low traffic
       <resourceID name="CityPark" />
       <sound file="ParklandPlane1.wav" />
     </group>
+    <!-- Inspection ambience for the expanded building catalogue. -->
+    <group>
+      <resourceID name="GothicHome" />
+      <resourceID name="Dacha" />
+      <sound file="ResidentialLowLow1.wav" />
+    </group>
+    <group>
+      <resourceID name="Villa" />
+      <resourceID name="LuxuryHome" />
+      <sound file="ResidentialMed1.wav" />
+    </group>
+    <group>
+      <resourceID name="ResidentialTower" />
+      <sound file="ResidentialHigh1.wav" />
+    </group>
+    <group>
+      <resourceID name="GothicCityHall" />
+      <resourceID name="ModernCityHall" />
+      <resourceID name="ModernParliament" />
+      <resourceID name="Courthouse" />
+      <resourceID name="MunicipalBank" />
+      <resourceID name="CityHotel" />
+      <resourceID name="ConventionCenter" />
+      <resourceID name="CityMuseum" />
+      <sound file="MarketMed1.wav" />
+    </group>
+    <group>
+      <resourceID name="AmusementPark" />
+      <resourceID name="Cinema" />
+      <sound file="SportsCroud1.wav" />
+    </group>
+    <group>
+      <resourceID name="Waterwell" />
+      <resourceID name="FishingStation" />
+      <sound file="Water1.wav" />
+    </group>
+    <group>
+      <resourceID name="Desert" />
+      <resourceID name="WoodFarm" />
+      <resourceID name="CityVineyard" />
+      <sound file="Green1.wav" />
+    </group>
+    <group>
+      <resourceID name="DeliveryHub" />
+      <resourceID name="OilWell" />
+      <sound file="TruckEngine.wav" />
+    </group>
+    <group>
+      <resourceID name="LumberSawmill" />
+      <resourceID name="CityWinery" />
+      <resourceID name="SparklingCellar" />
+      <resourceID name="CityDistillery" />
+      <resourceID name="JewelryShop" />
+      <sound file="IndustryLight1.wav" />
+    </group>
+    <group>
+      <resourceID name="UtilitySolarFarm" />
+      <resourceID name="GridBattery" />
+      <resourceID name="WasteEnergy" />
+      <resourceID name="EVCharging" />
+      <resourceID name="DataCenter" />
+      <sound file="ElectricityNoise.wav" />
+    </group>
+    <group>
+      <resourceID name="RegionalHospital" />
+      <sound file="Health1.wav" />
+    </group>
+    <group>
+      <resourceID name="UniversityCampus" />
+      <sound file="University1.wav" />
+    </group>
+    <group>
+      <resourceID name="GoldMine" />
+      <sound file="CoalMine1.wav" />
+    </group>
+    <group>
+      <resourceID name="OilRefinery" />
+      <sound file="IndustryHigh1.wav" />
+    </group>
 </resources>

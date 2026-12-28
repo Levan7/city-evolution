@@ -833,8 +833,10 @@ void Game::showPublicServices() {
 
     getParagraph(*w,"LawLine")->setText("Crime reports: "+std::to_string(civic.crimeReports)+
       " | thefts solved: "+std::to_string(civic.theftsSolved)+" | justice coverage: "+std::to_string(civic.justiceCoverage)+"%");
-    getParagraph(*w,"CorruptionLine")->setText("Missing public funds: "+dollars(civic.missingFunds)+
-      " | recovered this year: "+dollars(-1LL*world->stats.income.recovered_funds.acc));
+    getParagraph(*w,"CorruptionLine")->setText(civic.policeAvailable(*world)
+      ? "Missing public funds: "+dollars(civic.missingFunds)+
+        " | recovered this year: "+dollars(-1LL*world->stats.income.recovered_funds.acc)
+      : "Corruption investigations unlock with police at 0.5% technology.");
     getParagraph(*w,"BankRateLine")->setText("Annual lending interest: "+std::to_string(civic.bankRate)+"%");
     getParagraph(*w,"BankResultLine")->setText("Banks: "+std::to_string(counts[GROUP_BANK])+
       " | annualized default risk: "+std::to_string(civic.defaultRate)+"% | last monthly net: "+dollars(civic.lastBankNet));

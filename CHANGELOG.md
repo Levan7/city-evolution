@@ -2,6 +2,15 @@
 
 ## City Evolution — Preview 39
 
+### Hotfix 1
+
+- Give every inspected map object an audible acknowledgement. Reuse appropriate existing effects for civic buildings, new housing, industries and utilities; fall back to a quieter inspection click for otherwise silent objects. Keep music, sound-effect levels and placement sounds unchanged.
+- Police stations unlock at 0.5% technology; corruption losses, grace-period counting and related warnings begin only when police are available. Existing police and outstanding treasury losses are preserved in older saves.
+- Peaceful civic demonstrations can happen from the start, but unrest fires require the 1% fire-station unlock. Once unlocked, a hall or parliament without a responding crew can still burn down and rebuild. Ordinary fires and existing incidents remain active, and ordinary fires cannot be reclassified as unrest during a later protest.
+- Add native inspection-sound coverage and deterministic civic escalation and corruption threshold regression checks.
+
+### Living Waters & Railway Eras
+
 - Animate rivers, lakes and oceans with soft rolling shore foam, moving ripples and rain rings. Water remains still in the cached distant overview to protect large-map performance.
 - Active surface rail routes show early steam locomotives, later steam, diesel and electric trains with coaches. Steam and diesel exhaust rise and disperse; a small number of high-technology routes retain historical steam trains.
 - Street actors replan at dead ends and after road edits instead of vanishing at ordinary route endings. Keep decorative animals closer to the ground of their building lots.

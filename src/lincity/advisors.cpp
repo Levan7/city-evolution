@@ -156,10 +156,12 @@ std::array<AdvisorReport,DEPARTMENTS> CityEvolution::advisorReports(World& w) co
   auto& safety=result[SAFETY];
   safety.summary="Crime index "+to_string(civic.crime)+". Police funding "+to_string(civic.budget[CivicServices::POLICE])+
     "%, justice coverage "+to_string(civic.justiceCoverage)+"%. "+to_string(civic.theftsSolved)+" thefts resolved.";
-  safety.guidance="Provide staffed police near homes and landmarks, clear road access for fire crews and enough supplies for courts.";
-  if(civic.missingFunds) issue(SAFETY,2,"Corruption","$"+to_string(civic.missingFunds)+
+  safety.guidance=civic.policeAvailable(w)
+    ? "Provide staffed police near homes and landmarks, clear road access for fire crews and enough supplies for courts."
+    : "Police unlock at 0.5% technology. Prepare roads and invest in education.";
+  if(civic.policeAvailable(w) && civic.missingFunds) issue(SAFETY,2,"Corruption","$"+to_string(civic.missingFunds)+
     " outstanding. Fund police to at least 60% and supply officers. Court coverage speeds recovery.");
-  if(civic.crime>30 || (population>=100 && civic.budget[CivicServices::POLICE]<40))
+  if(civic.policeAvailable(w) && (civic.crime>30 || (population>=100 && civic.budget[CivicServices::POLICE]<40)))
     issue(SAFETY,1,"Public order","Inspect local patrol access and check the police budget against corruption risk.");
   for(const auto& u:civic.units) ambulances+=u.kind==CivicServices::MEDICAL_CALL;
   for(const auto& c:civic.incidents) calls+=c.kind==CivicServices::MEDICAL_CALL && c.severity>0;
@@ -311,7 +313,12 @@ std::array<AdvisorReport,DEPARTMENTS> CityEvolution::advisorReports(World& w) co
       "Check the pollution map again after the next factory starts work.",
       "Give waste a route out of the neighbourhood before we invite more industry in.");
 
-  if(civic.missingFunds)
+  if(!civic.policeAvailable(w))
+    write(safety,"Building the foundations of public safety",
+      "Our first police stations become available at 0.5% technology. Until then, municipal corruption scandals are not part of the city's challenges.",
+      "Invest in education and reliable supplies to unlock police services.",
+      "Keep the settlement connected so future crews can reach residents.");
+  else if(civic.missingFunds)
     write(safety,"Money missing from City Hall",
       "Steward, $"+to_string(civic.missingFunds)+" is still unaccounted for. Every month this drags on gives people another reason to doubt us.",
       "Keep police funding at 60% or more and check that officers have supplies. The courts can help us recover the money.",

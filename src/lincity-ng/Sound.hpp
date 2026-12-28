@@ -101,6 +101,7 @@ private:
     std::atomic<bool> stopEffects{false}, effectsReady{false};
     bool effectsPublished = false;
     bool placementPending = false;
+    bool inspectionPending = false;
     struct LoadedEffect {
       std::string name;
       std::vector<std::string> groups;

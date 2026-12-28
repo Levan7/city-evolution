@@ -714,7 +714,7 @@ Game::run() {
                                 "reduce pollution to prevent another outbreak.")
                 .buttonSet(DialogBuilder::ButtonSet::OK).build();
             }
-            if(world->civic.corruptionNoticePending && !blockingDialogIsOpen && !windowmanager->hasOpenWindows()) {
+            if(world->civic.corruptionNoticePending && world->civic.policeAvailable(*world) && !blockingDialogIsOpen && !windowmanager->hasOpenWindows()) {
               world->civic.corruptionNoticePending=false;
               DialogBuilder().titleText("Corruption scandal")
                 .messageAddText("$"+std::to_string(world->civic.missingFunds)+" in public funds are missing. Restore police funding to at least 60%, supply nearby stations and establish courts to support investigations.")

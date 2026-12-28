@@ -21,6 +21,7 @@ struct CivicServices {
  int crimeReports=0, theftsSolved=0, corruptionMonths=0, missingFunds=0;
  int lastBankNet=0;
  bool corruptionNoticePending=false;
+ bool policeAvailable(const World&) const;
  int policeProtection(const World&,MapPoint) const;
  static int protestFireRisk(int approval,int protection);
  std::string neighborhood(const World&,int target) const;

@@ -285,6 +285,13 @@ void Game::captureUi(const std::filesystem::path& directory) {
   buttonpanel->updateTech();
   if(getCheckButton(*gui, "BPMFireButton")->isEnabled())
     throw std::runtime_error("Fire station available before its technology unlock");
+  if(getCheckButton(*gui, "BPMPoliceButton")->isEnabled())
+    throw std::runtime_error("Police station available before its technology unlock");
+  world->tech_level = policeGroup.tech;
+  buttonpanel->updateTech();
+  if(!getCheckButton(*gui, "BPMPoliceButton")->isEnabled())
+    throw std::runtime_error("Police station unavailable at 0.5 percent technology");
+  announcedBuildings.insert(GROUP_POLICE);
   world->tech_level = fireStationConstructionGroup.tech;
   buttonpanel->updateTech();
   if(!getCheckButton(*gui, "BPMFireButton")->isEnabled())

@@ -79,7 +79,7 @@ void CityEvolution::proposePlan(World& w, int forced) {
   if(!focus && c.occupied>0) {
     const auto accounts=w.civic.monthlyFiscal(w);
     if(w.total_money<0 && accounts.revenue<accounts.operating) focus=FOCUS_RECOVERY;
-    else if(w.civic.missingFunds || w.civic.crime>=55) focus=FOCUS_SAFETY;
+    else if(w.civic.policeAvailable(w) && (w.civic.missingFunds || w.civic.crime>=55)) focus=FOCUS_SAFETY;
     else if(c.dark*2>=c.occupied && !c.groups[GROUP_WINDMILL]) focus=FOCUS_SUPPLY;
     else if(c.exposed*3>=c.occupied && !c.groups[GROUP_RECYCLE]) focus=FOCUS_GREEN;
     else if(c.full*4>=3*c.occupied && w.people_pool>0) focus=FOCUS_HOUSING;

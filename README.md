@@ -6,9 +6,15 @@
 
 City Evolution is an open-source city-building simulation developed by **Levan at Biscuit Maker Games**. Grow a small settlement into a modern city where industry, transportation, technology, public services and political decisions are connected.
 
-[**Download Preview 39**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
+[**Download Preview 39 Hotfix 1**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
 
 [![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
+
+## Preview 39 Hotfix 1 — Civic Balance & Inspection Audio
+
+- Inspect any building or map object with audible feedback, including the Gothic and modern City Hall, Parliament, housing and newer industries. Existing music and effects balance stays unchanged.
+- Police unlock at **0.5% technology**. Corruption has a three-month grace period once police are available, rather than penalizing a village before it can build a station.
+- Demonstrations may be peaceful even in an early settlement. Unrest fires become possible at **1% technology**, when firefighters unlock. Unanswered fires still destroy and eventually rebuild the civic landmark; ordinary fires preserve its architecture.
 
 ## Preview 39 — Living Waters & Railway Eras
 
@@ -57,7 +63,7 @@ City Evolution is an open-source city-building simulation developed by **Levan a
 
 ## Game systems
 
-City Evolution is designed around connected, measurable city systems. The following overview covers the cumulative features through Preview 39.
+City Evolution is designed around connected, measurable city systems. The following overview covers the cumulative features through Preview 39 Hotfix 1.
 
 | Area | Changes |
 | --- | --- |

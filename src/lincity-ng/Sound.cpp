@@ -328,25 +328,45 @@ void Sound::playPlacementSound() {
 
 void
 Sound::playSound(const MapTile& tile) {
+  if(!audioOpen || !getConfig()->soundEnabled.get()) return;
   publishEffects();
+  if(!effectsPublished) {
+    // A tile may disappear before loading completes. Queue only a neutral
+    // acknowledgement, never a pointer into the current city.
+    inspectionPending = true;
+    return;
+  }
+  inspectionPending = false;
   if(tile.reportingConstruction &&
      tile.reportingConstruction->constructionGroup->group == GROUP_CHURCH) {
     const auto tick = SDL_GetTicks();
-    if(lastBell == 0 || tick - lastBell >= 1800) {
+    if((lastBell == 0 || tick - lastBell >= 1800) && waves.count("ChurchBell")) {
       playSound("ChurchBell");
       lastBell = tick;
+    } else {
+      // A second inspection still acknowledges the click, without ringing
+      // the bell repeatedly.
+      playSound("Click", .65f);
     }
     return;
   }
-  ResourceGroup* resourceGroup;
-  if(tile.reportingConstruction)
-    resourceGroup = tile.reportingConstruction->soundGroup;
-  else
-    resourceGroup = tile.getTileResourceGroup();
-  if(!resourceGroup) return;
-  int count = resourceGroup->chunks.size();
-  if(count)
-    playASound(resourceGroup->chunks[rand() % count]);
+  ResourceGroup* resourceGroup = tile.reportingConstruction
+    ? tile.reportingConstruction->soundGroup : tile.getTileResourceGroup();
+  if(resourceGroup && !resourceGroup->chunks.empty()) {
+    playASound(resourceGroup->chunks[rand() % resourceGroup->chunks.size()]);
+    return;
+  }
+  // Animated/alternate sprites may not have their own samples. Prefer the
+  // construction's base sound before resorting to the shared inspection cue.
+  if(tile.reportingConstruction) {
+    const auto base = ResourceGroup::resMap.find(tile.reportingConstruction->constructionGroup->resourceID);
+    if(base != ResourceGroup::resMap.end() && base->second && !base->second->chunks.empty()) {
+      const auto& chunks = base->second->chunks;
+      playASound(chunks[rand() % chunks.size()]);
+      return;
+    }
+  }
+  playSound("Click", .65f);
 }
 
 void Sound::setRainAmbience(float intensity) {
@@ -418,6 +438,10 @@ void Sound::update() {
   if(placementPending && effectsPublished) {
     placementPending = false;
     playPlacementSound();
+  }
+  if(inspectionPending && effectsPublished) {
+    inspectionPending = false;
+    playSound("Click", .65f);
   }
   if(musicAdvanceRequested.exchange(false)&&audioOpen&&getConfig()->musicEnabled.get())changeTrack(NEXT_OR_FIRST_TRACK);
 }

@@ -135,7 +135,7 @@ public:
 
 
   ConstructionGroup *constructionGroup;
-  ResourceGroup *soundGroup;
+  ResourceGroup *soundGroup = nullptr;
 
   MapPoint point;
   bool missingElectricity() const;

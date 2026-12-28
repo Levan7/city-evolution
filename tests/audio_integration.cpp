@@ -4,6 +4,8 @@
 #include "lincity-ng/Sound.hpp"
 #include "lincity/modules/all_modules.hpp"
 #include "lincity/resources.hpp"
+#include "lincity/init_game.hpp"
+#include "lincity/world.hpp"
 
 #include <SDL3/SDL.h>
 #include <cmath>
@@ -28,6 +30,34 @@ struct SoundMixChecks {
       throw std::runtime_error("Global placement sound missing");
     sound.playPlacementSound();
     effect(sound,volume);
+  }
+  static void inspection(Sound& sound, const MapTile& tile, MIX_Audio* expected, int volume, float emphasis) {
+    MIX_StopTrack(sound.soundTrack,0);
+    MIX_SetTrackAudio(sound.soundTrack,nullptr);
+    sound.playSound(tile);
+    if(!expected || MIX_GetTrackAudio(sound.soundTrack)!=expected)
+      throw std::runtime_error("Inspection did not select the correct audio sample");
+    effect(sound,volume,emphasis);
+  }
+  static void inspections(Sound& sound, int volume) {
+    auto world=new_barren_city(50);
+    world->total_money=1000000;
+    world->buildConstruction(cityHallGroup,{20,20});
+    const auto* hall=world->map({20,20});
+    auto* building=hall->reportingConstruction;
+    const auto fallback=sound.waves.find("Click");
+    if(fallback==sound.waves.end()) throw std::runtime_error("Missing generic inspection cue");
+    // The fixture has no City Hall sample: exercise the actual query path
+    // on both the root and a child tile, including an absent sound group.
+    inspection(sound,*hall,fallback->second,volume,.65f);
+    inspection(sound,*world->map({21,21}),fallback->second,volume,.65f);
+    auto* original=building->soundGroup;
+    building->soundGroup=nullptr;
+    inspection(sound,*hall,fallback->second,volume,.65f);
+    // Explicitly assigned samples must still take precedence over fallback.
+    building->soundGroup=ResourceGroup::resMap.at("Green");
+    inspection(sound,*hall,building->soundGroup->chunks.front(),volume,1.f);
+    building->soundGroup=original;
   }
   static void rain(Sound& sound, int volume, float intensity) {
     checkTrack(sound.rainTrack,AudioMix::rainGain(volume,intensity),"Rain gain was not applied");
@@ -108,6 +138,7 @@ int main(int argc, char** argv) {
         sound.setSoundVolume(80);
         SoundMixChecks::effect(sound,80,.35f);
         SoundMixChecks::placement(sound,80);
+        SoundMixChecks::inspections(sound,80);
         sound.playASound(green->chunks.front());
         SoundMixChecks::effect(sound,80);
         sound.changeTrack(NEXT_OR_FIRST_TRACK);
