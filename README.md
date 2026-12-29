@@ -6,9 +6,16 @@
 
 City Evolution is an open-source city-building simulation developed by **Levan at Biscuit Maker Games**. Grow a small settlement into a modern city where industry, transportation, technology, public services and political decisions are connected.
 
-[**Download Preview 39 Hotfix 1**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
+[**Download Preview 40**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
 
 [![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
+
+## Preview 40 — Four Seasons & Tourism
+
+- Follow advisor, property and newspaper links to a marked building footprint and its inspection report.
+- Build a ski resort, golf course or concert hall in Civic. Staffed, supplied sites attract hotel guests and earn service revenue. Skiing peaks in winter and golf in summer on the simulation calendar.
+- City Outlook starts in spring. The first four seasons last one hour of play each, then two hours each. Save your progress, select a fixed season or preview the cycle in Quick mode. Holiday snow takes priority from November 15 through January 15.
+- Lower fresh sound effects settings by about 5%. Existing preferences and music stay unchanged.
 
 ## Preview 39 Hotfix 1 — Civic Balance & Inspection Audio
 
@@ -63,7 +70,7 @@ City Evolution is an open-source city-building simulation developed by **Levan a
 
 ## Game systems
 
-City Evolution is designed around connected, measurable city systems. The following overview covers the cumulative features through Preview 39 Hotfix 1.
+City Evolution is designed around connected, measurable city systems. The following overview covers the cumulative features through Preview 40.
 
 | Area | Changes |
 | --- | --- |

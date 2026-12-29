@@ -388,6 +388,8 @@ World::load(const std::filesystem::path& filename) {
   e.weatherDuration = std::clamp(e.weatherDuration,24000,CityEvolution::maxWeatherDuration);
   e.snowCover = std::clamp(e.snowCover,0,12000);
   e.weatherSeason = std::clamp(e.weatherSeason,-1,3);
+  e.seasonClock = std::clamp(e.seasonClock,0,12*CityEvolution::hourMs-1);
+  e.seasonChoice = std::clamp(e.seasonChoice,-1,3);
   e.quickSeasonClock = std::clamp(e.quickSeasonClock,0,479999);
   e.skyElapsed = std::clamp(e.skyElapsed,0,e.skyDuration-1);
   e.weatherElapsed = std::clamp(e.weatherElapsed,0,e.weatherDuration-1);
@@ -445,6 +447,8 @@ static void saveGlobals(xmlTextWriterPtr xmlWriter, const World& world) {
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_snowCover", f(static_cast<int>(world.evolution.snowCover)));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_quickSeasons", f(static_cast<int>(world.evolution.quickSeasons)));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_weatherSeason", f(world.evolution.weatherSeason));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_seasonClock", f(static_cast<int>(world.evolution.seasonClock)));
+  xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_seasonChoice", f(static_cast<int>(world.evolution.seasonChoice)));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_quickSeasonClock", f(static_cast<int>(world.evolution.quickSeasonClock)));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_weatherMode", f(world.evolution.weatherMode));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"evolution_skyPhase", f(world.evolution.skyPhase));
@@ -887,6 +891,8 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
     else if(xml_tag == "evolution_skyMode") world.evolution.skyMode = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_snowCover") world.evolution.snowCover = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_quickSeasons") world.evolution.quickSeasons = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_seasonClock") world.evolution.seasonClock = p<int>(xmlReader.read_inner_xml());
+    else if(xml_tag == "evolution_seasonChoice") world.evolution.seasonChoice = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_quickSeasonClock") world.evolution.quickSeasonClock = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_weatherSeason") world.evolution.weatherSeason = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_weatherMode") world.evolution.weatherMode = p<int>(xmlReader.read_inner_xml());

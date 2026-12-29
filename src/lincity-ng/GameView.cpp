@@ -381,6 +381,54 @@ void GameView::zoomOut(){
  *  Show City Tile(x/y) by centering the screen
  *  redraw = false is used on initialisation.
  */
+// Keep a map coordinate, never a pointer to a building that can be demolished.
+void GameView::focusLocation(MapPoint point) {
+    if(!inCity(point)) return;
+    if(hideHigh) { hideHigh=false; updateBuildingViewIndicator(); }
+    if(mapOverlay==overlayOnly) mapOverlay=overlayNone;
+    auto* building = getWorld().map(point)->reportingConstruction;
+    focusOrigin = building ? building->point : point;
+    focusSize = building ? building->constructionGroup->size : 1;
+    districtMode = districtDrag = false;
+    leftButtonDown = roadDragging = false;
+    const int offset = (focusSize-1)/2;
+    show(focusOrigin.e(offset).s(offset));
+    if(focusSize%2==0) {
+        viewport.y += tileHeight/2;
+        viewportUpdated();
+    }
+    auto& report = game->getMpsMap();
+    report.page = MpsMap::Page::INVENTORY;
+    report.setTile(getWorld().map(focusOrigin));
+    game->getMiniMap().switchView("MapMPS");
+    setMapDirty();
+}
+
+void GameView::drawLocation(Painter& painter) {
+    if(!focusSize || !inCity(focusOrigin)) return;
+    const auto centre = getScreenPoint(focusOrigin) + Vector2(0,(focusSize-2)*tileHeight*.5f);
+    const float rx = tileWidth*focusSize*.5f;
+    const float ry = tileHeight*focusSize*.5f;
+    // Contrasting strokes stay legible over roofs, overlays, snow and night.
+    for(int i=0;i<5;++i) {
+        const float dx=rx+2*i, dy=ry+i;
+        painter.setLineColor(i==0 || i==4 ? Color(20,29,38) : Color(255,211,48));
+        const auto top=centre-Vector2(0,dy), bottom=centre+Vector2(0,dy);
+        const auto left=centre-Vector2(dx,0), right=centre+Vector2(dx,0);
+        painter.drawLine(top,left);
+        painter.drawLine(top,right);
+        painter.drawLine(bottom,left);
+        painter.drawLine(bottom,right);
+    }
+    const auto tip=centre-Vector2(0,std::min(ry+7.f, getHeight()*.35f));
+    for(int i=0;i<9;++i) {
+        painter.setLineColor(i<2 || i>6 ? Color(20,29,38) : Color(255,211,48));
+        const auto v=tip-Vector2(0,i);
+        painter.drawLine(v,v-Vector2(11,10));
+        painter.drawLine(v,v+Vector2(11,-10));
+    }
+}
+
 void GameView::show( MapPoint map , bool redraw /* = true */ )
 {
     Vector2 center;
@@ -897,6 +945,7 @@ GameView::event(const Event& event) {
     }
   } break;
   case Event::MOUSEBUTTONDOWN: {
+    if(event.inside && focusSize && event.mousebutton!=SDL_BUTTON_MIDDLE) clearLocation();
     if(!event.inside);
     else if(event.mousebutton == SDL_BUTTON_MIDDLE) {
       dragging = true;
@@ -920,6 +969,9 @@ GameView::event(const Event& event) {
       dragging = false;
     }
     if(event.mousebutton == SDL_BUTTON_LEFT) {
+      // A link can close its own dialog during mouse-up. That release
+      // must not query the unrelated map tile underneath it.
+      if(focusSize && !leftButtonDown) break;
       if(roadDragging && event.inside) {
         MapPoint endRoad = getTile(event.mousepos);
         roadDragging = false;
@@ -1407,6 +1459,41 @@ void GameView::uploadTileSprite(TileSprite& sprite) {
   const auto start = SDL_GetTicksNS();
   sprite.texture.reset(texture_manager->create(sprite.image.get()));
   sprite.texture->setScaleMode(Texture::ScaleMode::NEAREST);
+  // Prepare foliage and grassy edges once, before releasing
+  // the decoded image. No per-tile blending pass or per-frame allocation.
+  if(sprite.snowMaterial==SnowMaterial::Trees ||
+     sprite.snowMaterial==SnowMaterial::Ground) {
+    for(int season : {0,1,3}) {
+      std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)> copy(
+        SDL_ConvertSurface(sprite.image.get(),SDL_PIXELFORMAT_RGBA32),SDL_DestroySurface);
+      if(!copy || !SDL_LockSurface(copy.get())) continue;
+      for(int y=0;y<copy->h;++y) for(int x=0;x<copy->w;++x) {
+        auto* p=static_cast<Uint8*>(copy->pixels)+y*copy->pitch+4*x;
+        const int r=p[0], g=p[1], b=p[2];
+        if(!p[3] || g<=b || g<r) continue;
+        const bool leaves=sprite.snowMaterial==SnowMaterial::Trees && y<copy->h-42;
+        const float patch=snowNoise(x,y,9);
+        if(season==0) {
+          p[0]=(2*r+g)/3;
+          p[1]=(g*4+r)/5;
+          p[2]=(b+g)/2;
+        } else if(season==1) {
+          if(leaves && g>85 && patch>.78f) {
+            p[0]=std::min(255,g+98); p[1]=std::min(255,g+39); p[2]=std::min(255,g+62);
+          } else {
+            p[0]=std::min(255,r+g/8); p[1]=std::min(255,g+g/6); p[2]=std::min(255,b+g/9);
+          }
+        } else {
+          p[0]=std::min(255,leaves ? (g*17)/10 : g+g/8);
+          p[1]=leaves ? int(g*(.52f+patch*.6f)) : g;
+          p[2]=b*3/4;
+        }
+      }
+      SDL_UnlockSurface(copy.get());
+      sprite.foliage[season].reset(texture_manager->create(copy.get()));
+      if(sprite.foliage[season]) sprite.foliage[season]->setScaleMode(Texture::ScaleMode::NEAREST);
+    }
+  }
   sprite.image.reset();
   tileUploadBudgetNS -= std::min(tileUploadBudgetNS, SDL_GetTicksNS() - start);
   if(tileUploadsLeft) --tileUploadsLeft;
@@ -1466,7 +1553,8 @@ void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo 
     if(snow) ensureSnowTexture(sprite);
     if(sprite.image && (visible || tileUploadBudgetAvailable()))
       uploadTileSprite(sprite);
-    const auto& texture = sprite.texture;
+    const auto& variation=sprite.foliage[e.displaySeason()];
+    const auto& texture=(!analysisLayer && variation) ? variation : sprite.texture;
     if(texture)
     {
         // Light sprites in the map render pass instead of painting a veil over
@@ -1921,6 +2009,14 @@ bool GameView::drawOverview(Painter& painter) {
           break;
         }
       }
+      if(group==GROUP_BARE || group==GROUP_TREE || group==GROUP_TREE2 || group==GROUP_TREE3) {
+        const bool meadow=group==GROUP_BARE || hideHigh;
+        switch(sky.displaySeason()) {
+          case 0: color=meadow ? CityOverview::Pixel{106,138,116,255} : CityOverview::Pixel{65,93,87,255}; break;
+          case 1: color=meadow ? CityOverview::Pixel{132,174,87,255} : CityOverview::Pixel{73,131,62,255}; break;
+          case 3: color=meadow ? CityOverview::Pixel{166,144,67,255} : CityOverview::Pixel{152,83,39,255}; break;
+        }
+      }
       if(GROUP_IS_BARE(group)) {
         const int noise=(x*73+y*137+x*y*11)%19-9;
         for(int i=0;i<3;++i) color[i]=static_cast<Uint8>(std::clamp(int(color[i])+noise,0,255));
@@ -1973,10 +2069,10 @@ void GameView::draw(Painter& painter)
     const auto& sky = getWorld().evolution;
     const int winterFrame = sky.snowCover >= 3000 && sky.pedestrians ? sky.visualTime/100 : -1;
     if(!overview && winterFrame != lastWinterFrame) { refreshMap = true; lastWinterFrame = winterFrame; }
-    const int lightLevel = sky.darkness()/25 + sky.currentWeather()*100 + sky.snowCover/150*1000;
+    const int lightLevel = sky.darkness()/25 + sky.currentWeather()*100 + sky.snowCover/150*1000 + sky.displaySeason()*100000;
     if(!overview && lightLevel != lastLightLevel) { refreshMap = true; lastLightLevel = lightLevel; }
     if(overview) {
-      const int light = sky.darkness()/100 + sky.currentWeather()*16 + sky.snowCover/1500*128;
+      const int light = sky.darkness()/100 + sky.currentWeather()*16 + sky.snowCover/1500*128 + sky.displaySeason()*2048;
       if(light != overviewLight) {
         setMapDirty();
         overviewLight=light;
@@ -2291,6 +2387,7 @@ void GameView::draw(Painter& painter)
           }
         }
     }
+    drawLocation(painter);
     uploadTileTextures();
 }
 

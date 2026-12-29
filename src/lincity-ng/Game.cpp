@@ -212,6 +212,7 @@ void
 Game::setWorld(std::unique_ptr<World>&& world) {
   this->world = std::move(world);
   gameview->setMapDirty();
+  gameview->clearLocation();
   gameview->resetAirportFlights();
   gameview->cancelCityPark();
   autosavePlayTime = 0;
@@ -791,7 +792,7 @@ Game::run() {
           // animate
           const int elapsed=std::min<Uint32>(250, tick - prev_animate);
           getGameView().holidayClock(elapsed);
-          world->evolution.advance(elapsed);
+          world->evolution.advance(playing ? int(tick - prev_animate) : 0);
           const int flash = world->evolution.lightningFlash();
           if(flash >= 0 && flash != lastThunder) {
             lastThunder = flash;
@@ -870,9 +871,7 @@ Game::handleMessage(Message::ptr message_) {
       .messageAddAction(_("Go to fire location"), [this, point=message->getPoint()] {
         if(!world->map.is_visible(point)) return;
         getButtonPanel().selectQueryTool();
-        getGameView().show(point);
-        getMpsMap().query(world->map(point));
-        getMiniMap().switchView("MapMPS");
+        getGameView().focusLocation(point);
       })
       .imageFile("images/gui/dialogs/warning.png")
       .buttonSet(DialogBuilder::ButtonSet::OK)

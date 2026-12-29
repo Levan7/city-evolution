@@ -162,6 +162,19 @@ void Game::captureUi(const std::filesystem::path& directory) {
   showCityHall(false, "WeatherPage");
   gui->draw(*painter);
   saveUiScreenshot(directory / "climate-goals.png");
+  auto* tempo=getButton(*windowmanager,"SeasonTempo");
+  if(tempo->getCaptionText()!="Auto: Spring (1 h)")
+    throw std::runtime_error("Incorrect initial visual season");
+  for(int season : {1,2,3,0}) {
+    clickDialogButton("SeasonTempo");
+    if(world->evolution.seasonChoice!=season || world->evolution.displaySeason()!=season)
+      throw std::runtime_error("City Outlook season selection failed");
+  }
+  clickDialogButton("SeasonTempo");
+  if(!world->evolution.quickSeasons) throw std::runtime_error("Quick seasons unavailable");
+  clickDialogButton("SeasonTempo");
+  if(world->evolution.quickSeasons || world->evolution.seasonChoice!=-1)
+    throw std::runtime_error("Auto season did not resume");
   clickDialogButton("PropertyDesk");
   gui->draw(*painter);
   saveUiScreenshot(directory / "property-desk.png");
@@ -273,6 +286,20 @@ void Game::captureUi(const std::filesystem::path& directory) {
     throw std::runtime_error("Port cargo hint should fit one line");
   gui->draw(*painter);
   saveUiScreenshot(directory / "port-info.png");
+  gameview->focusLocation(port.e(1));
+  SDL_Event release{};
+  release.type=SDL_EVENT_MOUSE_BUTTON_UP;
+  release.button.button=SDL_BUTTON_LEFT;
+  release.button.x=ui.width/2+120;
+  release.button.y=ui.height/2;
+  gameview->event(Event(release));
+  if(gameview->focusOrigin!=port || gameview->focusSize!=portConstructionGroup.size ||
+     getMpsMap().tile!=world->map(port))
+    throw std::runtime_error("Location focus missed the multi-tile port");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "location-focus.png");
+  gameview->clearLocation();
+  gameview->show({25,25});
 
   // The fixture began at maximum technology, when Gothic homes are
   // deliberately unavailable. Lowering tech makes them available for the
@@ -547,6 +574,13 @@ void Game::captureUi(const std::filesystem::path& directory) {
     gui->draw(*painter);
     saveUiScreenshot(directory / filename);
   };
+  for(int season=0;season<4;++season) {
+    weather.seasonChoice=season;
+    const auto file="season-"+std::to_string(season)+".png";
+    captureSnow(file.c_str());
+  }
+  // Use original summer vegetation for the historical snow gain measurements.
+  weather.seasonChoice=2;
   captureSnow("village-clear.png");
   // Hold cloud lighting constant when showing snow accumulation and thaw.
   weather.snowCover=6000;
@@ -555,7 +589,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
   captureSnow("village-snow.png");
   // Exercise cold animation variants with the background budget already
   // exhausted. A single draw must prepare the exact visible snow frame.
-  for(const char* name : {"Commune","CommuneVariant1","CommuneVariant2","Farm","MarketLow","MarketMed","MarketFull","Courthouse","MunicipalBank"}) {
+  for(const char* name : {"Commune","CommuneVariant1","CommuneVariant2","Farm","MarketLow","MarketMed","MarketFull","Courthouse","MunicipalBank","SkiResort","GolfCourse","ConcertHall"}) {
     auto* resource=ResourceGroup::resMap.at(name);
     for(auto& frame : resource->graphicsInfoVector) {
       if(frame.sprite->snowMaterial==SnowMaterial::None) continue;
@@ -574,6 +608,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
   weather.weatherMode=1;
   weather.snowCover=0;
   captureSnow("village-thawed.png");
+  weather.seasonChoice=-1;
 
   // Real SDL mouse events test the previously crashing advisor-style path,
   // and a synthetic re-entrant signal proves that only one action runs.
@@ -585,6 +620,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
     .titleText("Window lifecycle regression")
     .messageAddAction("Go to the city", [&] {
       ++actions;
+      gameview->focusLocation({31,31});
       manager->removeWindow(target);  // same window already queued to close
       link->linkClicked(link, "0");   // re-entrant delivery of the same action
       DialogBuilder().titleText("Follow-up").messageAddText("Opened once")
@@ -607,6 +643,11 @@ void Game::captureUi(const std::filesystem::path& directory) {
   clickDialogButton("ok-button");
   if(manager->hasOpenWindows())
     throw std::runtime_error("Follow-up window did not close");
+  if(gameview->focusOrigin!=MapPoint(31,31) || gameview->focusSize==0 ||
+     getMpsMap().tile!=world->map({31,31}))
+    throw std::runtime_error("Dialog link lost its residence selection");
+  gameview->clearLocation();
+  gameview->show({35,34});
   manager->removeWindow(nullptr);
   auto detached=std::make_unique<Window>();
   manager->removeWindow(detached.get()); // never a child
@@ -644,7 +685,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
     if(i==ECONOMY) saveUiScreenshot(directory / "economy-advisor.png");
     clickDialogButton("ok-button");
   }
-  if(toolCount!=101) throw std::runtime_error("Advisor catalogue missing a tool");
+  if(toolCount!=104) throw std::runtime_error("Advisor catalogue missing a tool");
   clickDialogButton("AdvisorAll");
   auto* advisorLink=dynamic_cast<Paragraph*>(manager->findComponent("dialog-action-0"));
   if(!advisorLink || !advisorLink->firstLinkPoint())

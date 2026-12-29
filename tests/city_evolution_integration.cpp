@@ -18,6 +18,24 @@ int main(int argc,char**argv) {
   require(ResourceGroup::resMap.size()==resourceCount && ResourceGroup::resMap.at("Green")==green,
           "module reinitialization must reuse resource groups");
   auto w=new_barren_city(50);
+  CityEvolution cycle;
+  const unsigned hour=CityEvolution::hourMs;
+  for(int round=0;round<3;++round) for(int season : {1,2,3,0}) {
+    require(cycle.displaySeason()==season,"automatic season order");
+    cycle.advanceSeasons((round ? 2 : 1)*hour-1);
+    require(cycle.displaySeason()==season,"season ended early");
+    cycle.advanceSeasons(1);
+  }
+  const int savedClock=cycle.seasonClock;
+  cycle.setHolidaySnow(true);
+  cycle.advanceSeasons(hour);
+  require(cycle.displaySeason()==0 && cycle.currentWeather()==4,"holiday override");
+  cycle.setHolidaySnow(false);
+  cycle.seasonChoice=3;
+  cycle.advanceSeasons(hour);
+  require(cycle.seasonClock==savedClock && cycle.displaySeason()==3,"manual and holiday pause Auto");
+  cycle.seasonChoice=-1;
+  require(cycle.displaySeason()==1,"auto season resume");
   CityEvolution sky;
   for(int i=0;i<4*60*60*4;++i) { // four active hours at 250ms/tick
    sky.advance(250);
@@ -61,7 +79,8 @@ int main(int argc,char**argv) {
   for(unsigned seed=1; seed<=100; ++seed) {
    CityEvolution automatic, repeat, summer;
    automatic.seedWeather(seed); repeat.seedWeather(seed); summer.seedWeather(seed);
-   summer.season=2;
+   automatic.seasonChoice=repeat.seasonChoice=0;
+   summer.seasonChoice=2;
    automatic.advance(250); repeat.advance(250); summer.advance(250);
    const int weather=automatic.currentWeather();
    openingWeather[weather]=true;

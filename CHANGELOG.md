@@ -1,5 +1,12 @@
 # Changelog
 
+## City Evolution — Preview 40
+
+- Follow advisor, property and newspaper links to a marked building footprint and its inspection report.
+- Build a ski resort, golf course or concert hall in Civic. Staffed, supplied sites attract hotel guests and earn service revenue. Skiing peaks in winter and golf in summer on the simulation calendar.
+- City Outlook starts in spring. The first four seasons last one hour of play each, then two hours each. Save your progress, select a fixed season or preview the cycle in Quick mode. Holiday snow takes priority from November 15 through January 15.
+- Lower fresh sound effects settings by about 5%. Existing preferences and music stay unchanged.
+
 ## City Evolution — Preview 39
 
 ### Hotfix 1

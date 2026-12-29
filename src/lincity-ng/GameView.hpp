@@ -109,6 +109,8 @@ public:
     //Show City Tile(x/y) by centering the screen
     void show(MapPoint point, bool redraw = true );
     MapPoint getCenter();
+    void focusLocation(MapPoint point);
+    void clearLocation() { focusSize=0; setDirty(); }
 
     //Set Zoomlevel to default
     void resetZoom();
@@ -263,6 +265,9 @@ private:
     unsigned int tileUploadsLeft = 0;
 
     MapPoint tileUnderMouse;
+    MapPoint focusOrigin{-1,-1};
+    int focusSize = 0;
+    void drawLocation(Painter& painter);
     bool mouseInGameView;
     bool dragging;
     Vector2 scrollCorrection;

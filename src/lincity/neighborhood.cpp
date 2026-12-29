@@ -154,6 +154,7 @@ void CityEvolution::assessLand(World& w) {
       case GROUP_SCHOOL: case GROUP_HEALTH: case GROUP_HOSPITAL: case GROUP_UNIVERSITY:
         category=Services; weight=17; break;
       case GROUP_MARKET: case GROUP_CAFE: case GROUP_FOODHALL: case GROUP_HOTEL:
+      case GROUP_SKI_RESORT: case GROUP_GOLF_COURSE: case GROUP_CONCERT_HALL:
       case GROUP_CONVENTION_CENTER: case GROUP_AMUSEMENT_PARK: case GROUP_CINEMA:
         category=Shops; weight=12; break;
       case GROUP_CHURCH: case GROUP_MUSEUM:

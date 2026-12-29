@@ -5,7 +5,7 @@
     <useOpenGL>no</useOpenGL>
   </video>
   <audio>
-    <soundEnabled>yes</soundEnabled><soundVolume>70</soundVolume>
+    <soundEnabled>yes</soundEnabled><soundVolume>67</soundVolume>
     <musicEnabled>yes</musicEnabled><musicVolume>35</musicVolume>
     <musicTheme>default</musicTheme>
   </audio>

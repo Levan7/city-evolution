@@ -90,10 +90,42 @@ constexpr IndustrySpec industries[] = {
     {{{STUFF_GOODS, 100}, {STUFF_REFINERY_GAS, 24}}}},
   {GROUP_JEWELRY, "JewelryShop", "Jewelry shop", 2, 8500, 3, 0,
     {{{STUFF_LABOR, 18}, {STUFF_GOLD, 6}}}, {{{STUFF_GOODS, 40}}}},
+  {GROUP_SKI_RESORT, "SkiResort", "Ski resort", 4, 46000, 25, 0,
+    {{{STUFF_LABOR, 32}, {STUFF_GOODS, 8}, {STUFF_WATER, 32}, {STUFF_LOVOLT, 100}}},
+    {{{STUFF_WASTE, 4}}}},
+  {GROUP_GOLF_COURSE, "GolfCourse", "Golf course", 4, 29000, 18, 0,
+    {{{STUFF_LABOR, 20}, {STUFF_GOODS, 4}, {STUFF_WATER, 50}, {STUFF_LOVOLT, 25}}},
+    {{{STUFF_WASTE, 2}}}},
+  {GROUP_CONCERT_HALL, "ConcertHall", "Concert hall", 3, 38000, 22, 0,
+    {{{STUFF_LABOR, 26}, {STUFF_GOODS, 10}, {STUFF_WATER, 12}, {STUFF_LOVOLT, 75}}},
+    {{{STUFF_WASTE, 3}}}},
 };
 
-const IndustrySpec& specFor(int group) { return industries[group - GROUP_FISHERY]; }
-static_assert(std::size(industries) == GROUP_JEWELRY - GROUP_FISHERY + 1);
+// Group numbers are persisted. IDs between jewelry and skiing are other modules.
+constexpr const IndustrySpec& specFor(int group) {
+  return industries[group >= GROUP_SKI_RESORT
+    ? GROUP_JEWELRY - GROUP_FISHERY + 1 + group - GROUP_SKI_RESORT
+    : group - GROUP_FISHERY];
+}
+static_assert([] {
+  for(const auto& spec : industries)
+    if(specFor(spec.group).group != spec.group) return false;
+  return true;
+}());
+
+int venueReceipts(int group, const World& world) {
+  const int demand = world.evolution.visitorDemand;
+  const int season = CityEvolution::seasonAt(world.total_time);
+  switch(group) {
+    case GROUP_SKI_RESORT: return (season == 0 ? 55 : 25) + demand;
+    case GROUP_GOLF_COURSE: return (season == 2 ? 38 : 18) + demand;
+    case GROUP_CONCERT_HALL: return 30 + demand;
+    case GROUP_HOTEL: return 26 + 3*demand;
+    case GROUP_CONVENTION_CENTER: return 35 + demand;
+    case GROUP_MUSEUM: return 20;
+    default: return 0;
+  }
+}
 
 class RiverIndustryGroup : public ConstructionGroup {
 public:
@@ -423,13 +455,9 @@ void RiverIndustry::update() {
   }
   if(group == GROUP_UNIVERSITY_CAMPUS)
     world.expense(world.civic.cost(CivicServices::EDUCATION, 32, day, point.x + point.y), world.stats.expenses.university);
-  if(group == GROUP_HOTEL || group == GROUP_MUSEUM || group == GROUP_CONVENTION_CENTER ||
-     group == GROUP_EV_CHARGERS || group == GROUP_DATA_CENTER) {
-    const int revenue = group == GROUP_HOTEL ? 26 + 3 * world.evolution.visitorDemand :
-      group == GROUP_CONVENTION_CENTER ? 35 + world.evolution.visitorDemand :
-      group == GROUP_DATA_CENTER ? 48 : group == GROUP_EV_CHARGERS ? 8 + std::min(32, drivers / 12) : 20;
-    world.income(revenue, world.stats.income.service_revenue);
-  }
+  const int receipts = group == GROUP_DATA_CENTER ? 48 :
+    group == GROUP_EV_CHARGERS ? 8 + std::min(32, drivers / 12) : venueReceipts(group, world);
+  if(receipts) world.income(receipts, world.stats.income.service_revenue);
 }
 
 void RiverIndustry::report(Mps& mps, bool production) const {
@@ -446,6 +474,10 @@ void RiverIndustry::report(Mps& mps, bool production) const {
   mps.add_s(status());
   if(isDepositIndustry(constructionGroup->group))
     mps.add_s(N_("Permanent deposit"));
+  if(const int receipts = venueReceipts(constructionGroup->group, world)) {
+    mps.add_sd(N_("Visitor demand"), world.evolution.visitorDemand);
+    mps.add_sd(N_("Service revenue/day"), operating ? receipts : 0);
+  }
   mps.add_sd(N_("Batches last month"), busy);
   list_commodities(mps, production);
 }

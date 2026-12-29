@@ -130,6 +130,9 @@
     <tool name="BuildParliament" grpid="108" help="parliament" />
     <tool name="BPMCinemaButton" grpid="105" help="cinema" />
     <tool name="BuildCourthouse" grpid="109" help="courthouse" />
+    <tool name="BPMSkiResortButton" grpid="111" help="ski-resort" />
+    <tool name="BPMGolfCourseButton" grpid="112" help="golf-course" />
+    <tool name="BPMConcertHallButton" grpid="113" help="concert-hall" />
     <tool name="BuildMunicipalBank" grpid="110" help="municipal-bank" />
   </menu>
   <content>
@@ -1805,7 +1808,8 @@
                     </cell>
                     <cell row="3" col="2">
                       <DrawerGrid>
-<TableLayout rows="5" cols="3">
+<TableLayout rows="6" cols="3">
+<rowsize row="6" fixed="80"/>
 <rowsize row="5" fixed="80"/>
 <rowsize row="4" fixed="80"/>
 <rowsize row="2" fixed="80"/>
@@ -1997,6 +2001,42 @@
       <tooltip>Municipal bank</tooltip>
     </CheckButton>
   </cell>
+                        <cell row="6" col="1" halign="center" valign="center">
+                          <CheckButton name="BPMSkiResortButton" width="88" height="76" auto-uncheck="false">
+                            <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+                            <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+                            <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+                            <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
+                              <rowsize row="1" fixed="53"/><rowsize row="2" fixed="23"/>
+                              <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/ski-resort.png" width="54" height="43" resizable="yes"/></cell>
+                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Ski resort</Paragraph></cell>
+                            </TableLayout></Panel></caption>
+                          </CheckButton>
+                        </cell>
+                        <cell row="6" col="2" halign="center" valign="center">
+                          <CheckButton name="BPMGolfCourseButton" width="88" height="76" auto-uncheck="false">
+                            <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+                            <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+                            <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+                            <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
+                              <rowsize row="1" fixed="53"/><rowsize row="2" fixed="23"/>
+                              <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/golf-course.png" width="54" height="43" resizable="yes"/></cell>
+                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Golf course</Paragraph></cell>
+                            </TableLayout></Panel></caption>
+                          </CheckButton>
+                        </cell>
+                        <cell row="6" col="3" halign="center" valign="center">
+                          <CheckButton name="BPMConcertHallButton" width="88" height="76" auto-uncheck="false">
+                            <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+                            <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+                            <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+                            <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
+                              <rowsize row="1" fixed="53"/><rowsize row="2" fixed="23"/>
+                              <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/concert-hall.png" width="54" height="43" resizable="yes"/></cell>
+                              <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="11" halign="center">Concert hall</Paragraph></cell>
+                            </TableLayout></Panel></caption>
+                          </CheckButton>
+                        </cell>
 </TableLayout>
 </DrawerGrid>
                     </cell>

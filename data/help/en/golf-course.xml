@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<Document>
+  <title>Golf course</title>
+  <img src="images/tiles/golf-course.png"/>
+  <p>Irrigation draws 50 water per day, rising to 75 during heat waves. Supply 20 labor, 4 goods and 25 low-voltage power. Collect 2 waste. Summer brings extra visitors and $38 plus demand per day, compared with $18 plus demand otherwise.</p>
+  <p>Connect a road or rail to the site. Open attractions raise demand for a <a href="city-hotel">Hotel</a>. The city calendar determines the peak season. Changing the scenery in City Outlook does not change receipts.</p>
+  <p><a href="index">Help index</a></p>
+</Document>

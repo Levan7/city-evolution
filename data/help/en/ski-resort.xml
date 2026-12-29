@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<Document>
+  <title>Ski resort</title>
+  <img src="images/tiles/ski-resort.png"/>
+  <p>The lifts and lodge use 32 labor, 8 goods, 32 water and 100 low-voltage power per day. Collect 4 waste. The slopes attract guests all year, with extra visitors and $55 plus demand in winter, $25 plus demand otherwise.</p>
+  <p>Connect a road or rail to the site. Open attractions raise demand for a <a href="city-hotel">Hotel</a>. The city calendar determines the peak season. Changing the scenery in City Outlook does not change receipts.</p>
+  <p><a href="index">Help index</a></p>
+</Document>

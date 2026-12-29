@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
             require(std::abs(rainGain(i,.28f)-.90f*.93f*x*.28f)<1e-6f,
                 "Rain preserves its original relative emphasis");
         }
-        require(defaultSoundVolume==100 && defaultMusicVolume==80,
+        require(defaultSoundVolume==95 && defaultMusicVolume==80,
             "Fresh audio preferences should use the new defaults");
         float pcm[]={.7f,-.35f, 1.7f,-.85f, std::numeric_limits<float>::quiet_NaN(),.3f, -100.f};
         limitMix(pcm,7,2);

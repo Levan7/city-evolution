@@ -547,6 +547,9 @@
   <group><resourceID name="UniversityCampus"/><image file="university-campus.png" x="256" y="364"/></group>
   <group><resourceID name="CityHotel"/><image file="city-hotel.png" x="128" y="181"/></group>
   <group><resourceID name="ConventionCenter"/><image file="convention-center.png" x="256" y="314"/></group>
+  <group><resourceID name="SkiResort"/><image file="ski-resort.png" x="256" y="410"/></group>
+  <group><resourceID name="GolfCourse"/><image file="golf-course.png" x="256" y="385"/></group>
+  <group><resourceID name="ConcertHall"/><image file="concert-hall.png" x="192" y="310"/></group>
   <group><resourceID name="CityMuseum"/><image file="city-museum.png" x="192" y="276"/></group>
   <group><resourceID name="CityVineyard"/><image file="city-vineyard.png" x="192" y="271"/></group>
   <group><resourceID name="CityWinery"/><image file="city-winery.png" x="128" y="172"/></group>

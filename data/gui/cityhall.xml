@@ -340,7 +340,7 @@
                 <Button name="SeasonTempo" width="320" height="36">
                   <image src="images/readable/plate-320-normal.png"/>
                   <image-hover src="images/readable/plate-320-hover.png"/>
-                  <text-caption color="#ffffff" font-size="17" halign="center">Seasons: city calendar</text-caption>
+                  <text-caption color="#ffffff" font-size="17" halign="center">Auto: Spring (1 h)</text-caption>
                 </Button>
               </cell>
               <cell row="2" col="2" colspan="1" halign="center" valign="center">

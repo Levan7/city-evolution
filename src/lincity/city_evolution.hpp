@@ -175,7 +175,25 @@ struct CityEvolution {
   bool quickSeasons = false;
   int quickSeasonClock = 0;
   int weatherSeason = -1;
-  int displaySeason() const { return quickSeasons ? quickSeasonClock / 120000 : season; }
+  // Keep the visual year independent of simulated crops, taxes and tourism.
+  // One bounded counter tracks the introductory year and all subsequent years.
+  static constexpr int hourMs = 3600000;
+  int seasonClock = 0;
+  int seasonChoice = -1; // automatic, or 0 winter through 3 autumn
+  int displaySeason() const {
+    if(holidaySnow) return 0;
+    if(quickSeasons) return quickSeasonClock / 120000;
+    if(seasonChoice >= 0) return seasonChoice;
+    const int index = seasonClock < 4*hourMs ? seasonClock/hourMs :
+      (seasonClock-4*hourMs)/(2*hourMs);
+    return (index+1)%4; // start in spring
+  }
+  void advanceSeasons(unsigned elapsed) {
+    if(holidaySnow || quickSeasons || seasonChoice >= 0) return;
+    const auto next = seasonClock + static_cast<unsigned long long>(elapsed);
+    seasonClock = next < 4*hourMs ? int(next) :
+      4*hourMs + int((next-4*hourMs)%(8*hourMs));
+  }
   int visualTime = 0;
   static constexpr int maxAirportFare = 20;
   int airportFare = 5;
@@ -240,6 +258,7 @@ struct CityEvolution {
   void publish(World& w);
   unsigned int random() { randomState ^= randomState << 13; randomState ^= randomState >> 17; randomState ^= randomState << 5; return randomState; }
   void advance(int milliseconds) {
+    advanceSeasons(std::max(0,milliseconds));
     milliseconds = std::clamp(milliseconds, 0, 250);
     visualTime = (visualTime + milliseconds) % 3600000;
     skyElapsed += milliseconds;
@@ -252,9 +271,9 @@ struct CityEvolution {
     if(quickSeasons) quickSeasonClock = (quickSeasonClock + milliseconds) % 480000;
     const int outdoorSeason = displaySeason();
     weatherElapsed += milliseconds;
-    // The simulation calendar sets the odds at the start of each event.
+    // Use the visual season for weather. Do not disturb the simulation RNG.
     // Do not interrupt storms on every change of season at fast game speeds.
-    if(weatherSeason == -1 || weatherElapsed >= weatherDuration) {
+    if(weatherSeason != outdoorSeason || weatherElapsed >= weatherDuration) {
       weatherSeason = outdoorSeason;
       weatherElapsed = 0;
       const int roll = random()%100;
@@ -272,7 +291,7 @@ struct CityEvolution {
     // Roughly 48 seconds to settle, 2–4 minutes to thaw. Winter retains
     // some snow between showers; warmer seasons clear it naturally.
     const int target = currentWeather() == 4 ? 12000 :
-      outdoorSeason == 0 && weatherMode == 0 ? std::min(snowCover,3000) : 0;
+      outdoorSeason == 0 && weatherMode == 0 ? 3000 : 0;
     if(snowCover != target) {
       const int divisor = snowCover < target ? 4 : (outdoorSeason == 0 ? 20 : 10);
       snowRemainder += milliseconds;

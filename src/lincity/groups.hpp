@@ -26,7 +26,10 @@
 
 /******* Buildings // GROUPS ************/
 
-#define NUM_OF_GROUPS   111
+#define NUM_OF_GROUPS   114
+#define GROUP_SKI_RESORT 111
+#define GROUP_GOLF_COURSE 112
+#define GROUP_CONCERT_HALL 113
 #define GROUP_COURTHOUSE 109
 #define GROUP_BANK 110
 #define GROUP_GOTHIC_HOME 106

@@ -439,6 +439,13 @@ int CityEvolution::autonomousStep(World& w,bool allowBuilding,bool allowRoad,boo
  regional(supplyReady && gridReady && visitorDemand > 0, GROUP_HOTEL, "serve existing visitor demand");
  regional(supplyReady && gridReady && goods >= pop && count[GROUP_HOTEL] && visitorDemand >= 5,
    GROUP_CONVENTION_CENTER, "grow a functioning visitor economy");
+ const bool tourismReady = supplyReady && gridReady && !shortWater && goods >= pop &&
+   count[GROUP_HOTEL] && visitorDemand >= 4 && available >= 90000;
+ regional(tourismReady && pop >= 800, GROUP_CONCERT_HALL, "add year-round performances for hotel guests");
+ regional(tourismReady && pop >= 1200 && stocks[STUFF_WATER] >= 500 && season==2,
+   GROUP_GOLF_COURSE, "serve summer visitors with spare water");
+ regional(tourismReady && pop >= 1200 && stocks[STUFF_WATER] >= 320 && season==0,
+   GROUP_SKI_RESORT, "attract winter visitors to local hotels");
  const bool wineMarket = count[GROUP_PORT] || count[GROUP_WINERY] || count[GROUP_DISTILLERY];
  regional(supplyReady && wineMarket && stocks[STUFF_GRAPES] < 28, GROUP_VINEYARD, "supply a local processor or port with grapes");
  regional(supplyReady && count[GROUP_PORT] && stocks[STUFF_GRAPES] >= 56, GROUP_WINERY, "process available grapes for export");

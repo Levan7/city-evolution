@@ -9,7 +9,7 @@
 // Three tracks can overlap: music, one effect and the rain ambience.
 namespace AudioMix {
 inline constexpr int defaultMusicVolume = 80;
-inline constexpr int defaultSoundVolume = 100;
+inline constexpr int defaultSoundVolume = 95;
 inline constexpr float musicCeiling = 1.21f;
 inline constexpr float effectCeiling = .90f * .93f; // 7% below Hotfix 1
 inline constexpr float rainCeiling = effectCeiling * .42f;

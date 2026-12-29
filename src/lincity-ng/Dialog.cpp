@@ -21,6 +21,7 @@
 ** ---------------------------------------------------------------------- */
 
 #include "Dialog.hpp"
+#include "ButtonPanel.hpp"
 #include "gui/DialogBuilder.hpp"
 
 #include <assert.h>                         // for assert
@@ -993,7 +994,9 @@ void Dialog::okayCoalSurveyButtonClicked( Button* ){
 }
 
 void Dialog::gotoButtonClicked( Button* ){
-  game.getGameView().show(point);
+  game.getButtonPanel().selectQueryTool();
+  game.getGameView().focusLocation(point);
+  closeDialog();
 }
 
 void Dialog::closeDialogButtonClicked( Button* ){

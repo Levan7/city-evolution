@@ -476,11 +476,14 @@ used for high traffic, the second half as low traffic
       <resourceID name="CityHotel" />
       <resourceID name="ConventionCenter" />
       <resourceID name="CityMuseum" />
+      <resourceID name="GolfCourse" />
+      <resourceID name="SkiResort" />
       <sound file="MarketMed1.wav" />
     </group>
     <group>
       <resourceID name="AmusementPark" />
       <resourceID name="Cinema" />
+      <resourceID name="ConcertHall" />
       <sound file="SportsCroud1.wav" />
     </group>
     <group>

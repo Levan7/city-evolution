@@ -22,6 +22,7 @@
 #ifndef __LINCITY_RESOURCES_HPP__
 #define __LINCITY_RESOURCES_HPP__
 
+#include <array>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -40,6 +41,8 @@ struct TileSprite {
     std::string snowSource; // Decode only when a visible sprite first needs snow.
     SnowMaterial snowMaterial = SnowMaterial::None;
     std::unique_ptr<Texture> snowTexture;
+    // Only grass and tree sprites populate these. Summer uses the source.
+    std::array<std::unique_ptr<Texture>,4> foliage;
 };
 
 struct GraphicsInfo {

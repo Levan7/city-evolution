@@ -152,7 +152,12 @@ void Game::showCityHall(bool mayor, const char* page) {
       + "%  |  Approval of 60% passes a proposal. Below 50% restores the 30% limit.");
     const char* focus=CityEvolution::focusName(e.planFocus);
     getButton(*w,"PlanFocus")->setCaptionText(e.planState==CityEvolution::PLAN_PROPOSED ? std::string("Focus: ")+focus : std::string("Focus locked: ")+focus);
-    getButton(*w,"SeasonTempo")->setCaptionText(e.quickSeasons ? "Seasons: quick (2 min each)" : "Seasons: city calendar");
+    const std::string seasonName = CityEvolution::seasonName(e.displaySeason());
+    const std::string tempo = e.holidaySnow ? "Holiday winter" :
+      e.quickSeasons ? "Quick: " + seasonName + " (2 min)" :
+      e.seasonChoice >= 0 ? "Fixed: " + seasonName :
+      "Auto: " + seasonName + (e.seasonClock < 4*CityEvolution::hourMs ? " (1 h)" : " (2 h)");
+    getButton(*w,"SeasonTempo")->setCaptionText(tempo);
     getButton(*w,"WeatherControl")->setCaptionText(e.holidaySnow ? "Weather: Holiday snow" :
       e.weatherMode==5 ? "Weather: Snow" :
       e.weatherMode==1 ? "Weather: Clear" : "Weather: Automatic");
@@ -335,10 +340,19 @@ void Game::showCityHall(bool mayor, const char* page) {
   getButton(*w,"CityPaper")->clicked.connect([this](Button*) {cityPaper();});
   getButton(*w,"SeasonTempo")->clicked.connect([this,refresh](Button*) {
     auto& climate=world->evolution;
-    climate.quickSeasons=!climate.quickSeasons;
-    if(climate.quickSeasons) climate.quickSeasonClock=climate.season*120000;
+    if(climate.holidaySnow) return;
+    if(climate.quickSeasons) {
+      climate.quickSeasons=false;
+      climate.seasonChoice=-1;
+    } else if(climate.seasonChoice==0) {
+      climate.quickSeasons=true;
+      climate.quickSeasonClock=0;
+      climate.seasonChoice=-1;
+    } else {
+      climate.seasonChoice=climate.seasonChoice<0 ? 1 : (climate.seasonChoice+1)%4;
+    }
     refresh();
-    getGameView().setDirty();
+    getGameView().setMapDirty();
   });
   getButton(*w,"WeatherControl")->clicked.connect([this,refresh](Button*) {
     auto& climate=world->evolution;
@@ -472,9 +486,7 @@ void Game::propertySites() {
   else desk.messageAddText("Build housing to see residential value estimates here.");
   const auto visit = [this](MapPoint site) {
     closeHallForMap();
-    getGameView().show(site);
-    getMpsMap().query(world->map(site));
-    getMiniMap().switchView("MapMPS");
+    getGameView().focusLocation(site);
   };
   for(size_t i=0; i<shown; ++i) {
     const auto* home=homes[i];
@@ -537,9 +549,7 @@ void Game::cityPaper() {
     siteButton->clicked.connect([this,paper,location](Button*) {
       windowmanager->removeWindow(paper);
       closeHallForMap();
-      getGameView().show(location);
-      getMpsMap().query(world->map(location));
-      getMiniMap().switchView("MapMPS");
+      getGameView().focusLocation(location);
     });
   } else {
     siteButton->setCaptionText("Council report");
@@ -616,9 +626,7 @@ void Game::showCityAdvisors() {
           dialog.messageAddAction("Go to "+building->constructionGroup->name+where+" ("+
             std::to_string(p.x)+", "+std::to_string(p.y)+")",[this,p] {
               closeHallForMap();
-              getGameView().show(p);
-              getMpsMap().query(world->map(p));
-              getMiniMap().switchView("MapMPS");
+              getGameView().focusLocation(p);
             });
           ++shown;
         }
@@ -646,9 +654,7 @@ void Game::showAllAdvice() {
       + "% of rated output right now. Night and rain reduce generation.");
   auto inspect = [this](MapPoint point) {
     closeHallForMap();
-    getGameView().show(point);
-    getMpsMap().query(world->map(point));
-    getMiniMap().switchView("MapMPS");
+    getGameView().focusLocation(point);
   };
   {
     const char* tags[] = {"[Note] ", "[Warning] ", "[URGENT] "};
@@ -659,7 +665,7 @@ void Game::showAllAdvice() {
       if(a.locations.empty()) continue;
       dialog.messageAddText(a.title + " — select a location");
       for(auto point : a.locations) {
-        const auto* building = world->map(point)->construction;
+        const auto* building = world->map(point)->reportingConstruction;
         if(!building) continue;
         dialog.messageAddAction("Go to " + building->constructionGroup->name + " (" +
           std::to_string(point.x) + ", " + std::to_string(point.y) + ")",

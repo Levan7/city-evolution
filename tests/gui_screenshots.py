@@ -126,6 +126,14 @@ def main():
                 delta = ImageChops.difference(park.convert("RGB"), show.convert("RGB"))
                 if sum(delta.convert("L").histogram()[20:]) < 100:
                     failures.append(f"{dimensions} missing New Year fireworks")
+            # Same village, daylight and weather. Vegetation alone must change.
+            palettes = set()
+            for season in range(4):
+                with Image.open(output / f"season-{season}.png") as scene:
+                    center = scene.crop((width//2-240, height//2-140, width//2+240, height//2+140))
+                    palettes.add(center.convert("RGB").tobytes())
+            if len(palettes) != 4:
+                failures.append(f"{dimensions} seasonal foliage")
             # Fixed camera and daylight in the early-village fixture. Each
             # rectangle is a distinct surface at the default tile zoom,
             # relative to the center at both resolutions. Check that cover
@@ -203,6 +211,12 @@ def main():
                                 alternate.convert("RGB").crop(selector)).getbbox()
                         expected.paste(actual.crop(selector), selector)
                         matched = bool(different) and compare(expected, actual)
+                    elif name == "climate-goals":
+                        # Only the season caption changed. The native test clicks all modes.
+                        cell = (60, 278, 354, 305)
+                        changed = not compare(expected.crop(cell), actual.crop(cell))
+                        expected.paste(actual.crop(cell), cell)
+                        matched = changed and compare(expected, actual)
                     elif name == "new-world":
                         # Only the starter-village description changed. Native
                         # capture verifies its new amount; compare all other UI.

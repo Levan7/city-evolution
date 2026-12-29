@@ -77,7 +77,8 @@ void CityEvolution::updateCity(World& world) {
     if(auto* plant=dynamic_cast<const RiverIndustry*>(c); plant && g!=GROUP_GRID_BATTERY && plant->busy>0) {
       ++operatingBusinesses;
       newJobs += c->commodityMaxCons[STUFF_LABOR] / NUMOF_DAYS_IN_MONTH;
-      if(g == GROUP_MUSEUM || g == GROUP_CONVENTION_CENTER) ++amenities;
+      if(g == GROUP_MUSEUM || g == GROUP_CONVENTION_CENTER ||
+         g == GROUP_SKI_RESORT || g == GROUP_GOLF_COURSE || g == GROUP_CONCERT_HALL) ++amenities;
     }
     if(g>=67 && g<=69 && c->commodityProdPrev[STUFF_GOODS]>0) {
       ++operatingBusinesses;
