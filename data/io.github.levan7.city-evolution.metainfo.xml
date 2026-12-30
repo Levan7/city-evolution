@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop">
-  <id>io.github.lincity_ng.lincity-ng</id>
-  <launchable type="desktop-id">io.github.lincity_ng.lincity-ng.desktop</launchable>
+  <id>io.github.levan7.city-evolution</id>
+  <launchable type="desktop-id">io.github.levan7.city-evolution.desktop</launchable>
   <name>City Evolution</name>
   <summary>Build a living city and shape its future</summary>
   <description>
@@ -28,6 +28,7 @@
     <color type="primary" scheme_preference="dark">#4c3f3e</color>
   </branding>
   <releases>
+    <release version="0.40.1-preview" type="development" date="2026-12-30"/>
     <release version="0.36.0-preview" type="development" date="2026-12-24"/>
   </releases>
 </component>

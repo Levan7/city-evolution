@@ -27,4 +27,4 @@ B SDL_mixer-main -DSDLMIXER_VENDORED=OFF -DSDLMIXER_OPUS=OFF -DSDLMIXER_MIDI=OFF
 cd "$SRC"
 cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$P -DLINCITYNG_EVOLUTION_CHECKS=ON
 cmake --build build/linux
-echo "Run with:  LD_LIBRARY_PATH=$P/lib build/linux/bin/lincity-ng --app-data build/linux/share/lincity-ng"
+echo "Run with:  LD_LIBRARY_PATH=$P/lib build/linux/bin/city-evolution --app-data build/linux/share/city-evolution"

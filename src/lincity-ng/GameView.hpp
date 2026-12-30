@@ -180,7 +180,8 @@ private:
       std::vector<MapPoint> path;
       MapPoint dock;
       int buildingGroup;
-      int offset, tileTime, dockTime;
+      int offset, tileTime, dockTime, farTime;
+      bool fishing, ocean;
       int width;
     };
     std::vector<RiverBoat> riverBoats;

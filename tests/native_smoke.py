@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(prefix="ce-smoke-") as tmp:
                APPIMAGE_EXTRACT_AND_RUN="1", CE_UI_SCREENSHOT_DIR=str(output),
                HOME=str(user), XDG_CONFIG_HOME=str(user / "config"),
                XDG_DATA_HOME=str(user / "data"))
-    for name in ("LINCITYNG_CONFIG_FILE", "LINCITYNG_USER_DATA_DIR"):
+    for name in ("CITY_EVOLUTION_CONFIG_FILE", "CITY_EVOLUTION_USER_DATA_DIR"):
         env.pop(name, None)
     command = [game, "--sdl", "--window", "--size", "1280x720", "--mute"]
     if args.data:
@@ -40,9 +40,12 @@ with tempfile.TemporaryDirectory(prefix="ce-smoke-") as tmp:
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
         print(log.read_text(errors="replace")[-12000:])
         raise
-    for name in ("overview-150.png", "overview-400.png", "advisors.png", "village-snow.png"):
+    for name in ("overview-150.png", "overview-400.png", "advisors.png", "village-snow.png",
+                 "city-paper-history.png", "city-paper-focused.png", "marine-fishing.png"):
         if not (output / name).is_file():
             raise RuntimeError(f"Native smoke did not capture {name}; use a checks-enabled build.")
     if "PASS cached native overviews" not in log.read_text(errors="replace"):
         raise RuntimeError("Native overview regression did not complete.")
+    if not (user / "config" / "city-evolution.conf").is_file() or not (user / "data" / "city-evolution" / "quicksave.scn.gz").is_file():
+        raise RuntimeError("Missing City Evolution first-run paths")
     print("PASS real packaged game, UI lifecycle, failing save, snow and large-map overview")

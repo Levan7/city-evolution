@@ -390,7 +390,7 @@ void testMayorFreightRepair() {
   home.commodityMaxCons[STUFF_GOODS] = 1000;
   const auto advice = world->evolution.advise(*world);
   check(std::any_of(advice.begin(),advice.end(),[&](const auto& notice) {
-    return notice.title == "Buildings short of goods" &&
+    return notice.title == "Homes short of goods" &&
       std::find(notice.locations.begin(),notice.locations.end(),home.point) != notice.locations.end();
     }), "Advisor did not link the undersupplied home");
   auto& mayor = world->evolution;

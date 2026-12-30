@@ -36,7 +36,7 @@ set(POT_FILES
   ${CMAKE_BINARY_DIR}/src/lincity-ng/lincity-ng.pot
   ${CMAKE_BINARY_DIR}/src/lincity/lincity_lib.pot
   ${CMAKE_BINARY_DIR}/src/lincity/modules/lincity_lib_modules.pot
-  ${CMAKE_BINARY_DIR}/share/lincity-ng/gui/guiXml.pot
+  ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_APPDATADIR}/gui/guiXml.pot
 )
 foreach(pot ${POT_FILES})
   cmake_path(GET pot FILENAME potname)

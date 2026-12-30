@@ -5,7 +5,7 @@ HOW TO START
   2. Double-click "City Evolution.exe".
 
 WHERE THINGS ARE
-  PortableData\          your saved cities and the startup log (launch.log)
+  CityEvolutionData\          your saved cities and the startup log (launch.log)
   Settings\default.xml   settings
   Game\                  the game itself (do not mix with files from other versions)
 
@@ -18,6 +18,6 @@ WHERE THINGS ARE
   The full source code is published, so anyone can check what the program does.
 
 IF THE GAME DOES NOT START
-  Send the file PortableData\launch.log with a short description of what you saw.
+  Send the file CityEvolutionData\launch.log with a short description of what you saw.
 
 Licence: GPL v2 or later. Based on LinCity-NG; original credits are kept in the game.

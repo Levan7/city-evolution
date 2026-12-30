@@ -60,8 +60,8 @@ std::string CityEvolution::supplyBlock(const Construction& c) {
   // Limit exact recipe diagnoses to single-recipe producers. Mills and light
   // industry can substitute fuel or run below their published maximum.
   const int g = c.constructionGroup->group;
-  if(g == GROUP_POTTERY || (g>=67 && g<=69) || g == GROUP_POLICE) {
-    for(auto item : {STUFF_LABOR, STUFF_ORE, STUFF_COAL, STUFF_WATER, STUFF_LOVOLT, STUFF_GOODS}) {
+  if(g == GROUP_POTTERY || g == GROUP_BLACKSMITH || (g>=67 && g<=69) || g == GROUP_POLICE) {
+    for(auto item : {STUFF_LABOR, STUFF_ORE, STUFF_COAL, STUFF_STEEL, STUFF_WATER, STUFF_LOVOLT, STUFF_GOODS}) {
       const int need = dailyNeed(c,item);
       if(need>0 && c.commodityCount[item]<need)
         return std::string("Needs ")+commodityName(item)+" ("+

@@ -58,8 +58,8 @@ def compare(expected, actual):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("executable", type=Path, nargs="?", default=REFERENCE.parent.parent / "build/linux/bin/lincity-ng")
-    parser.add_argument("data", type=Path, nargs="?", default=REFERENCE.parent.parent / "build/linux/share/lincity-ng")
+    parser.add_argument("executable", type=Path, nargs="?", default=REFERENCE.parent.parent / "build/linux/bin/city-evolution")
+    parser.add_argument("data", type=Path, nargs="?", default=REFERENCE.parent.parent / "build/linux/share/city-evolution")
     parser.add_argument("output", type=Path, nargs="?", default=REFERENCE.parent.parent / "build/ui-screenshots")
     parser.add_argument("--update-baselines", action="store_true")
     args = parser.parse_args()
@@ -68,7 +68,7 @@ def main():
     failures = []
     with tempfile.TemporaryDirectory(prefix="city-evolution-ui-") as tmp:
         for width, height in RESOLUTIONS:
-            # The Windows launcher seeds PortableData/config.xml from this file.
+            # The Windows launcher seeds CityEvolutionData/config.xml from this file.
             # Also exercise an installation that relies on the built-in defaults.
             user = Path(tmp) / f"{width}x{height}"
             user.mkdir()
@@ -86,7 +86,7 @@ def main():
             else:
                 env.update(HOME=str(user), XDG_CONFIG_HOME=str(user / "config" / "nested"),
                            XDG_DATA_HOME=str(user / "data" / "nested"))
-                for key in ("LINCITYNG_CONFIG_FILE", "LINCITYNG_USER_DATA_DIR"):
+                for key in ("CITY_EVOLUTION_CONFIG_FILE", "CITY_EVOLUTION_USER_DATA_DIR"):
                     env.pop(key, None)
                 paths = []
             log_path = output / "launch.log"
@@ -105,9 +105,9 @@ def main():
                       file=sys.stderr, flush=True)
                 raise
             if not paths:
-                if not list((user / "config" / "nested").glob("*.conf")):
+                if not (user / "config" / "nested" / "city-evolution.conf").is_file():
                     failures.append(f"{dimensions} config file not created on first run")
-                if not list((user / "data" / "nested").rglob("quicksave.scn.gz")):
+                if not (user / "data" / "nested" / "city-evolution" / "quicksave.scn.gz").is_file():
                     failures.append(f"{dimensions} save directory not created on first run")
             # A controlled clear-water fixture differs only in wave phase.
             with Image.open(output / "shore-early.png") as first, Image.open(
@@ -217,6 +217,15 @@ def main():
                         changed = not compare(expected.crop(cell), actual.crop(cell))
                         expected.paste(actual.crop(cell), cell)
                         matched = changed and compare(expected, actual)
+                    elif name == "city-paper":
+                        # Only dynamic newspaper copy and the newly named
+                        # action caption differ. Keep the frame, illustration,
+                        # masthead, dividers and control geometry checked.
+                        for cell in ((17,137,783,186),(16,195,265,425),
+                                     (277,195,523,425),(17,474,783,523),
+                                     (53,540,224,560)):
+                            expected.paste(actual.crop(cell),cell)
+                        matched = compare(expected, actual)
                     elif name == "new-world":
                         # Only the starter-village description changed. Native
                         # capture verifies its new amount; compare all other UI.

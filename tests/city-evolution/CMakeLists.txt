@@ -116,3 +116,7 @@ target_include_directories(preview39-checks PRIVATE ../../src)
 add_executable(preview39-hotfix1-checks ../preview39_hotfix1_integration.cpp headless_adapters.cpp)
 target_link_libraries(preview39-hotfix1-checks PRIVATE LinCity::lib fmt::fmt)
 target_include_directories(preview39-hotfix1-checks PRIVATE ../../src)
+
+add_executable(preview40-hotfix1-checks ../preview40_hotfix1_integration.cpp headless_adapters.cpp)
+target_link_libraries(preview40-hotfix1-checks PRIVATE LinCity::lib fmt::fmt)
+target_include_directories(preview40-hotfix1-checks PRIVATE ../../src)

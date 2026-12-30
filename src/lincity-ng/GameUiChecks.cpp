@@ -27,6 +27,8 @@
 #include "StartupLog.hpp"
 #include "lincity/modules/civic_buildings.hpp"
 #include "lincity/init_game.hpp"
+#include "lincity/modules/river_industries.hpp"
+#include "MarineVisual.hpp"
 #include "lincity/resources.hpp"
 
 #include <SDL3/SDL.h>                       // for SDL_KeyCode, Uint32, SDL_...
@@ -447,10 +449,50 @@ void Game::captureUi(const std::filesystem::path& directory) {
   clickDialogButton("CityPaper");
   gui->draw(*painter);
   saveUiScreenshot(directory / "city-paper.png");
-  auto* newspaper = dynamic_cast<Window*>(gui->findComponent("CityTimes"));
-  if(!newspaper) throw std::runtime_error("Newspaper did not open");
-  windowmanager->removeWindow(newspaper);
-  closeHallForMap();
+  if(!gui->findComponent("CityTimes")) throw std::runtime_error("Newspaper did not open");
+  // Exercise both archive tabs, then a live issue location.
+  const auto savedNews=world->evolution.news;
+  world->evolution.news={"Fire put out; crew returning.",
+    "Year 0, month 1 | Winter | 100 residents (+4), 60% approval, 0 upgraded buildings. Treasury $200000."};
+  for(int section=0;section<2;++section) {
+    clickDialogButton("PaperArchive");
+    auto* archiveLink=dynamic_cast<Paragraph*>(windowmanager->findComponent("dialog-action-"+std::to_string(section)));
+    if(!archiveLink || !archiveLink->firstLinkPoint())
+      throw std::runtime_error("Newspaper archive section missing");
+    const auto pos=archiveLink->relative2Global(*archiveLink->firstLinkPoint());
+    clickAt(pos.x,pos.y);
+    gui->draw(*painter);
+    saveUiScreenshot(directory / (section==0 ? "city-paper-incidents.png" : "city-paper-history.png"));
+    clickDialogButton("ok-button");
+  }
+  world->evolution.news=savedNews;
+  clickDialogButton("PaperVisit");
+  auto* issueLink=dynamic_cast<Paragraph*>(windowmanager->findComponent("dialog-action-0"));
+  if(!issueLink || !issueLink->firstLinkPoint())
+    throw std::runtime_error("Newspaper failed to locate a current building");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "city-paper-current-issues.png");
+  auto* issueScroll=issueLink->getParent()->getParent();
+  const auto issueCenter=issueScroll->relative2Global(issueScroll->getSize()/2);
+  const auto issueTop=issueScroll->relative2Global(Vector2()).y;
+  for(int attempt=0;attempt<200;++attempt) {
+    const auto pos=issueLink->relative2Global(*issueLink->firstLinkPoint());
+    if(pos.y>=issueTop && pos.y<issueTop+issueScroll->getHeight()) break;
+    SDL_Event wheel{};
+    wheel.type=SDL_EVENT_MOUSE_WHEEL;
+    wheel.wheel.mouse_x=issueCenter.x;
+    wheel.wheel.mouse_y=issueCenter.y;
+    wheel.wheel.y=pos.y<issueTop ? 1 : -1;
+    wheel.wheel.integer_y=int(wheel.wheel.y);
+    gui->event(Event(wheel));
+  }
+  const auto issuePoint=issueLink->relative2Global(*issueLink->firstLinkPoint());
+  clickAt(issuePoint.x,issuePoint.y);
+  if(windowmanager->hasOpenWindows() || gameview->focusSize==0)
+    throw std::runtime_error("Newspaper issue link did not focus a building");
+  gui->draw(*painter);
+  saveUiScreenshot(directory / "city-paper-focused.png");
+  gameview->clearLocation();
   for(int layer=0;layer<GameView::layerCount;++layer) {
     gameview->chooseLayer(layer);
     gui->draw(*painter);
@@ -783,6 +825,30 @@ void Game::captureUi(const std::filesystem::path& directory) {
     capture("rail-modern.png",3000);
     if(gameview->railActorsByTile.size()<3)
       throw std::runtime_error("Native modern train consist was not generated");
+    // Extend the water fixture to a wide coast, build a real port and
+    // fishery, then verify that actual native actors have usable routes.
+    for(int x=22;x<=38;++x) for(int y=30;y<=58;++y) {
+      auto* tile=world->map({x,y});
+      tile->setTerrain(GROUP_WATER);
+      tile->flags|=FLAG_IS_RIVER;
+    }
+    world->total_money=5000000;
+    world->buildConstruction(portConstructionGroup,{18,34});
+    world->buildConstruction(*ConstructionGroup::getConstructionGroup(GROUP_FISHERY),{39,34});
+    world->map.desert_water_frontiers(MapPoint(17,29),MapPoint(41,59));
+    gameview->riverRoutesAt=-1;
+    gameview->show({29,39});
+    capture("marine-traffic.png",22000);
+    const auto ship=std::find_if(gameview->riverBoats.begin(),gameview->riverBoats.end(),
+      [](const auto& boat){return boat.ocean && boat.buildingGroup==GROUP_PORT;});
+    const auto fishing=std::find_if(gameview->riverBoats.begin(),gameview->riverBoats.end(),
+      [](const auto& boat){return boat.fishing && boat.buildingGroup==GROUP_FISHERY;});
+    if(ship==gameview->riverBoats.end() || fishing==gameview->riverBoats.end() ||
+       !coastalOpening(*world,ship->path.back()))
+      throw std::runtime_error("Native coastal port or fishing route missing");
+    const int fishStop=(int(fishing->path.size())-1)*fishing->tileTime+1000;
+    const int cycle=2*(int(fishing->path.size())-1)*fishing->tileTime+fishing->dockTime+fishing->farTime;
+    capture("marine-fishing.png",(fishStop-fishing->offset)%cycle+cycle);
   }
   // Real renderer regression: large maps at maximum zoom-out must use a
   // single cached overview. Panning and atmospheric frames do not rerasterize

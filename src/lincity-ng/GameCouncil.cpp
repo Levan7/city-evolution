@@ -23,6 +23,7 @@
 
 #include <numeric>
 #include "Game.hpp"
+#include "CityNews.hpp"
 #include "StartupLog.hpp"
 #include "lincity/modules/civic_buildings.hpp"
 
@@ -544,22 +545,75 @@ void Game::cityPaper() {
     std::to_string(CityEvolution::harvestPercent(world->total_time)) + "% of normal this season." +
     (advice.size()>1 ? " " + advice[1].title + "." : ""));
   auto* siteButton=getButton(*paper,"PaperVisit");
-  if(!advice.empty() && !advice.front().locations.empty()) {
-    const auto location=advice.front().locations.front();
-    siteButton->clicked.connect([this,paper,location](Button*) {
-      windowmanager->removeWindow(paper);
-      closeHallForMap();
-      getGameView().focusLocation(location);
-    });
-  } else {
-    siteButton->setCaptionText("Council report");
-    siteButton->clicked.connect([this](Button*) {showCityAdvisors();});
-  }
+  siteButton->setCaptionText("Locate current issues");
+  siteButton->clicked.connect([this,paper](Button*) {
+    windowmanager->removeWindow(paper);
+    DialogBuilder report;
+    report.titleText("Current city problems — locate a site").buttonSet(DialogBuilder::ButtonSet::OK);
+    const auto& city=world->evolution;
+    const auto advice=city.advise(*world);
+    if(advice.empty()) report.messageAddText("No current council warnings.");
+    for(const auto& a : advice) {
+      report.messageAddTextBold(a.title);
+      report.messageAddText(a.text);
+      for(const auto point : a.locations) {
+        if(!world->map.is_visible(point)) continue;
+        const auto* building=world->map(point)->reportingConstruction;
+        if(!building || building->isDead()) continue;
+        const int district=city.districtAt(point.x,point.y);
+        std::string label=building->constructionGroup->name+
+          (district<0 ? std::string() : " in "+city.districts[district].name)+
+          " ("+std::to_string(point.x)+", "+std::to_string(point.y)+")";
+        if(a.title=="Homes short of goods" || a.title=="Businesses and services short of goods")
+          label+=" — "+std::to_string(building->commodityCount[STUFF_GOODS])+" of "+
+            std::to_string(CityEvolution::dailyNeed(*building,STUFF_GOODS))+" goods needed";
+        if(a.title=="Goods production blocked") {
+          const auto blocker=CityEvolution::supplyBlock(*building);
+          if(!blocker.empty()) label+=" — "+blocker;
+        }
+        report.messageAddAction("Go to "+label,[this,point] {
+          closeHallForMap();
+          getGameView().focusLocation(point);
+        });
+      }
+    }
+    report.build();
+  });
   getButton(*paper,"PaperArchive")->clicked.connect([this](Button*) {
     DialogBuilder archive;
-    archive.titleText("The City Times archive").buttonSet(DialogBuilder::ButtonSet::OK);
-    if(world->evolution.news.empty()) archive.messageAddText("The first issue arrives at the monthly review.");
-    for(const auto& item:world->evolution.news) archive.messageAddText(item);
+    archive.titleText("The City Times — past issues").buttonSet(DialogBuilder::ButtonSet::OK);
+    archive.messageAddText("Read past incidents separately from routine monthly statistics. Newest entries first.");
+    archive.messageAddAction("News and incidents", [this] {
+      DialogBuilder events;
+      events.titleText("The City Times — news and incidents").buttonSet(DialogBuilder::ButtonSet::OK);
+      const auto items=CityNews::events(world->evolution.news);
+      events.messageAddText("Historical events may already be resolved. Open current issues to find active problems.");
+      std::string previous;
+      for(const auto& item : items) {
+        if(item.period!=previous) {
+          events.messageAddTextBold(item.period);
+          previous=item.period;
+        }
+        events.messageAddText(item.text);
+      }
+      if(items.empty()) events.messageAddText("No recorded incidents yet.");
+      events.build();
+    });
+    archive.messageAddAction("Monthly city history", [this] {
+      DialogBuilder history;
+      history.titleText("The City Times — monthly history").buttonSet(DialogBuilder::ButtonSet::OK);
+      bool found=false;
+      for(const auto& line : world->evolution.news) {
+        const auto edition=CityNews::monthly(line);
+        if(edition.date.empty()) continue;
+        found=true;
+        history.messageAddTextBold(edition.date);
+        history.messageAddText(edition.summary);
+        history.messageAddText(edition.treasury);
+      }
+      if(!found) history.messageAddText("The first edition arrives at the monthly review.");
+      history.build();
+    });
     archive.build();
   });
   windowmanager->addWindow(std::move(panel));

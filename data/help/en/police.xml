@@ -2,5 +2,5 @@
 <Document style="helpdocument">
   <Paragraph style="htitle">Police</Paragraph>
   <img src="images/emergency/police-station.png" width="220" height="175" />
-  <Paragraph style="hp">Build from Services at 0.5% technology. Corruption checks and their three-month grace period begin only when police become available. Police provide staffed emergency response; fund them in City Hall &gt; Budget / public services.</Paragraph>
+  <Paragraph style="hp">Build from Services at 0.5% technology. Corruption checks and their three-month grace period begin only when police become available. Police can be constructed on credit after unlocking, even when the city is in debt. Police provide staffed emergency response; fund them in City Hall &gt; Budget / public services.</Paragraph>
 </Document>

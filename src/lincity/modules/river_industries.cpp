@@ -306,8 +306,32 @@ bool touchesNavigableWater(const World& world, MapPoint point, int size) {
   return !shorelineWater(world, point, size).empty();
 }
 
-std::vector<MapPoint> waterRoute(const World& world, MapPoint start, MapPoint goal, int maxDistance) {
-  if(!world.map.is_visible(start) || !world.map(start)->is_river()) return {};
+bool openBoatWater(const World& world, MapPoint p) {
+  return world.map.is_visible(p) && world.map(p)->is_river() &&
+    world.map(p)->is_water() && !world.map(p)->is_transport();
+}
+
+bool coastalOpening(const World& world, MapPoint p) {
+  const int edge=world.map.len()-2;
+  // A genuinely wide water exit, not a one-tile inland river outlet.
+  if(p.y==1 || p.y==edge) {
+    if(openBoatWater(world,p) && openBoatWater(world,p.w()) &&
+      openBoatWater(world,p.e()) && openBoatWater(world,p.w(2)) &&
+      openBoatWater(world,p.e(2))) return true;
+  }
+  if(p.x==1 || p.x==edge) {
+    if(openBoatWater(world,p) && openBoatWater(world,p.n()) &&
+      openBoatWater(world,p.s()) && openBoatWater(world,p.n(2)) &&
+      openBoatWater(world,p.s(2))) return true;
+  }
+  return false;
+}
+
+std::vector<MapPoint> waterRoute(const World& world, MapPoint start, MapPoint goal, int maxDistance, bool openOnly) {
+  const auto navigable=[&](MapPoint p) {
+    return openOnly ? openBoatWater(world,p) : world.map.is_visible(p) && world.map(p)->is_river();
+  };
+  if(!navigable(start)) return {};
   const bool findFurthest = goal == MapPoint(-1,-1);
   std::unordered_map<MapPoint, MapPoint> previous{{start, start}};
   std::queue<std::pair<MapPoint, int>> pending;
@@ -320,8 +344,7 @@ std::vector<MapPoint> waterRoute(const World& world, MapPoint start, MapPoint go
     if(p == goal) break;
     if(distance >= maxDistance) continue;
     for(auto next : {p.n(), p.e(), p.s(), p.w()})
-      if(world.map.is_visible(next) && world.map(next)->is_river() &&
-         previous.emplace(next, p).second) pending.emplace(next, distance + 1);
+      if(navigable(next) && previous.emplace(next, p).second) pending.emplace(next, distance + 1);
   }
   if(!findFurthest && end != goal) return {};
   std::vector<MapPoint> route;
@@ -329,6 +352,28 @@ std::vector<MapPoint> waterRoute(const World& world, MapPoint start, MapPoint go
   route.push_back(start);
   std::reverse(route.begin(), route.end());
   return route;
+}
+
+std::vector<MapPoint> coastalWaterRoute(const World& world, MapPoint start) {
+  if(!openBoatWater(world,start)) return {};
+  std::unordered_map<MapPoint,MapPoint> previous{{start,start}};
+  std::queue<MapPoint> pending;
+  pending.push(start);
+  while(!pending.empty()) {
+    const auto p=pending.front();
+    pending.pop();
+    if(p!=start && coastalOpening(world,p)) {
+      std::vector<MapPoint> route;
+      for(auto tile=p;tile!=start;tile=previous.at(tile)) route.push_back(tile);
+      route.push_back(start);
+      std::reverse(route.begin(),route.end());
+      return route;
+    }
+    for(auto next : {p.n(),p.e(),p.s(),p.w()})
+      if(openBoatWater(world,next) && previous.emplace(next,p).second)
+        pending.push(next);
+  }
+  return {};
 }
 
 RiverIndustry::RiverIndustry(World& world, ConstructionGroup* group) : Construction(world) {

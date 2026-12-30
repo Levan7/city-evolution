@@ -36,6 +36,7 @@
 #include "lincity/modules/civic_buildings.hpp"
 #include "lincity/traffic_era.hpp"
 #include "RailVisual.hpp"
+#include "MarineVisual.hpp"
 
 #include <SDL3/SDL.h>                     // for SDL_Scancode, SDL_BUTTON_LEFT
 #include <SDL3_image/SDL_image.h>         // for IMG_Load
@@ -812,15 +813,16 @@ void GameView::drawRiverTraffic(Painter& painter) {
   const auto& world = getWorld();
   const auto& map = world.map;
   const int clock = world.evolution.visualTime;
-  if(riverRoutesAt < 0 || clock - riverRoutesAt >= 10000) {
+  if(riverRoutesAt < 0 || (clock-riverRoutesAt+3600000)%3600000 >= 20000) {
     riverRoutesAt = clock;
     riverBoats.clear();
-    const auto addBoat = [&](MapPoint start, MapPoint dock, int group, const char* sprite,
-                             int distance, int tileTime, int stopTime, int pixelWidth) {
-      auto route = waterRoute(world, start, {-1,-1}, distance);
-      if(route.size() < 3) return;
+    const auto addBoat = [&](std::vector<MapPoint> route, MapPoint dock, int group,
+                             const char* sprite, int tileTime, int dockTime, int farTime,
+                             int pixelWidth, bool fishing, bool ocean) {
+      if(route.size() < 2 || riverBoats.size()>=28) return;
+      const int offset=(route.front().x*1937+route.front().y*3671)%90000;
       riverBoats.push_back({sprite, std::move(route), dock, group,
-        int(riverBoats.size()) * 1700, tileTime, stopTime, pixelWidth});
+        offset, tileTime, dockTime, farTime, fishing, ocean, pixelWidth});
     };
     const int side = map.len();
     for(int region = 1; region <= 3; ++region) {
@@ -828,22 +830,56 @@ void GameView::drawRiverTraffic(Painter& painter) {
       MapPoint start(-1,-1);
       for(int y = row; y < std::min(side - 1, row + 9) && start.x < 0; ++y)
         for(int x = 1; x < side - 1; ++x)
-          if(map({x,y})->is_river()) { start = {x,y}; break; }
-      if(start.x >= 0) addBoat(start, {}, 0, "cabin-launch", 24, 1450, 1000, 51);
+          if(openBoatWater(world,{x,y})) { start = {x,y}; break; }
+      if(start.x >= 0)
+        addBoat(waterRoute(world,start,{-1,-1},24,true),{},0,"cabin-launch",
+          1450,1000,1500,51,false,false);
     }
+    // Three dispersed sea fishing grounds, independent of the fishery economy.
+    // The generated coast is along the southern edge; other coastlines also work.
+    for(int region=1;region<=3;++region) {
+      const int center=side*region/4;
+      MapPoint start(-1,-1);
+      for(int i=-8;i<=8 && start.x<0;++i) {
+        for(auto edge : {MapPoint(center+i,side-2),MapPoint(center+i,1),
+                        MapPoint(1,center+i),MapPoint(side-2,center+i)}) {
+          if(!coastalOpening(world,edge)) continue;
+          const auto inland=edge.y==side-2 ? edge.n(2) : edge.y==1 ? edge.s(2) :
+            edge.x==1 ? edge.e(2) : edge.w(2);
+          if(openBoatWater(world,inland)) {start=inland;break;}
+        }
+      }
+      if(start.x>=0)
+        addBoat(waterRoute(world,start,{-1,-1},6,true),{},0,"fishing-skiff",
+          2000,18000,26000,42,true,false);
+    }
+    int freighters=0;
     for(const auto* building : map.constructions) {
       if(building->isDead() || riverBoats.size() >= 28) continue;
       const int group = building->constructionGroup->group;
       if(group != GROUP_PORT && group != GROUP_FISHERY) continue;
-      if(group == GROUP_PORT && static_cast<const Port*>(building)->working_days == 0 &&
-         static_cast<const Port*>(building)->busy == 0) continue;
-      if(group == GROUP_FISHERY && !static_cast<const RiverIndustry*>(building)->operating) continue;
       auto docks = shorelineWater(world, building->point, building->constructionGroup->size);
-      if(!docks.empty())
-        addBoat(docks[docks.size() / 2], building->point, group,
-          group == GROUP_PORT ? "coastal-freighter" : "fishing-skiff",
-          group == GROUP_PORT ? 42 : 8, group == GROUP_PORT ? 2300 : 1900,
-          group == GROUP_PORT ? 6500 : 4600, group == GROUP_PORT ? 126 : 42);
+      if(docks.empty()) continue;
+      if(group==GROUP_PORT) {
+        if(freighters>=4) continue;
+        // Only a connected, unobstructed coast permits an ocean freighter.
+        for(auto dock : docks) {
+          auto route=coastalWaterRoute(world,dock);
+          if(route.size()<2) continue;
+          addBoat(std::move(route),building->point,group,"coastal-freighter",
+            1800,9000,12000,126,false,true);
+          ++freighters;
+          break;
+        }
+      } else {
+        for(auto dock : docks) {
+          auto route=waterRoute(world,dock,{-1,-1},8,true);
+          if(route.size()<2) continue;
+          addBoat(std::move(route),building->point,group,"fishing-skiff",
+            1900,4500,24000,42,true,false);
+          break;
+        }
+      }
     }
   }
 
@@ -853,17 +889,12 @@ void GameView::drawRiverTraffic(Painter& painter) {
       if(!dock || dock->isDead() || dock->constructionGroup->group != boat.buildingGroup) continue;
     }
     const int segments = int(boat.path.size()) - 1;
-    const int duration = segments * boat.tileTime;
-    const int time = (clock + boat.offset) % (2 * (duration + boat.dockTime));
-    const bool outbound = time < duration + boat.dockTime;
-    const int elapsed = outbound ? time : time - duration - boat.dockTime;
-    const float index = std::min(float(segments), float(elapsed) / boat.tileTime);
-    const int segment = std::min(segments - 1, int(index));
-    const auto first = boat.path[outbound ? segment : segments - segment];
-    const auto second = boat.path[outbound ? segment + 1 : segments - segment - 1];
-    const float blend = index - segment;
-    if(!map(first)->is_river() || !map(second)->is_river() ||
-       map(blend < .5f ? first : second)->is_transport()) continue;
+    const auto pose=MarineVisual::pose(clock+boat.offset,segments,boat.tileTime,boat.dockTime,boat.farTime);
+    if(boat.ocean && pose.offshore) continue; // the ship has left the map
+    const auto first=boat.path[pose.outbound ? pose.segment : segments-pose.segment];
+    const auto second=boat.path[pose.outbound ? pose.segment+1 : segments-pose.segment-1];
+    const float blend=pose.blend;
+    if(!openBoatWater(world,first) || !openBoatWater(world,second)) continue;
     const Vector2 start = getScreenPoint(first);
     const Vector2 step = getScreenPoint(second) - start;
     const Vector2 center = start + step * blend - Vector2(0, tileHeight * .5f);
@@ -875,15 +906,52 @@ void GameView::drawRiverTraffic(Painter& painter) {
     const float height = width * sprite->getHeight() / sprite->getWidth();
     const int dark = world.evolution.darkness() * 100 / 1000;
     sprite->setLighting(255 - dark, 255 - dark, 255 - dark / 2);
-    if(elapsed < duration) {
+    if(pose.moving) {
       const auto aft = center - step * .21f;
       painter.setLineColor(Color(192,225,226,115));
       painter.drawLine(aft, aft - step * .25f + Vector2(0, 2 * zoom));
       painter.drawLine(aft, aft - step * .25f - Vector2(0, 2 * zoom));
     }
-    painter.drawStretchTexture(sprite, Rect2D(center.x - width / 2, center.y - height * .72f,
-      center.x + width / 2, center.y + height * .28f));
+    if(boat.fishing && !pose.moving && (pose.offshore || !boat.buildingGroup)) {
+      const float phase=(clock%3000)/3000.f;
+      const Vector2 water=center+Vector2(width*.33f,3*zoom);
+      const float radius=(3+phase*9)*zoom;
+      painter.setLineColor(Color(211,235,240,int(110*(1-phase))));
+      Vector2 ripple[12];
+      for(int i=0;i<12;++i) {
+        const float angle=WaterVisual::tau*i/12;
+        ripple[i]=water+Vector2(std::cos(angle)*radius,std::sin(angle)*radius*.4f);
+      }
+      painter.drawPolygon(12,ripple);
+      // A nearly stationary boat, with a subtle fishing line and a water ripple.
+      painter.setLineColor(Color(170,182,164,175));
+      painter.drawLine(center+Vector2(width*.12f,-height*.24f),water);
+    }
+    const float bob=std::sin(clock/900.f+boat.offset)*.6f*zoom;
+    painter.drawStretchTexture(sprite, Rect2D(center.x - width / 2, center.y - height * .72f+bob,
+      center.x + width / 2, center.y + height * .28f+bob));
     sprite->setLighting(255,255,255);
+  }
+  // Small coastal birds: use the existing sea-fishing paths as water anchors.
+  // No per-tile scans, physics or economic effects.
+  if(zoom>=.45f) for(const auto& boat : riverBoats) {
+    if(!boat.fishing || boat.buildingGroup || boat.path.size()<2) continue;
+    const float cycle=std::fmod((clock+boat.offset)/11000.f,2.f);
+    const float travel=cycle<=1.f ? cycle : 2.f-cycle;
+    const float index=travel*(boat.path.size()-1);
+    const int segment=std::min(int(boat.path.size())-2,int(index));
+    const auto a=getScreenPoint(boat.path[segment]);
+    const auto b=getScreenPoint(boat.path[segment+1]);
+    for(int i=0;i<2;++i) {
+      const auto location=a+(b-a)*(index-segment)-
+        Vector2((i*18-9)*zoom,(32+i*8)*zoom);
+      if(location.x<0 || location.y<0 || location.x>getWidth() || location.y>getHeight()) continue;
+      const float wing=(2.5f+2.f*std::sin(clock/110.f+i))*zoom;
+      const int shade=235-world.evolution.darkness()*100/1000;
+      painter.setLineColor(Color(shade,shade,shade,220));
+      painter.drawLine(location-Vector2(6*zoom,wing),location);
+      painter.drawLine(location,location+Vector2(6*zoom,-wing));
+    }
   }
 }
 

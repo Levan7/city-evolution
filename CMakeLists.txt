@@ -22,14 +22,14 @@
 
 cmake_minimum_required(VERSION 3.21)
 
-project(lincity-ng
+project(city-evolution
   VERSION 2.17.0
   LANGUAGES CXX C
   DESCRIPTION "A city simulation game"
-  HOMEPAGE_URL "https://github.com/lincity-ng/lincity-ng"
+  HOMEPAGE_URL "https://github.com/Levan7/city-evolution"
 )
 set(PROJECT_NAME_PRETTY "City Evolution")
-set(APPSTREAM_ID "io.github.lincity_ng.lincity-ng")
+set(APPSTREAM_ID "io.github.levan7.city-evolution")
 
 
 ### dependencies
@@ -167,7 +167,7 @@ include(GetGitRevisionDescription)
 if(DEFINED LINCITYNG_VERSION_SUFFIX AND NOT (LINCITYNG_VERSION_SUFFIX STREQUAL ""))
 	set(FULL_PROJECT_VERSION "${PROJECT_VERSION}-${LINCITYNG_VERSION_SUFFIX}")
 else()
-	git_describe_working_tree(FULL_PROJECT_VERSION --match lincity-ng-*)
+	git_describe_working_tree(FULL_PROJECT_VERSION --match v*-preview)
 	if(FULL_PROJECT_VERSION)
 		string(SUBSTRING ${FULL_PROJECT_VERSION} 11 -1 FULL_PROJECT_VERSION)
 	else()
@@ -253,17 +253,17 @@ endif()
 set(CPACK_PACKAGE_CHECKSUM SHA256)
 
 # package metadata
-set(CPACK_PACKAGE_ICON "${CMAKE_SOURCE_DIR}/data/${APPSTREAM_ID}.png")
+set(CPACK_PACKAGE_ICON "${CMAKE_SOURCE_DIR}/data/io.github.lincity_ng.lincity-ng.png")
 set(CPACK_RESOURCE_FILE_README "${CMAKE_SOURCE_DIR}/README.md")
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/COPYING.txt")
 set(CPACK_PACKAGE_VERSION ${FULL_PROJECT_VERSION})
 
 # NSIS generator
-set(CPACK_NSIS_MUI_ICON "${CMAKE_SOURCE_DIR}/data/${APPSTREAM_ID}.ico")
+set(CPACK_NSIS_MUI_ICON "${CMAKE_SOURCE_DIR}/data/io.github.lincity_ng.lincity-ng.ico")
 set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL YES)
 set(CPACK_NSIS_MODIFY_PATH YES)
 set(CPACK_NSIS_IGNORE_LICENSE_PAGE YES)
-set(CPACK_NSIS_DISPLAY_NAME "LinCity-NG")
+set(CPACK_NSIS_DISPLAY_NAME "City Evolution")
 
 # misc packaging options
 if(CMAKE_CXX_FLAGS_${BUILD_TYPE_UPPER} MATCHES "(^| )-g( |$)")

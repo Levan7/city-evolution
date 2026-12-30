@@ -185,10 +185,12 @@ void distributeWarehouseFreight(World& world) {
           if(missing <= 0) break;
           if(link.distance > reach) continue;
           const auto& rule = link.tile->localTradeRule(stuff);
-          const int reserve = rule.maxload / TRANSPORT_RATE;
+          // These are circulating goods, not a minimum inventory requirement.
+          // Even one unit in a track is usable when a connected customer is short.
+          if(!rule.give) continue;
           const int before = warehouse->commodityCount[stuff];
           transfer(*link.tile, *warehouse, id, i,
-            std::min(missing, link.tile->commodityCount[stuff] - reserve));
+            std::min(missing, link.tile->commodityCount[stuff]));
           missing -= warehouse->commodityCount[stuff] - before;
         }
       }
@@ -203,6 +205,23 @@ void distributeWarehouseFreight(World& world) {
           return priority(*a.first) > priority(*b.first);
         });
       }
+      // First satisfy essential demand across the catchment. Do not fill a
+      // single customer's reserve or a huge market before other customers.
+      if(stuff == STUFF_GOODS) {
+        std::rotate(endpoints.begin(), endpoints.begin() +
+          (endpoints.empty() ? 0 : world.total_time % endpoints.size()), endpoints.end());
+        for(auto [buyer,route] : endpoints) {
+          const auto& demand = buyer->localTradeRule(stuff);
+          if(!demand.take || demand.give) continue;
+          transfer(*warehouse,*buyer,route,i,
+            CityEvolution::dailyNeed(*buyer,stuff)-buyer->commodityCount[stuff]);
+        }
+      }
+      if(stuff == STUFF_GOODS)
+        std::stable_partition(endpoints.begin(),endpoints.end(),[](const auto& e) {
+          return CityEvolution::dailyNeed(*e.first,STUFF_GOODS)>0 &&
+            !e.first->localTradeRule(STUFF_GOODS).give;
+        });
       for(auto [buyer,route] : endpoints) {
         const int group = buyer->constructionGroup->group;
         if(GROUP_IS_RESIDENCE(group) &&
@@ -225,10 +244,70 @@ void distributeWarehouseFreight(World& world) {
         if(group == GROUP_MARKET && stuff == STUFF_FOOD &&
            buyer->commodityCount[STUFF_LABOR] < static_cast<Market*>(buyer)->labor) continue;
         if(demand.take) warehouse->freightHasBuyer = true;
-        const int target = stuff == STUFF_GOODS && GROUP_IS_RESIDENCE(group)
+        const int target = stuff == STUFF_GOODS && CityEvolution::dailyNeed(*buyer, stuff)>0
           ? std::min(demand.maxload, 3 * CityEvolution::dailyNeed(*buyer, stuff))
           : group==GROUP_MARKET ? demand.maxload/4 : demand.maxload/2;
         transfer(*warehouse,*buyer,route,i,target-buyer->commodityCount[stuff]);
+      }
+    }
+  }
+}
+
+void distributeMarketGoods(World& world) {
+  std::map<Construction*,int> picked;
+  for(auto* building : world.map.constructions) {
+    if(building->constructionGroup->group != GROUP_MARKET || !available(world,*building))
+      continue;
+    auto& market = static_cast<Market&>(*building);
+    const auto rule = market.localTradeRule(STUFF_GOODS);
+    if(!rule.give || market.commodityCount[STUFF_LABOR] < market.labor) continue;
+    std::vector<Construction*> customers;
+    std::vector<Construction*> sources;
+    std::set<Construction*> seen;
+    auto visit = [&](Construction* c) {
+      if(!seen.insert(c).second || !available(world,*c)) return;
+      const auto supply = c->localTradeRule(STUFF_GOODS);
+      if(supply.take && !supply.give && CityEvolution::dailyNeed(*c,STUFF_GOODS)>0)
+        customers.push_back(c);
+      // Only local producers and directly adjacent surface transport.
+      // Other markets, ports and warehouses keep their existing freight rules.
+      if(supply.give && (!supply.take || (c->flags & FLAG_IS_TRANSPORT)) &&
+        c->constructionGroup->group!=GROUP_PORT && !floodDisrupts(world,c->point))
+        sources.push_back(c);
+    };
+    for(auto* c : market.neighbors) visit(c);
+    for(auto* c : market.partners) visit(c);
+    if(customers.empty()) continue;
+    std::sort(customers.begin(),customers.end(),[](auto* a,auto* b) {
+      return std::tie(a->point.y,a->point.x)<std::tie(b->point.y,b->point.x);
+    });
+    std::rotate(customers.begin(),customers.begin()+world.total_time%customers.size(),customers.end());
+    // Fill one day's need first, then a small two-day reserve. Holding stock
+    // in a massive market bin is not useful when households cannot buy it.
+    for(int days : {1,2}) {
+      long long shortage=0;
+      for(auto* c : customers)
+        shortage+=std::max(0,std::min(c->localTradeRule(STUFF_GOODS).maxload,
+          days*CityEvolution::dailyNeed(*c,STUFF_GOODS))-c->commodityCount[STUFF_GOODS]);
+      if(rule.take) for(auto* source : sources) {
+        const int amount=static_cast<int>(std::min<long long>({
+          shortage-market.commodityCount[STUFF_GOODS],
+          source->commodityCount[STUFF_GOODS],
+          rule.maxload-market.commodityCount[STUFF_GOODS],
+          source->localTradeRule(STUFF_GOODS).maxload/TRANSPORT_RATE-picked[source]}));
+        if(amount<=0) continue;
+        source->commodityCount[STUFF_GOODS]-=amount;
+        picked[source]+=amount;
+        market.commodityCount[STUFF_GOODS]+=amount;
+      }
+      for(auto* c : customers) {
+        const auto demand=c->localTradeRule(STUFF_GOODS);
+        const int target=std::min(demand.maxload,days*CityEvolution::dailyNeed(*c,STUFF_GOODS));
+        const int amount=std::min(target-c->commodityCount[STUFF_GOODS],market.commodityCount[STUFF_GOODS]);
+        if(amount<=0) continue;
+        market.commodityCount[STUFF_GOODS]-=amount;
+        c->commodityCount[STUFF_GOODS]+=amount;
+        world.taxable.goods+=amount;
       }
     }
   }

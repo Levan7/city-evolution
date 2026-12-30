@@ -321,11 +321,11 @@ Config::save(std::filesystem::path configFile) try {
 
 void
 Config::init(int argc, char** argv) {
-  if(const char *envConfigFile = getenv("LINCITYNG_CONFIG_FILE"))
+  if(const char *envConfigFile = getenv("CITY_EVOLUTION_CONFIG_FILE"))
     configFile.session = std::filesystem::path(envConfigFile);
-  if(const char *envAppDataDir = getenv("LINCITYNG_APP_DATA_DIR"))
+  if(const char *envAppDataDir = getenv("CITY_EVOLUTION_APP_DATA_DIR"))
     appDataDir.session = std::filesystem::path(envAppDataDir);
-  if(const char *envUserDataDir = getenv("LINCITYNG_USER_DATA_DIR"))
+  if(const char *envUserDataDir = getenv("CITY_EVOLUTION_USER_DATA_DIR"))
     userDataDir.session = std::filesystem::path(envUserDataDir);
 
   for(int argi = 1; argi < argc; ++argi) {
@@ -398,7 +398,7 @@ Config::init(int argc, char** argv) {
   if(!std::filesystem::is_directory(appDataDir.get())) {
     fmt::println(stderr, "error: app data location is not a directory: {}"
       "\n  Use `--app-data` to set the correct app data location."
-      " Otherwise, LinCity-NG will likely crash.",
+      " Otherwise, City Evolution cannot load its assets.",
       appDataDir.get()
     );
   }

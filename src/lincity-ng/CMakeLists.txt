@@ -17,6 +17,8 @@ add_executable(lincity-ng
   GameView.cpp
   GameViewEffects.cpp
   GameView.hpp
+  CityNews.hpp
+  MarineVisual.hpp
   CityOverview.hpp
   WaterVisual.hpp
   RailVisual.hpp
@@ -48,6 +50,7 @@ add_executable(lincity-ng
   Util.hpp
 )
 
+set_target_properties(lincity-ng PROPERTIES OUTPUT_NAME city-evolution)
 if(WIN32)
   enable_language(RC)
   set_target_properties(lincity-ng PROPERTIES OUTPUT_NAME CityEvolution)

@@ -2,6 +2,14 @@
 
 ## City Evolution — Preview 40
 
+### Hotfix 1
+
+- Fix low-volume goods distribution along connected transport and at staffed markets. Prioritize immediate customer needs, then modest reserves; preserve trade rules and freight capacity. Restart potteries immediately after inputs arrive instead of waiting 25 days.
+- Give the City Times a separate active-problems list with clickable building locations and exact goods stocks/needs, plus separate incident and monthly archives.
+- Give fishing boats extended stationary fishing periods, add a few offshore fishermen and coastal birds, and route container ships between ports and navigable ocean exits.
+- Allow police stations to be built on credit once their technology unlocks.
+- Use the City Evolution application identity and new installation, save and configuration paths. Start fresh, leaving earlier data untouched.
+
 - Follow advisor, property and newspaper links to a marked building footprint and its inspection report.
 - Build a ski resort, golf course or concert hall in Civic. Staffed, supplied sites attract hotel guests and earn service revenue. Skiing peaks in winter and golf in summer on the simulation calendar.
 - City Outlook starts in spring. The first four seasons last one hour of play each, then two hours each. Save your progress, select a fixed season or preview the cycle in Quick mode. Holiday snow takes priority from November 15 through January 15.

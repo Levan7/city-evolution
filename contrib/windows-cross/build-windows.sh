@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-compile City Evolution (LinCity-NG) for 64-bit Windows from Ubuntu 24.04, and package it as a zip.
+# Cross-compile City Evolution for 64-bit Windows from Ubuntu 24.04, and package it as a zip.
 # Run from the root of the source tree:   contrib/windows-cross/build-windows.sh
 # This is the exact recipe used to produce the Windows build. Takes about 30 minutes on one CPU core.
 set -e
@@ -30,7 +30,7 @@ cmake -S . -B build/win -G Ninja -DCMAKE_TOOLCHAIN_FILE=$HERE/toolchain.cmake -D
 cmake --build build/win
 # Package: game files + the DLLs it needs.
 OUT=$SRC/build/CityEvolution-Windows-x64
-mkdir -p "$OUT/Game" "$OUT/Settings" "$OUT/PortableData"
+mkdir -p "$OUT/Game" "$OUT/Settings" "$OUT/CityEvolutionData"
 cmake --install build/win --prefix "$OUT/Game"
 GCCDLL=$(dirname $(find /usr/lib/gcc/x86_64-w64-mingw32 -name libstdc++-6.dll | grep posix | head -1))
 cp "$WINPREFIX"/bin/*.dll "$GCCDLL/libstdc++-6.dll" "$GCCDLL/libgcc_s_seh-1.dll" /usr/x86_64-w64-mingw32/lib/libwinpthread-1.dll "$OUT/Game/bin/"

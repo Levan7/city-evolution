@@ -345,13 +345,14 @@ std::vector<Advice> CityEvolution::advise(World& w) const {
   auto num = [](int v) { return std::to_string(v); };
   const int unis = w.stats.groupCount[GROUP_UNIVERSITY], schools = w.stats.groupCount[GROUP_SCHOOL];
   int occupiedHomes = 0, darkHomes = 0, jammed = 0, housingCapacity = 0, housed = 0; std::string jamWhere;
-  std::vector<MapPoint> goodsShort, laborShort, dark, hungry, thirsty, blocked, detached;
+  std::vector<MapPoint> goodsShort, homesShort, laborShort, dark, hungry, thirsty, blocked, detached;
   std::string firstBlock;
   int producers = 0;
-  long long distributionGoods = 0;
+  long long distributionGoods = 0, transportGoods = 0, goodsMissing = 0, householdMissing = 0;
   for(const Construction* c : w.map.constructions) {
     const int g = c->constructionGroup->group;
-    if(c->isDead() || (c->flags & (FLAG_EVACUATE|FLAG_IS_TRANSPORT))) continue;
+    if(c->isDead() || (c->flags & FLAG_EVACUATE) || w.civic.burningAt(c->point.y*w.map.len()+c->point.x)) continue;
+    if(c->flags & FLAG_IS_TRANSPORT) { transportGoods += c->commodityCount[STUFF_GOODS]; continue; }
     if((g == GROUP_MARKET || isWarehouseGroup(g) || g == GROUP_PORT)
        && c->localTradeRule(STUFF_GOODS).give)
       distributionGoods += c->commodityCount[STUFF_GOODS];
@@ -367,7 +368,11 @@ std::vector<Advice> CityEvolution::advise(World& w) const {
       }
       const int goodsNeed = dailyNeed(*c,STUFF_GOODS);
       const int laborNeed = dailyNeed(*c,STUFF_LABOR);
-      if(goodsNeed > 0 && c->commodityCount[STUFF_GOODS] < goodsNeed) goodsShort.push_back(c->point);
+      if(c->localTradeRule(STUFF_GOODS).take && goodsNeed > c->commodityCount[STUFF_GOODS]) {
+        const int missing = goodsNeed-c->commodityCount[STUFF_GOODS];
+        if(GROUP_IS_RESIDENCE(g)) { homesShort.push_back(c->point); householdMissing+=missing; }
+        else { goodsShort.push_back(c->point); goodsMissing+=missing; }
+      }
       if(laborNeed > 0 && c->commodityCount[STUFF_LABOR] < laborNeed) laborShort.push_back(c->point);
     }
     if(GROUP_IS_RESIDENCE(g)) {
@@ -447,18 +452,25 @@ std::vector<Advice> CityEvolution::advise(World& w) const {
   urgent(ECONOMY,"Food shortage",hungry,"Check the nearest market and its route to a staffed farm or fishery.");
   urgent(UTILITIES,"Water shortage",thirsty,"Connect a well on wet ground to the neighborhood market.");
   office = ECONOMY;
-  if(!goodsShort.empty() && !blocked.empty()) {
+  if((!goodsShort.empty() || !homesShort.empty()) && !blocked.empty()) {
     add(1,"Goods production blocked",firstBlock+". Inspect these producers before adding capacity.");
     out.back().locations=std::move(blocked);
   }
-  if(!goodsShort.empty()) {
-    add(1, "Buildings short of goods", std::to_string(goodsShort.size()) + " buildings are below their goods target for a day or batch. "
-      + (distributionGoods > 0
-        ? std::to_string(distributionGoods) + " goods are in markets, ports and freight storage. Check each shortage against local receiving settings, staffing and freight routes."
-        : producers ? "Check labor, raw materials and power at existing goods producers before adding factories."
-                    : "Build a pottery supplied with ore and coal, or a textile mill supplied with food and coal or electricity."));
-    out.back().locations = std::move(goodsShort);
-  }
+  auto reportGoods = [&](std::vector<MapPoint>& locations, long long missing, bool homes) {
+    if(locations.empty()) return;
+    add(1, homes ? "Homes short of goods" : "Businesses and services short of goods",
+      num(locations.size()) + (homes ? " occupied homes need " : " workplaces need ") +
+      std::to_string(missing) + " more goods for their next day or batch. " +
+      "City stocks: " + std::to_string(distributionGoods) + " in markets and freight stores; " +
+      std::to_string(transportGoods) + " on transport tiles. " +
+      (distributionGoods+transportGoods > 0
+        ? "Some stock may be outside the local delivery area. Inspect the affected sites and supplying markets."
+        : producers ? "Check workers and raw materials in the goods workshops."
+                    : "Build a pottery supplied with ore, coal and workers."));
+    out.back().locations=std::move(locations);
+  };
+  reportGoods(homesShort,householdMissing,true);
+  reportGoods(goodsShort,goodsMissing,false);
   if(!laborShort.empty()) {
     add(1, "Buildings short of labor", std::to_string(laborShort.size()) + " buildings are below their labor target for a day or batch. "
       + (housingCapacity > housed + w.people_pool

@@ -6,9 +6,18 @@
 
 City Evolution is an open-source city-building simulation developed by **Levan at Biscuit Maker Games**. Grow a small settlement into a modern city where industry, transportation, technology, public services and political decisions are connected.
 
-[**Download Preview 40**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
+[**Download Preview 40 Hotfix 1**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
 
 [![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
+
+## Preview 40 Hotfix 1 — Living Coasts & City Services
+
+- Connected warehouses recover small parcels of goods from transport tiles and meet immediate customer needs before building reserves.
+- Staffed markets deliver actual goods to linked homes, services and workplaces. Goods are conserved and receiving permissions still apply.
+- The City Times separates active problems, historical news and monthly financial/population history. Click an affected building to highlight it; goods reports show the stock and daily need.
+- Fishing boats stop to fish in rivers and at sea; coastal ports have inbound and outbound container ships, with small coastal birds. These visuals do not generate additional resources.
+- Police stations can be financed on credit once the 0.5% technology requirement is reached.
+- City Evolution now uses its own executable, desktop identity and save/configuration directories. Linux defaults to `~/.local/share/city-evolution/` and `~/.config/city-evolution.conf`; Windows portable releases store saves in `CityEvolutionData/`. New installations start fresh, without deleting older files.
 
 ## Preview 40 — Four Seasons & Tourism
 
@@ -104,7 +113,7 @@ and game. With SDL already installed:
 ```sh
 cmake -S . -B build -DENABLE_NLS=OFF -DLINCITYNG_EVOLUTION_CHECKS=ON
 cmake --build build --parallel
-./build/bin/lincity-ng --app-data build/share/lincity-ng
+./build/bin/city-evolution --app-data build/share/city-evolution
 ```
 
 The optional simulation checks are built under `build/tests/city-evolution`.

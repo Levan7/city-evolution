@@ -60,11 +60,11 @@ Pottery::Pottery(World& world, ConstructionGroup *cstgrp) :
 {
   this->constructionGroup = cstgrp;
   this->anim = 0; // or real_time?
-  this->pauseCounter = 0;
   this->busy = 0;
   this->working_days = 0;
   this->animate_enable = false;
   initialize_commodities();
+  this->pauseCounter = 0;
 
   commodityMaxProd[STUFF_GOODS] = 100 * POTTERY_MADE_GOODS;
   commodityMaxCons[STUFF_ORE] = 100 * POTTERY_ORE_MAKE_GOODS;
@@ -80,9 +80,8 @@ void Pottery::update()
         working_days = 0;
     }
 
-    if (pauseCounter++ < 0)
-    {   return;}
-
+    // Retry the recipe each day. A missed delivery must not close the
+    // workshop for 25 days after its inputs have been restored.
     if ((commodityCount[STUFF_GOODS] + POTTERY_MADE_GOODS <= MAX_GOODS_AT_POTTERY)
      && (commodityCount[STUFF_ORE] >= POTTERY_ORE_MAKE_GOODS)
      && (commodityCount[STUFF_COAL] >= POTTERY_COAL_MAKE_GOODS)
@@ -100,7 +99,6 @@ void Pottery::update()
     else
     {
         animate_enable = false;
-        pauseCounter = -POTTERY_CLOSE_TIME;
         return;
     }
 }
