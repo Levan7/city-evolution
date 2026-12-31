@@ -9,22 +9,59 @@
 #include <cmath>
 #include <deque>
 #include <limits>
+#include <queue>
+#include <functional>
 #include <vector>
 
 namespace Terrain {
+namespace {
+template<class Update>
+void distanceSweep(int n, std::vector<int>& values, Update update) {
+  for(int y=0;y<n;++y) for(int x=0;x<n;++x) {
+    const int i=y*n+x;
+    if(x) update(values[i],values[i-1]);
+    if(y) update(values[i],values[i-n]);
+  }
+  for(int y=n-1;y>=0;--y) for(int x=n-1;x>=0;--x) {
+    const int i=y*n+x;
+    if(x+1<n) update(values[i],values[i+1]);
+    if(y+1<n) update(values[i],values[i+n]);
+  }
+}
+// Weighted distance propagation: land grades remain at one level per edge,
+// while a river can descend two levels on a connected waterfall lip.
+void gradeBounds(const Map& m,std::vector<int>& height,bool minimum) {
+  const int n=m.len();
+  using Entry=std::pair<int,int>;
+  std::priority_queue<Entry,std::vector<Entry>,std::greater<Entry>> pending;
+  const int sign=minimum?-1:1;
+  for(int i=0;i<n*n;++i) pending.emplace(height[i]*sign,i);
+  while(!pending.empty()) {
+    const auto [value,i]=pending.top();pending.pop();
+    if(value!=height[i]*sign) continue;
+    const MapPoint p(i%n,i/n);
+    for(auto q:{p.e(),p.w(),p.n(),p.s()}) if(m.is_inside(q)) {
+      const int j=q.y*n+q.x;
+      const int cost=m(p)->is_water() && m(q)->is_water()?maxWaterDrop:1;
+      if(value+cost<height[j]*sign) {
+        height[j]=(value+cost)*sign;pending.emplace(value+cost,j);
+      }
+    }
+  }
+}
+unsigned mix(unsigned v) {
+  v^=v>>16; v*=0x7feb352du; v^=v>>15; v*=0x846ca68bu; return v^(v>>16);
+}
+}
 void generate(World& world, unsigned seed) {
-  Map& m = world.map;
-  const int n = m.len();
-  m.reliefEnabled = true;
-  // Existing hydrology/ecology altitudes are retained; visual relief is a
-  // separate bounded layer. All water and starter sites are at level zero.
-  std::vector<int> dist(n*n, n*2);
-  std::deque<MapPoint> queue;
-  auto pin = [&](MapPoint p) {
-    const int id=p.y*n+p.x;
-    if(dist[id]) { dist[id]=0; queue.push_back(p); }
-  };
-  for(const auto& t:m) if(t.is_water() || m.is_border(t.point)) pin(t.point);
+  Map& m=world.map;
+  const int n=m.len();
+  m.reliefEnabled=true;
+  const auto id=[n](MapPoint p){return p.y*n+p.x;};
+  std::vector<int> zero(n*n,maxLevel), riverDistance(n*n,-1);
+  std::deque<MapPoint> pending;
+  // Keep ocean exits and broad starting settlements at the original datum.
+  for(const auto& t:m) if(m.is_border(t.point)) zero[id(t.point)]=0;
   if(!m.constructions.empty()) {
     int x0=n,y0=n,x1=0,y1=0;
     for(const auto* c:m.constructions) {
@@ -32,30 +69,124 @@ void generate(World& world, unsigned seed) {
       x1=std::max(x1,c->point.x+c->constructionGroup->size-1);
       y1=std::max(y1,c->point.y+c->constructionGroup->size-1);
     }
-    for(int y=std::max(1,y0-3);y<=std::min(n-2,y1+3);++y)
-      for(int x=std::max(1,x0-3);x<=std::min(n-2,x1+3);++x) pin({x,y});
+    for(int y=std::max(1,y0-6);y<=std::min(n-2,y1+6);++y)
+      for(int x=std::max(1,x0-6);x<=std::min(n-2,x1+6);++x) zero[id({x,y})]=0;
   }
-  while(!queue.empty()) {
-    auto p=queue.front(); queue.pop_front();
-    for(auto q:{p.e(),p.w(),p.n(),p.s()}) {
-      if(!m.is_inside(q)) continue;
-      int& next=dist[q.y*n+q.x];
-      if(next > dist[p.y*n+p.x]+1) { next=dist[p.y*n+p.x]+1; queue.push_back(q); }
+  distanceSweep(n,zero,[](int& v,int near){v=std::min(v,near+1);});
+  for(const auto& t:m) if(t.is_water() && zero[id(t.point)]<=2) {
+    riverDistance[id(t.point)]=0; pending.push_back(t.point);
+  }
+  // Follow the existing river network inland. The coast stays level;
+  // stepped headwaters are real elevated water tiles, not decorative streams.
+  while(!pending.empty()) {
+    const auto p=pending.front(); pending.pop_front();
+    for(auto q:{p.e(),p.w(),p.n(),p.s()}) if(m.is_inside(q) && m(q)->is_water() &&
+      riverDistance[id(q)]<0) {
+      riverDistance[id(q)]=riverDistance[id(p)]+1; pending.push_back(q);
     }
   }
-  const double phase=(seed%6283u)/1000.;
-  for(auto& t:m) {
-    const double x=t.point.x/double(n-1), y=t.point.y/double(n-1);
-    // Broad rounded hills and low plains, seeded independently of map size.
-    const double wave=.52+.25*std::sin(9*x+4*y+phase)+.23*std::cos(11*y-5*x+phase*.7);
-    const int h=std::clamp(int(std::round((wave-.26)*maxLevel*1.5)),0,maxLevel);
-    t.relief=std::min(h,dist[t.point.y*n+t.point.x]/2);
+  std::vector<int> ceiling=zero;
+  for(const auto& t:m) if(t.is_water()) {
+    const int i=id(t.point);
+    ceiling[i]=std::min(zero[i],std::clamp(2*(riverDistance[i]/24),0,12));
   }
-  // Limit slopes to one level per edge, including small worlds.
-  // Monotone relaxation terminates in <= maxLevel sweeps.
-  for(int i=0;i<maxLevel;++i)
-    for(auto& t:m) for(auto q:{t.point.e(),t.point.w(),t.point.n(),t.point.s()})
-      if(m.is_inside(q)) t.relief=std::min(t.relief,m(q)->relief+1);
+  // Respect both banks and every fixed footprint, even where streams nearly
+  // touch. Two-level waterfall lips are the only exception to land grading.
+  gradeBounds(m,ceiling,false);
+  std::vector<int> floor(n*n,0);
+  for(const auto& t:m) if(t.is_water()) floor[id(t.point)]=ceiling[id(t.point)];
+  gradeBounds(m,floor,true);
+  struct Peak {MapPoint p;int height;float radius;};
+  std::vector<Peak> peaks;
+  const int count=n>=150?5:n>=90?4:2;
+  for(int k=0;k<count;++k) {
+    int best=-1; MapPoint site(-1,-1);
+    for(int y=4;y<n-4;++y) for(int x=4;x<n-4;++x) {
+      const MapPoint p(x,y);
+      if(!m(p)->is_bare() || ceiling[id(p)]<5) continue;
+      bool separated=true;
+      for(const auto& peak:peaks)
+        if(std::hypot(float(p.x-peak.p.x),float(p.y-peak.p.y))<n*.24f) separated=false;
+      if(!separated) continue;
+      const int score=ceiling[id(p)]*160+int(mix(seed^unsigned(id(p)))%150u);
+      if(score>best) {best=score;site=p;}
+    }
+    if(!m.is_visible(site)) break;
+    // Leave room for a small, level summit suitable for a landmark.
+    const int height=std::max(2,std::min(maxLevel,ceiling[id(site)]-4));
+    peaks.push_back({site,height,std::max(n*.19f,height*1.8f+4.f)});
+  }
+  const float phase=float(seed%6283u)/1000.f;
+  for(auto& t:m) {
+    const int i=id(t.point);
+    if(t.is_water()) {t.relief=ceiling[i];continue;}
+    const float x=t.point.x/float(n-1),y=t.point.y/float(n-1);
+    // Broad low foothills with large buildable plains. Concentrated rounded
+    // peaks climb from them rather than lifting the whole map uniformly.
+    const float rolling=std::max(0.f,2.5f*std::sin(12*x+5*y+phase)+
+      2.5f*std::cos(13*y-4*x+phase*.7f)-1.f);
+    float height=rolling;
+    for(const auto& peak:peaks) {
+      const float d=std::hypot(float(t.point.x-peak.p.x),float(t.point.y-peak.p.y));
+      const float f=std::clamp((d-3.5f)/peak.radius,0.f,1.f);
+      const float profile=1.f-f*f*(3.f-2.f*f);
+      height=std::max(height,peak.height*profile);
+    }
+    t.relief=std::clamp(int(std::round(height)),floor[i],ceiling[i]);
+  }
+  // Enforce the construction grade on every edge without moving water or
+  // the starter plateau. Floor is already a compatible minimum.
+  std::vector<int> grades(n*n);
+  for(const auto& t:m) grades[id(t.point)]=t.relief;
+  gradeBounds(m,grades,false);
+  for(auto& t:m) {
+    t.relief=grades[id(t.point)];
+    // Forests thin toward the exposed rocky summits. Preserve ground ecology
+    // and underlying resources; do not change water or any construction.
+    if(t.is_bare() && (t.getGroup()==GROUP_TREE || t.getGroup()==GROUP_TREE2 ||
+       t.getGroup()==GROUP_TREE3) && t.relief>=10 &&
+       (t.relief>=17 || mix(seed^unsigned(id(t.point)))%100u<unsigned((t.relief-9)*13)))
+      t.setTerrain(GROUP_BARE);
+  }
+}
+bool smoothGround(const Map& m,MapPoint p) {
+  if(!m.is_visible(p)) return false;
+  const auto* t=m(p);
+  return t->is_bare() && (t->getGroup()==GROUP_BARE || t->getGroup()==GROUP_DESERT);
+}
+std::array<float,4> surfaceLevels(const Map& m,MapPoint p) {
+  if(!m.is_visible(p)) return {0,0,0,0};
+  const float h=float(m(p)->relief);
+  std::array<float,4> levels={h,h,h,h};
+  if(!smoothGround(m,p)) return levels;
+  // At each shared grid vertex average the four incident open ground tiles.
+  // At trees, buildings, roads and water keep the adjacent tile platform
+  // intact and render the exposed transition as an earth/rock face.
+  const MapPoint corners[]={p,p.e(),p.e().s(),p.s()};
+  for(int i=0;i<4;++i) {
+    const auto c=corners[i];
+    const MapPoint adjacent[]={c,c.w(),c.nw(),c.n()};
+    float sum=0; bool open=true;
+    for(auto q:adjacent) {
+      if(!smoothGround(m,q)) {open=false;break;}
+      sum+=m(q)->relief;
+    }
+    if(open) levels[i]=sum*.25f;
+  }
+  return levels;
+}
+int slopeShade(const Map& m,MapPoint p) {
+  if(!m.is_visible(p)) return 0;
+  const int h=m(p)->relief;
+  const auto height=[&](MapPoint q){return m.is_visible(q)?m(q)->relief:h;};
+  // Sun from upper left; contrasting slopes remain visible even under snow.
+  return std::clamp((height(p.e())-height(p.w()))*20-
+                    (height(p.s())-height(p.n()))*12,-58,46);
+}
+bool waterfall(const Map& m,MapPoint upper,MapPoint lower) {
+  return std::abs(upper.x-lower.x)+std::abs(upper.y-lower.y)==1 &&
+    m.is_visible(upper) && m.is_visible(lower) && m(upper)->is_water() &&
+    m(lower)->is_water() && m(upper)->relief>m(lower)->relief;
 }
 bool levelFootprint(const Map& map, MapPoint p, int size) {
   if(!map.is_visible(p)||!map.is_visible(p.e(size-1).s(size-1))) return false;

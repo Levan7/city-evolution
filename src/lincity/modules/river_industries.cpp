@@ -344,7 +344,8 @@ std::vector<MapPoint> waterRoute(const World& world, MapPoint start, MapPoint go
     if(p == goal) break;
     if(distance >= maxDistance) continue;
     for(auto next : {p.n(), p.e(), p.s(), p.w()})
-      if(navigable(next) && previous.emplace(next, p).second) pending.emplace(next, distance + 1);
+      if(navigable(next) && world.map(next)->relief==world.map(p)->relief &&
+        previous.emplace(next, p).second) pending.emplace(next, distance + 1);
   }
   if(!findFurthest && end != goal) return {};
   std::vector<MapPoint> route;
@@ -370,7 +371,8 @@ std::vector<MapPoint> coastalWaterRoute(const World& world, MapPoint start) {
       return route;
     }
     for(auto next : {p.n(),p.e(),p.s(),p.w()})
-      if(openBoatWater(world,next) && previous.emplace(next,p).second)
+      if(openBoatWater(world,next) && world.map(next)->relief==world.map(p)->relief &&
+        previous.emplace(next,p).second)
         pending.push(next);
   }
   return {};

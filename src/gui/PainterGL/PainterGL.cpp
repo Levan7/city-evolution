@@ -87,6 +87,22 @@ PainterGL::drawStretchTexture(const Texture *texture, const Rect2D& rect)
     drawTextureRect(texture, rect);
 }
 
+void PainterGL::drawTerrainFan(const Texture* texture,const Vector2* points,
+                               const Vector2* uv,Color color) {
+    const auto* tx=static_cast<const TextureGL*>(texture);
+    if(tx) glBindTexture(GL_TEXTURE_2D,tx->handle); else glDisable(GL_TEXTURE_2D);
+    glColor4ub(color.r,color.g,color.b,color.a);
+    glBegin(GL_TRIANGLES);
+    const int indices[]={0,1,4,1,2,4,2,3,4,3,0,4};
+    for(int i:indices) {
+        if(tx) glTexCoord2f(tx->rect.p1.x+uv[i].x*tx->rect.getWidth(),
+                           tx->rect.p1.y+uv[i].y*tx->rect.getHeight());
+        glVertex2f(points[i].x,points[i].y);
+    }
+    glEnd();
+    if(!tx) glEnable(GL_TEXTURE_2D);
+}
+
 void
 PainterGL::drawLine( const Vector2 pointA, const Vector2 pointB )
 {

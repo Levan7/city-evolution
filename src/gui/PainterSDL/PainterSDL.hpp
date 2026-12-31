@@ -48,6 +48,7 @@ public:
 
   void drawTexture(const Texture* texture, Vector2 pos) override;
   void drawStretchTexture(const Texture *texture, const Rect2D& rect) override;
+  void drawTerrainFan(const Texture*, const Vector2*, const Vector2*, Color) override;
   void fillRectangle(const Rect2D& rect) override;
   void drawRectangle(const Rect2D& rect) override;
   void fillPolygon(int numberPoints, const Vector2* points) override;

@@ -37,6 +37,7 @@
 #include "lincity/traffic_era.hpp"
 #include "RailVisual.hpp"
 #include "MarineVisual.hpp"
+#include "lincity/terrain.hpp"
 
 #include <SDL3/SDL.h>                     // for SDL_Scancode, SDL_BUTTON_LEFT
 #include <SDL3_image/SDL_image.h>         // for IMG_Load
@@ -790,6 +791,18 @@ void GameView::drawWaterSurface(Painter& painter, MapPoint tile) {
   texture->setOpacity(255);
   texture->setLighting(255,255,255);
 
+  if(reliefView()) {
+    const auto surface=reliefSurface(tile);
+    for(int i=0;i<4;++i) {
+      const auto q=neighbours[i];
+      if(!Terrain::waterfall(world.map,tile,q) && !Terrain::waterfall(world.map,q,tile)) continue;
+      const auto a=surface[i],b=surface[(i+1)%4];
+      const float phase=std::fmod(sky.visualTime/700.f,1.f);
+      const auto shift=(surface[4]-(a+b)*.5f)*(.06f+.12f*phase);
+      painter.setLineColor(Color(218,239,246,190));
+      painter.drawLine(a+shift,b+shift);
+    }
+  }
   // Sparse raindrop rings. Every ring expands within the central diamond,
   // away from trees, bridges and the shoreline.
   if(zoom>=.5f && (sky.currentWeather()==2 || storm)) {

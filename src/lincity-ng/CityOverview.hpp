@@ -26,9 +26,19 @@ constexpr int height(int side) { return side*4; }
 // Rasterize a diamond without blending or overdraw. Coordinates x/y range
 // from 0 to side-1. The SDL RGBA32 surface can have a padded row pitch.
 inline void tile(std::uint8_t* pixels, std::size_t pitch, int side,
-                 int x, int y, Pixel color) {
+                 int x, int y, Pixel color, int topOffset=0, int lift=0, int face=0) {
   const int cx = 4*(side+x-y);
-  const int top = 2*(x+y);
+  const int top = 2*(x+y)+topOffset-lift;
+  // Draw the exposed front edge first, in the same back-to-front order as
+  // the city view. Fill only the lower diamond rows, never the empty sky.
+  if(face>0) {
+    Pixel rock=color;
+    for(int k=0;k<3;++k) rock[k]=static_cast<std::uint8_t>(rock[k]*3/5);
+    for(int dy=0;dy<face;++dy) {
+      auto* p=pixels+std::size_t(top+2+dy)*pitch+4*(cx-2);
+      for(int dx=0;dx<4;++dx,p+=4) std::copy(rock.begin(),rock.end(),p);
+    }
+  }
   for(int dy=0; dy<4; ++dy) {
     const int half = (dy==0 || dy==3) ? 1 : 3;
     auto* p = pixels + std::size_t(top+dy)*pitch + 4*(cx-half);

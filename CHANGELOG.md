@@ -2,7 +2,9 @@
 
 ## City Evolution — Preview 41
 
-- Optional natural relief with seeded hills and level starter sites; classic flat landscapes remain the default.
+- Optional natural relief with prominent seeded mountains, smooth shaded open slopes, rocky highlands and level starter sites; classic flat landscapes remain the default.
+- Elevated river headwaters form animated cascades on real height changes. Boats remain on navigable level water; coastlines and underlying hydrology are retained.
+- Preserve mountain silhouettes at full zoom-out, and choose elevated level castle sites. New landscape generation applies to new worlds.
 - Raise, lower and level a 3×3 area on clear land; buildings need level foundations. Water and protected infrastructure cannot be graded.
 - Optional Dracula castle, original Gothic landmark artwork, and rare night-time bat and door-knocking events reported in the City Times. These events are cosmetic; churches protect households.
 - Saved heights and landmark state, a flat planning view, and cached overview at distant zoom.

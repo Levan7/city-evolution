@@ -46,6 +46,9 @@ public:
   // drawing
   virtual void drawTexture(const Texture* texture, Vector2 pos) = 0;
   virtual void drawStretchTexture(const Texture *texture, const Rect2D& rect) = 0;
+  // Four terrain triangles surrounding a centre vertex (index 4). UVs are normalized.
+  virtual void drawTerrainFan(const Texture* texture, const Vector2* points,
+                              const Vector2* uv, Color color) = 0;
   virtual void fillRectangle(const Rect2D& rect) = 0;
   virtual void drawRectangle(const Rect2D& rect) = 0;
   virtual void fillPolygon(int numberPoints, const Vector2 *points) = 0;

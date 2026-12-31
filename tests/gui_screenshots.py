@@ -119,6 +119,23 @@ def main():
                                               second.convert("RGB").crop(box))
                 if sum(delta.convert("L").histogram()[5:]) < 200:
                     failures.append(f"{dimensions} shoreline animation not visible")
+            # Mountain silhouettes may not collapse back to the flat overview.
+            with Image.open(output / "terrain-overview.png") as relief, Image.open(
+                output / "terrain-overview-flat.png"
+            ) as flat:
+                delta = ImageChops.difference(relief.convert("RGB"), flat.convert("RGB"))
+                if sum(delta.convert("L").histogram()[12:]) < 500:
+                    failures.append(f"{dimensions} overview lost mountain relief")
+            # Actual downhill waterfall frames, captured on the same camera.
+            with Image.open(output / "waterfall-early.png") as first, Image.open(
+                output / "waterfall-late.png"
+            ) as second:
+                x, y = width // 2, height // 2
+                box = (x-100,y-85,x+100,y+85)
+                delta = ImageChops.difference(first.convert("RGB").crop(box),
+                                              second.convert("RGB").crop(box))
+                if sum(delta.convert("L").histogram()[8:]) < 20:
+                    failures.append(f"{dimensions} waterfall animation not visible")
             # Identical camera and weather. The added fireworks must be visible.
             with Image.open(output / "holiday-park.png") as park, Image.open(
                 output / "new-year.png"

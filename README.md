@@ -12,10 +12,10 @@ City Evolution is an open-source city-building simulation developed by **Levan a
 
 ## Preview 41 — Hills & Legends (validation)
 
-- In **New world**, check **Natural relief (hills)** for playable terraced landscapes, or leave it off for classic flat maps.
+- In **New world**, check **Natural relief (hills)** for mountain ranges, rolling hills, lowland building areas and elevated rivers with animated cascades, or leave it off for classic flat maps.
 - Hover over clear land: **[** lowers, **]** raises, and **\** levels a 3×3 area to the centre tile. Earthworks cost $50 per changed tile-level. Buildings need a level foundation; water and infrastructure are protected.
-- Enable **Supernatural events** separately for a Gothic castle and rare midnight visitors. This is optional, atmospheric content.
-- Toggle the terrain view using the minimap's terrain button. Whole-city zoom stays in the cached overview mode.
+- Enable **Supernatural events** separately for a Gothic castle and rare midnight visitors. In Natural relief worlds the castle seeks a level highland summit. This is optional, atmospheric content.
+- Toggle the terrain view using the minimap's terrain button. Whole-city zoom retains raised terrain in the cached overview. Land and water height is preserved in saves; start a new Natural relief world to generate the new mountains.
 
 ## Preview 40 Hotfix 1 — Living Coasts & City Services
 

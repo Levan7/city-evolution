@@ -1326,7 +1326,7 @@ void GameView::resetTerrainView() {
     showTerrainHeight=getWorld().map.reliefEnabled;
 }
 bool GameView::reliefView() const {
-    return game && showTerrainHeight && !overviewMode() && getWorld().map.reliefEnabled;
+    return game && showTerrainHeight && getWorld().map.reliefEnabled;
 }
 float GameView::reliefLift(MapPoint p) const {
     if(!reliefView() || !getWorld().map.is_visible(p)) return 0;
@@ -1339,32 +1339,63 @@ MapPoint GameView::flatTile(const Vector2& p) const {
 MapPoint GameView::getTile(const Vector2& p) {
     if(!reliefView()) return flatTile(p);
     const auto point=p+viewport;
-    return TerrainProjection::pick(point.x,point.y,tileWidth,tileHeight,[&](MapPoint q) {
-      return inCity(q)?getWorld().map(q)->relief:-1;
-    });
+    const auto level=[&](MapPoint q){return inCity(q)?getWorld().map(q)->relief:-1;};
+    if(overviewMode()) return TerrainProjection::pick(point.x,point.y,tileWidth,tileHeight,level);
+    return TerrainProjection::pickSurface(point.x,point.y,tileWidth,tileHeight,level,
+      [&](MapPoint q){return Terrain::surfaceLevels(getWorld().map,q);});
+}
+std::array<Vector2,5> GameView::reliefSurface(MapPoint p) const {
+    const auto& map=getWorld().map;
+    const auto vertices=TerrainProjection::surface(p,tileWidth,tileHeight,
+      map.is_visible(p)?float(map(p)->relief):0.f,Terrain::surfaceLevels(map,p));
+    std::array<Vector2,5> points;
+    for(int i=0;i<5;++i) points[i]=Vector2(vertices[i].x,vertices[i].y)-viewport;
+    return points;
 }
 void GameView::drawReliefFaces(Painter& painter,MapPoint p) {
     if(!reliefView()) return;
-    const auto bottom=getScreenPoint(p);
     const auto& world=getWorld();
-    const int level=world.map(p)->relief;
+    const auto top=reliefSurface(p);
     const int dark=world.evolution.darkness();
     const bool snow=world.evolution.snowCover>=3000;
     for(const auto q:{p.e(),p.s()}) {
-      const int neighbor=inCity(q)?world.map(q)->relief:0;
-      if(level<=neighbor) continue;
-      const float drop=(level-neighbor)*Terrain::pixelStep*zoom;
       const bool east=q.x>p.x;
-      const auto edge=bottom+Vector2(east?tileWidth/2:-tileWidth/2,-tileHeight/2);
-      const auto down=Vector2(0,drop);
-      Vector2 face[]={bottom,edge,edge+down,bottom+down};
-      int r=east?103:127,g=east?91:110,b=east?66:80;
-      if(world.map(p)->is_transport()) { r=east?80:100; g=r; b=r+5; }
-      painter.setFillColor(Color(r*(1000-dark/2)/1000,g*(1000-dark/2)/1000,b*(1000-dark/3)/1000));
+      const auto front=reliefSurface(q);
+      const Vector2 a=top[east?1:3],b=top[2];
+      // Neighbour's back edge occupies exactly the same projected grid edge.
+      const Vector2 c(b.x,std::max(b.y,front[east?3:1].y));
+      const Vector2 d(a.x,std::max(a.y,front[0].y));
+      if(c.y-b.y<.1f && d.y-a.y<.1f) continue;
+      const Vector2 face[]={a,b,c,d};
+      const bool falls=Terrain::waterfall(world.map,p,q);
+      int r=east?85:126,g=east?79:111,bl=east?70:91;
+      if(world.map(p)->relief>=12) {r=east?97:145;g=r-4;bl=r-7;}
+      if(world.map(p)->is_transport()) {r=east?80:100;g=r;bl=r+5;}
+      if(falls) {r=71;g=140;bl=181;}
+      if(snow && !falls) {r=(r+190)/2;g=(g+199)/2;bl=(bl+204)/2;}
+      painter.setFillColor(Color(r*(1000-dark/2)/1000,g*(1000-dark/2)/1000,bl*(1000-dark/3)/1000));
       painter.fillPolygon(4,face);
-      if(snow) {
-        painter.setLineColor(Color(185,204,208,140));
-        painter.drawLine(bottom,edge);
+      if(falls && zoom>=.12f && !analysisLayer) {
+        // Animated rivulets descend the actual height difference. The crest
+        // and foamy base remain anchored to the connected water tiles.
+        const int streaks=zoom>=.5f?9:4;
+        for(int i=0;i<streaks;++i) {
+          const float u=(i+.5f)/streaks;
+          const Vector2 upper=a+(b-a)*u,lower=d+(c-d)*u;
+          const float f=std::fmod(world.evolution.visualTime/520.f+i*.317f,1.f);
+          const auto from=upper+(lower-upper)*f;
+          const auto to=upper+(lower-upper)*std::min(1.f,f+.36f);
+          painter.setLineColor(Color(205,235,244,185));
+          painter.drawLine(from,to);
+        }
+        painter.setLineColor(Color(218,239,246,210));
+        painter.drawLine(d,c);
+        painter.setLineColor(Color(205,232,241,155));
+        painter.drawLine(a,b);
+      } else if(zoom>=.35f) {
+        // Subtle stratification makes tall exposed banks read as soil/rock.
+        painter.setLineColor(Color(snow?190:83,snow?205:77,snow?210:67,140));
+        painter.drawLine(a+(d-a)*.62f,b+(c-b)*.62f);
       }
     }
 }
@@ -1591,7 +1622,7 @@ void GameView::ensureSnowTexture(TileSprite& sprite) {
   if(tileUploadsLeft) --tileUploadsLeft;
 }
 
-void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo *graphicsInfo, unsigned char opacity)
+void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo *graphicsInfo, unsigned char opacity, bool terrainGround)
 {
     auto& sprite = *graphicsInfo->sprite;
     if(!sprite.texture && !sprite.image) return;
@@ -1622,13 +1653,43 @@ void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo 
             ? static_cast<const Residence*>(c)->hasElectricity() : c->commodityCount[STUFF_LOVOLT] > 0;
         }
         const int cloud = e.currentWeather() ? 10 : 0;
+        const bool landscape=reliefView() && inCity(tile) && getWorld().map(tile)->is_bare();
+        const int slope=landscape?Terrain::slopeShade(getWorld().map,tile):0;
+        const auto light=[&](int strength){return std::clamp(247+slope-dark*strength/1000-cloud,0,255);};
+        if(terrainGround) {
+          const auto points=reliefSurface(tile);
+          Vector2 uv[5];
+          const Vector2 source[]={Vector2(0,-64),Vector2(64,-32),Vector2(0,0),
+                                   Vector2(-64,-32),Vector2(0,-32)};
+          for(int i=0;i<5;++i)
+            uv[i]=Vector2(std::clamp((graphicsInfo->x+source[i].x)/width,0.f,1.f),
+                          std::clamp((graphicsInfo->y+source[i].y)/height,0.f,1.f));
+          const int level=getWorld().map(tile)->relief;
+          const bool desert=getWorld().map(tile)->getGroup()==GROUP_DESERT;
+          const int rock=std::clamp((level-9)*15,0,100);
+          const auto blend=[&](int grass,int stone){return (grass*(100-rock)+stone*rock)/100;};
+          const int baseR=blend(desert?169:96,139),baseG=blend(desert?151:138,132),
+                    baseB=blend(desert?91:66,118);
+          const int cover=std::clamp(e.snowCover*85/12000,0,85);
+          const auto ground=[&](int c,int white,int strength) {
+            return std::clamp(((c*(100-cover)+white*cover)/100+slope)*(1000-dark*strength/1000)/1000,0,255);
+          };
+          painter.drawTerrainFan(nullptr,points.data(),uv,Color(ground(baseR,226,400),ground(baseG,236,350),ground(baseB,240,280)));
+          painter.drawTerrainFan(texture.get(),points.data(),uv,Color(light(85),light(73),light(52),255-rock*155/100));
+          if(snow && sprite.snowTexture)
+            painter.drawTerrainFan(sprite.snowTexture.get(),points.data(),uv,
+              Color(light(85),light(73),light(52),std::clamp(e.snowCover*255/12000,0,255)));
+          return;
+        }
         setNightTint(*texture, dark, cloud, powered);
+        if(landscape) texture->setLighting(light(85),light(73),light(52));
         if(opacity != 255) texture->setOpacity(opacity);
         painter.drawStretchTexture(texture.get(), tilerect);
         if(opacity != 255) texture->setOpacity(255);
         texture->setLighting(255,255,255);
         if(snow && sprite.snowTexture) {
           setNightTint(*sprite.snowTexture,dark,cloud,powered);
+          if(landscape) sprite.snowTexture->setLighting(light(85),light(73),light(52));
           sprite.snowTexture->setOpacity(static_cast<Uint8>(std::clamp(e.snowCover*255/12000,0,255)));
           painter.drawStretchTexture(sprite.snowTexture.get(),tilerect);
         }
@@ -1731,6 +1792,14 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
     }
 
     drawReliefFaces(painter,tile);
+    if(reliefView() && Terrain::smoothGround(getWorld().map,tile)) {
+      auto* ground=getWorld().map(tile)->getTileResourceGroup();
+      if(ground->images_loaded && !ground->graphicsInfoVector.empty()) {
+        auto& graphics=ground->graphicsInfoVector[getWorld().map(tile)->type%ground->graphicsInfoVector.size()];
+        drawTexture(painter,tile,&graphics,255,true);
+        return;
+      }
+    }
     //Texture* texture = 0;
     MapPoint upperLeft = realTile(tile);
 
@@ -1988,7 +2057,10 @@ void GameView::markTile(Painter& painter, MapPoint point) {
         tileOnScreenPoint.x -= ( tileWidth / 2);
         tileOnScreenPoint.y -= tileHeight;
         tilerect.move( tileOnScreenPoint );
-        drawDiamond( painter, tilerect );
+        if(reliefView() && !overviewMode()) {
+          const auto surface=reliefSurface(point);
+          painter.drawPolygon(4,surface.data());
+        } else drawDiamond( painter, tilerect );
     }
     else
     {
@@ -2004,8 +2076,13 @@ void GameView::markTile(Painter& painter, MapPoint point) {
           for(int y=0;y<cursorSize;++y) for(int x=0;x<cursorSize;++x) {
             const auto q=point.e(x).s(y);
             if(!inCity(q)) continue;
-            const auto pt=getScreenPoint(q);
-            fillDiamond(painter,Rect2D(pt.x-tileWidth/2,pt.y-tileHeight,pt.x+tileWidth/2,pt.y));
+            if(!overviewMode()) {
+              const auto surface=reliefSurface(q);
+              painter.fillPolygon(4,surface.data());
+            } else {
+              const auto pt=getScreenPoint(q);
+              fillDiamond(painter,Rect2D(pt.x-tileWidth/2,pt.y-tileHeight,pt.x+tileWidth/2,pt.y));
+            }
           }
           return;
         }
@@ -2042,9 +2119,11 @@ void GameView::markTile(Painter& painter, MapPoint point) {
 bool GameView::drawOverview(Painter& painter) {
   auto& world = getWorld();
   const int side = world.map.len()-2;
+  const bool relief=reliefView();
+  const int margin=relief?(Terrain::maxLevel*Terrain::pixelStep+15)/16:0;
   if(overviewDirty || !overviewTexture || overviewSide != side) {
     std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> image(
-      SDL_CreateSurface(CityOverview::width(side), CityOverview::height(side),
+      SDL_CreateSurface(CityOverview::width(side), CityOverview::height(side)+margin,
                         SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
     if(!image || !SDL_LockSurface(image.get())) return false;
     auto* pixels = static_cast<Uint8*>(image->pixels);
@@ -2053,7 +2132,10 @@ bool GameView::drawOverview(Painter& painter) {
     const bool cloudy = sky.currentWeather()!=0;
     const int snow = (sky.snowCover/1500)*1500;
     const int dark = (sky.darkness()/100)*100;
-    for(int y=0; y<side; ++y) for(int x=0; x<side; ++x) {
+    // Diagonal order is important for elevated tiles that overlap.
+    for(int diagonal=0;diagonal<2*side-1;++diagonal)
+    for(int x=std::max(0,diagonal-side+1);x<=std::min(side-1,diagonal);++x) {
+      const int y=diagonal-x;
       auto& tile = *world.map({x+1,y+1});
       const auto group = tile.getGroup();
       CityOverview::Pixel color;
@@ -2085,11 +2167,10 @@ bool GameView::drawOverview(Painter& painter) {
           case 3: color=meadow ? CityOverview::Pixel{166,144,67,255} : CityOverview::Pixel{152,83,39,255}; break;
         }
       }
-      if(world.map.reliefEnabled && !tile.is_water()) {
-        const int shade=tile.relief*3;
-        color[0]=static_cast<Uint8>(std::min(255,int(color[0])+shade));
-        color[1]=static_cast<Uint8>(std::min(255,int(color[1])+shade));
-        color[2]=static_cast<Uint8>(std::min(255,int(color[2])+shade));
+      if(relief && !tile.is_water() && GROUP_IS_BARE(group)) {
+        if(tile.relief>=12 && group==GROUP_BARE) color={145,136,118,255};
+        const int shade=Terrain::slopeShade(world.map,tile.point);
+        for(int c=0;c<3;++c) color[c]=static_cast<Uint8>(std::clamp(int(color[c])+shade,0,255));
       }
       if(tile.haunted) { color={120,95,125,255}; cover=50; }
       if(GROUP_IS_BARE(group)) {
@@ -2101,8 +2182,13 @@ bool GameView::drawOverview(Painter& painter) {
       else if((world.transit.view==1 || world.transit.view==2) && world.transit.tunnels.count(id)) {
         color={41,171,170,255}; cover=0;
       }
+      const auto liftOf=[&](MapPoint p) {
+        return relief && world.map.is_visible(p)?(world.map(p)->relief*Terrain::pixelStep+8)/16:0;
+      };
+      const int lift=liftOf(tile.point);
+      const int face=std::max({0,lift-liftOf(tile.point.e()),lift-liftOf(tile.point.s())});
       CityOverview::tile(pixels,image->pitch,side,x,y,
-                         CityOverview::tint(color,snow,cover,dark,cloudy));
+                         CityOverview::tint(color,snow,cover,dark,cloudy),margin,lift,face);
     }
     SDL_UnlockSurface(image.get());
     try {
@@ -2116,9 +2202,10 @@ bool GameView::drawOverview(Painter& painter) {
     overviewSide=side;
     ++overviewRevision;
   }
-  const auto corner = getScreenPoint({1,1}) - Vector2(side*tileWidth/2,tileHeight);
+  const auto corner = getScreenPoint({1,1}) - Vector2(side*tileWidth/2,
+    tileHeight+margin*tileHeight/4.f-reliefLift({1,1}));
   painter.drawStretchTexture(overviewTexture.get(),
-    Rect2D(corner,corner+Vector2(side*tileWidth,side*tileHeight)));
+    Rect2D(corner,corner+Vector2(side*tileWidth,side*tileHeight+margin*tileHeight/4.f)));
   return true;
 }
 

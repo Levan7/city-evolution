@@ -3,6 +3,9 @@
 #include "lincity/modules/all_modules.hpp"
 #include "lincity/terrain.hpp"
 #include "lincity-ng/TerrainProjection.hpp"
+#include "lincity-ng/CityOverview.hpp"
+#include "lincity/modules/river_industries.hpp"
+#include <vector>
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
@@ -14,7 +17,7 @@ static void require(bool value,const char* message) {
 }
 int main() try {
   initializeModules();
-  for(int size:{50,100,150}) {
+  for(int size:{50,100,150,200}) {
     city_settings settings;
     settings.with_village=true;
     settings.natural_relief=true;
@@ -22,15 +25,23 @@ int main() try {
     seedWorldGeneration(91382);
     auto w=new_temperate_city(&settings,size);
     require(w->map.reliefEnabled,"natural relief disabled");
-    int raised=0;
+    int raised=0, peak=0, falls=0, plains=0;
     for(const auto& tile:w->map) {
       raised+=tile.relief>0;
+      peak=std::max(peak,tile.relief);
+      plains+=!tile.is_water() && tile.relief<=2;
       require(tile.relief>=0 && tile.relief<=Terrain::maxLevel,"height out of bounds");
-      require(!tile.is_water() || tile.relief==0,"water raised");
+      if(w->map.is_border(tile.point)) require(tile.relief==0,"map boundary raised");
+      for(auto q:{tile.point.e(),tile.point.w(),tile.point.n(),tile.point.s()})
+        falls+=Terrain::waterfall(w->map,tile.point,q);
       for(auto q:{tile.point.e(),tile.point.s()}) if(w->map.is_inside(q))
-        require(std::abs(tile.relief-w->map(q)->relief)<=1,"ungraded edge");
+        require(std::abs(tile.relief-w->map(q)->relief)<=
+          (tile.is_water() && w->map(q)->is_water()?Terrain::maxWaterDrop:1),"ungraded edge");
     }
-    require(raised>0,"natural world lacks hills");
+    require(raised>0 && peak>=(size>=100?12:4),"natural world lacks substantial mountains");
+    require(plains>size*size/12,"not enough buildable plains");
+    if(size>=100) require(falls>0,"natural river lacks waterfalls");
+    std::cout<<"Terrain "<<size<<": peak "<<peak<<", waterfall edges "<<falls<<", plains "<<plains<<"\n";
     for(const auto* c:w->map.constructions)
       require(Terrain::levelFootprint(w->map,c->point,c->constructionGroup->size),"starter footprint split");
     settings.natural_relief=false;
@@ -43,6 +54,44 @@ int main() try {
       require(t.ground.altitude==w->map(t.point)->ground.altitude &&
         t.ground.water_alt==w->map(t.point)->ground.water_alt,"relief changed underlying hydrology");
     }
+    for(const auto& t:w->map) if(Terrain::smoothGround(w->map,t.point)) {
+      const auto levels=Terrain::surfaceLevels(w->map,t.point);
+      for(float h:levels) require(std::abs(h-t.relief)<=1.01f,"corner exceeds safe slope");
+      // A shared corner between four open tiles must be identical.
+      const auto p=t.point;
+      if(Terrain::smoothGround(w->map,p.e()) && Terrain::smoothGround(w->map,p.n()) &&
+         Terrain::smoothGround(w->map,p.ne()))
+        require(levels[1]==Terrain::surfaceLevels(w->map,p.e())[0],"crack in shared slope");
+    }
+    if(size>=100) {
+      require(Terrain::addCastle(*w,275930),"natural castle site missing");
+      require(w->map(w->map.castle)->relief>=peak-5,"castle not placed on a summit");
+      if(size==150) {
+        const auto path=std::filesystem::temp_directory_path()/"ce-mountain-roundtrip.scn.gz";
+        w->save(path);auto reload=World::load(path);std::filesystem::remove(path);
+        for(const auto& t:w->map)
+          require(t.relief==reload->map(t.point)->relief,"mountain or waterfall height lost");
+      }
+    }
+  }
+  // Reproduce the recording's river-delta world size/seed.
+  {
+    city_settings settings;settings.with_village=true;settings.natural_relief=true;
+    settings.supernatural=true;settings.terrain_seed=3599589605u;
+    seedWorldGeneration(settings.terrain_seed);
+    auto map=new_city(&settings,200);
+    int maxHeight=0,waterfalls=0,frontFalls=0,tallFalls=0;
+    for(const auto& t:map->map) {
+      maxHeight=std::max(maxHeight,t.relief);
+      for(auto q:{t.point.e(),t.point.s()}) frontFalls+=Terrain::waterfall(map->map,t.point,q);
+      for(auto q:{t.point.e(),t.point.s(),t.point.n(),t.point.w()}) {
+        if(Terrain::waterfall(map->map,t.point,q)) {++waterfalls; tallFalls+=t.relief-map->map(q)->relief==2;}
+      }
+    }
+    require(maxHeight>=20 && waterfalls>0 && frontFalls>0 && tallFalls>0,"video seed lacks mountains or visible falls");
+    require(map->map.is_visible(map->map.castle) && map->map(map->map.castle)->relief>=maxHeight-5,
+      "video seed castle not on a mountain");
+    std::cout<<"Video seed: peak "<<maxHeight<<", waterfall edges "<<waterfalls<<", tall falls "<<tallFalls<<", castle "<<map->map(map->map.castle)->relief<<"\n";
   }
   auto w=new_barren_city(100);
   w->map.reliefEnabled=true;
@@ -87,7 +136,24 @@ int main() try {
     require(TerrainProjection::pick(px,py,128,64,[&](MapPoint q){return q==sample?height:-1;})==sample,
       "elevated tile centre selection");
   }
-  std::cout<<"PASS classic and natural maps, construction, terrain edits, castle, visitors, saves and picking\n";
+  {
+    // Render/pick exactly the same triangular surface, including its slopes.
+    const auto p=MapPoint(12,9);
+    const std::array<float,4> corner={11.5f,12.f,12.5f,12.f};
+    const auto vertices=TerrainProjection::surface(p,128,64,12,corner);
+    const auto point=(TerrainProjection::Point{(vertices[4].x+vertices[1].x+vertices[2].x)/3,
+      (vertices[4].y+vertices[1].y+vertices[2].y)/3});
+    require(TerrainProjection::pickSurface(point.x,point.y,128,64,
+      [&](MapPoint q){return q==p?12:-1;},[&](MapPoint){return corner;})==p,"sloped surface picking");
+    // Ensure the elevated overview raster stays within its padded image.
+    constexpr int side=148,margin=(Terrain::maxLevel*Terrain::pixelStep+15)/16;
+    constexpr int width=CityOverview::width(side),height=CityOverview::height(side)+margin;
+    std::vector<std::uint8_t> image(width*height*4+64,0xaa);
+    CityOverview::tile(image.data(),width*4,side,0,0,{1,2,3,255},margin,margin,margin);
+    CityOverview::tile(image.data(),width*4,side,side-1,side-1,{1,2,3,255},margin,margin,margin);
+    require(std::all_of(image.end()-64,image.end(),[](auto c){return c==0xaa;}),"overview writes past image");
+  }
+  std::cout<<"PASS mountains, waterfalls, flat maps, construction, castle, visitors, saves and sloped picking\n";
   return 0;
 } catch(const Message::Exception& ex) {
   std::cerr<<ex.getMessage()->str()<<'\n';return 1;

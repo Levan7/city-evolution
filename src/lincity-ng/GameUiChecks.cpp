@@ -930,16 +930,60 @@ void Game::captureUi(const std::filesystem::path& directory) {
       throw std::runtime_error("Native relief mouse picking mismatch");
     gameview->setMapDirty(); gui->draw(*painter);
     saveUiScreenshot(directory / "terrain-castle.png");
+    gameview->setZoom(.38f);gameview->show(center);gameview->setMapDirty();gui->draw(*painter);
+    saveUiScreenshot(directory / "terrain-castle-wide.png");
+    gameview->resetZoom();
     gameview->showTerrainHeight=false;
     gameview->show(center); gameview->setMapDirty(); gui->draw(*painter);
     saveUiScreenshot(directory / "terrain-flat-planning.png");
     gameview->showTerrainHeight=true;
     gameview->setZoom(.03125f); gameview->show(center); gameview->setMapDirty();
     gui->draw(*painter);
-    if(!gameview->overviewTexture || gameview->overviewSide!=98)
-      throw std::runtime_error("Natural relief must preserve the cached overview");
+    if(!gameview->overviewTexture || gameview->overviewSide!=98 ||
+       gameview->overviewTexture->getHeight()<=CityOverview::height(98))
+      throw std::runtime_error("Natural relief must preserve elevation in the cached overview");
     saveUiScreenshot(directory / "terrain-overview.png");
+    gameview->showTerrainHeight=false;gameview->show(center);gameview->setMapDirty();gui->draw(*painter);
+    if(gameview->overviewTexture->getHeight()!=CityOverview::height(98))
+      throw std::runtime_error("Flat overview retained elevation");
+    saveUiScreenshot(directory / "terrain-overview-flat.png");
     std::cout<<"PASS natural relief native render, picking and overview"<<std::endl;
+  }
+  {
+    // Real landscape, not only the barren renderer fixture: reproduce the
+    // player's large river-delta seed and capture an actual waterfall.
+    city_settings settings;settings.with_village=true;settings.natural_relief=true;
+    settings.supernatural=true;settings.terrain_seed=3599589605u;
+    seedWorldGeneration(settings.terrain_seed);
+    auto landscape=new_city(&settings,200);
+    MapPoint falls(-1,-1);
+    int peak=0;
+    for(const auto& tile:landscape->map) {
+      peak=std::max(peak,tile.relief);
+      for(auto q:{tile.point.e(),tile.point.s()})
+        if(Terrain::waterfall(landscape->map,tile.point,q) &&
+          (!landscape->map.is_visible(falls) || tile.relief>landscape->map(falls)->relief))
+          falls=tile.point;
+    }
+    if(peak<20 || !landscape->map.is_visible(falls))
+      throw std::runtime_error("Large natural world missing mountains or visible waterfall");
+    const auto castle=landscape->map.castle;
+    if(!landscape->map.is_visible(castle))
+      throw std::runtime_error("Large natural world missing highland castle");
+    setWorld(std::move(landscape));
+    gameview->festive=false;world->evolution.setHolidaySnow(false);
+    world->evolution.skyMode=1;world->evolution.weatherMode=1;world->evolution.snowCover=0;
+    gameview->setZoom(.25f);gameview->show(castle.e(1).s(1));gameview->setMapDirty();gui->draw(*painter);
+    saveUiScreenshot(directory / "mountain-landscape.png");
+    gameview->setZoom(.7f);gameview->show(falls);
+    world->evolution.visualTime=1300;gameview->setMapDirty();gui->draw(*painter);
+    saveUiScreenshot(directory / "waterfall-early.png");
+    world->evolution.visualTime=1560;gameview->setMapDirty();gui->draw(*painter);
+    saveUiScreenshot(directory / "waterfall-late.png");
+    world->evolution.snowCover=12000;gameview->setZoom(.25f);gameview->show(castle.e(1).s(1));
+    gameview->setMapDirty();gui->draw(*painter);
+    saveUiScreenshot(directory / "mountain-winter.png");
+    std::cout<<"PASS river-delta mountains, waterfall and winter rendering"<<std::endl;
   }
 
 

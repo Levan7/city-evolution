@@ -92,6 +92,20 @@ PainterSDL::drawStretchTexture(const Texture *texture, const Rect2D& rect) {
   HANDLE_ERR(SDL_RenderTexture(renderer, textureSDL->tx, NULL, &drect));
 }
 
+void PainterSDL::drawTerrainFan(const Texture* texture, const Vector2* points,
+                                const Vector2* uv, Color color) {
+  const auto* tex=static_cast<const TextureSDL*>(texture);
+  SDL_Vertex vertices[5]{};
+  for(int i=0;i<5;++i) {
+    const auto p=transform.apply(points[i]);
+    vertices[i].position={p.x,p.y};
+    vertices[i].tex_coord={uv[i].x,uv[i].y};
+    vertices[i].color={color.r/255.f,color.g/255.f,color.b/255.f,color.a/255.f};
+  }
+  const int indices[]={0,1,4,1,2,4,2,3,4,3,0,4};
+  HANDLE_ERR(SDL_RenderGeometry(renderer,tex?tex->tx:nullptr,vertices,5,indices,12));
+}
+
 /**
  * Note: This function assumes the polygon is convex.
 **/
