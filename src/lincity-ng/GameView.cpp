@@ -1371,27 +1371,26 @@ void GameView::drawReliefFaces(Painter& painter,MapPoint p) {
       int r=east?85:126,g=east?79:111,bl=east?70:91;
       if(world.map(p)->relief>=12) {r=east?97:145;g=r-4;bl=r-7;}
       if(world.map(p)->is_transport()) {r=east?80:100;g=r;bl=r+5;}
-      if(falls) {r=71;g=140;bl=181;}
+      const bool rocky=falls || (zoom>=.35f && Terrain::cascadeBank(world.map,p));
+      if(rocky) {
+        r=east?82:119;g=east?83:116;bl=east?79:108;
+      }
       if(snow && !falls) {r=(r+190)/2;g=(g+199)/2;bl=(bl+204)/2;}
       painter.setFillColor(Color(r*(1000-dark/2)/1000,g*(1000-dark/2)/1000,bl*(1000-dark/3)/1000));
       painter.fillPolygon(4,face);
-      if(falls && zoom>=.12f && !analysisLayer) {
-        // Animated rivulets descend the actual height difference. The crest
-        // and foamy base remain anchored to the connected water tiles.
-        const int streaks=zoom>=.5f?9:4;
-        for(int i=0;i<streaks;++i) {
-          const float u=(i+.5f)/streaks;
-          const Vector2 upper=a+(b-a)*u,lower=d+(c-d)*u;
-          const float f=std::fmod(world.evolution.visualTime/520.f+i*.317f,1.f);
-          const auto from=upper+(lower-upper)*f;
-          const auto to=upper+(lower-upper)*std::min(1.f,f+.36f);
-          painter.setLineColor(Color(205,235,244,185));
-          painter.drawLine(from,to);
+      if(rocky && zoom>=.35f && !analysisLayer && (!snow || falls))
+        drawWaterfallPatch(painter,WaterfallVisual::RockFace,{a,b,c,d});
+      if(falls && !analysisLayer) {
+        // The rock cliff remains behind the translucent water. Soft,
+        // turbulent channels flow from the crest down into the foamy pool.
+        if(zoom>=.16f) {
+          drawWaterfallPatch(painter,WaterfallVisual::Sheet,{a,b,c,d});
+        } else {
+          // Simplified distant falls: the light colour remains visible
+          // without allocating a procedural animated texture.
+          painter.setFillColor(Color(176,209,219));
+          painter.fillPolygon(4,face);
         }
-        painter.setLineColor(Color(218,239,246,210));
-        painter.drawLine(d,c);
-        painter.setLineColor(Color(205,232,241,155));
-        painter.drawLine(a,b);
       } else if(zoom>=.35f) {
         // Subtle stratification makes tall exposed banks read as soil/rock.
         painter.setLineColor(Color(snow?190:83,snow?205:77,snow?210:67,140));
@@ -1628,8 +1627,10 @@ void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo 
     if(!sprite.texture && !sprite.image) return;
     const int width=sprite.texture ? sprite.texture->getWidth() : sprite.image->w;
     const int height=sprite.texture ? sprite.texture->getHeight() : sprite.image->h;
-    Vector2 tileOnScreenPoint=getScreenPoint(tile)-Vector2(graphicsInfo->x,graphicsInfo->y)*zoom;
-    const Rect2D tilerect(tileOnScreenPoint,tileOnScreenPoint+Vector2(width,height)*zoom);
+    const float spriteZoom = graphicsInfo->nightKey.rfind("DraculaCastle:",0)==0
+      ? zoom*Terrain::castleSize/float(Terrain::legacyCastleSize) : zoom;
+    Vector2 tileOnScreenPoint=getScreenPoint(tile)-Vector2(graphicsInfo->x,graphicsInfo->y)*spriteZoom;
+    const Rect2D tilerect(tileOnScreenPoint,tileOnScreenPoint+Vector2(width,height)*spriteZoom);
     const bool visible=tilerect.overlap(Rect2D(0,0,getWidth(),getHeight()));
     const auto& e=getWorld().evolution;
     const bool snow=e.snowCover>0 && !analysisLayer && opacity==255 && visible;
@@ -1666,7 +1667,8 @@ void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo 
                           std::clamp((graphicsInfo->y+source[i].y)/height,0.f,1.f));
           const int level=getWorld().map(tile)->relief;
           const bool desert=getWorld().map(tile)->getGroup()==GROUP_DESERT;
-          const int rock=std::clamp((level-9)*15,0,100);
+          const int rock=Terrain::cascadeBank(getWorld().map,tile)?85:
+            std::clamp((level-9)*15,0,100);
           const auto blend=[&](int grass,int stone){return (grass*(100-rock)+stone*rock)/100;};
           const int baseR=blend(desert?169:96,139),baseG=blend(desert?151:138,132),
                     baseB=blend(desert?91:66,118);
@@ -2017,7 +2019,8 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
         }
     }
     if(!hideHigh && mapOverlay!=overlayOnly && getWorld().map.is_visible(getWorld().map.castle) &&
-       tile==getWorld().map.castle.e(Terrain::castleSize-1).s(Terrain::castleSize-1))
+       getWorld().map(getWorld().map.castle)->haunted &&
+       tile==getWorld().map.castle.e(Terrain::legacyCastleSize-1).s(Terrain::legacyCastleSize-1))
       drawCastle(painter,tile);
 
 }
@@ -2222,6 +2225,10 @@ void GameView::draw(Painter& painter)
       updateStreetActors();
       updateRailActors();
       const int waterFrame=WaterVisual::frame(getWorld().evolution.visualTime);
+      const int waterfallFrame=WaterfallVisual::frame(getWorld().evolution.visualTime);
+      if(reliefView() && zoom>=.45f && waterfallFrame!=lastWaterfallFrame) {
+        refreshMap=true;lastWaterfallFrame=waterfallFrame;
+      }
       if(zoom>=WaterVisual::minimumZoom && waterFrame!=lastWaterFrame) {
         refreshMap=true; lastWaterFrame=waterFrame;
       }

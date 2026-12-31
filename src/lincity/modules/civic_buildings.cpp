@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "civic_buildings.hpp"
 #include "firestation.hpp"
+#include "lincity/terrain.hpp"
 #include "lincity/world.hpp"
 #include "lincity-ng/Mps.hpp"
 #include <algorithm>
+#include <stdexcept>
 #include "lincity/resources.hpp"
 #include "util/xmlutil.hpp"
 #include <libxml++/parsers/textreader.h>
@@ -36,6 +38,47 @@ void CivicBuilding::report(Mps& m,bool production)const{m.add_s(constructionGrou
 
 // The hall is one persistent site with two historically appropriate models.
 // Keeping its group and footprint stable also keeps saved incidents valid.
+CastleConstructionGroup draculaCastleGroup;
+CastleConstructionGroup::CastleConstructionGroup()
+  : ConstructionGroup("Dracula's Castle","Dracula's castles",true,GROUP_DRACULA_CASTLE,
+      Terrain::castleSize,blue(24),0,600,0,6000,0,0) {}
+bool CastleConstructionGroup::can_build(const World& w,Message::ptr& message) const {
+  if(w.map.is_visible(w.map.castle) || w.stats.groupCount[group]) {
+    message=CityRequirementMessage::create("Only one Dracula castle may exist in a city.");
+    return false;
+  }
+  return ConstructionGroup::can_build(w,message);
+}
+Construction* CastleConstructionGroup::createConstruction(World& w) {
+  return new DraculaCastle(w);
+}
+DraculaCastle::DraculaCastle(World& w):Construction(w) {
+  constructionGroup=&draculaCastleGroup;
+  flags|=FLAG_NEVER_EVACUATE;
+  initialize_commodities();
+}
+void DraculaCastle::place(MapPoint p) {
+  if(world.stats.groupCount[GROUP_DRACULA_CASTLE] ||
+      (world.map.is_visible(world.map.castle) && world.map.castle!=p))
+    throw std::runtime_error("Only one Dracula castle may exist in a city.");
+  Construction::place(p);
+  world.map.castle=p;
+}
+void DraculaCastle::detach() {
+  if(world.map.castle==point) {
+    world.map.castle={-1,-1};
+    world.map.castleVisit={-1,-1};
+  }
+  Construction::detach();
+}
+void DraculaCastle::report(Mps& m,bool) const {
+  m.add_s("Dracula's Castle");
+  m.add_s("Private estate: no municipal upkeep");
+  m.add_s("Historic tourism attraction");
+  m.add_sd("Visitor demand contribution",4);
+  m.add_s("Night-time legends and mysterious visitors");
+}
+
 CivicLandmarkGroup cityHallGroup("City hall", GROUP_CITY_HALL, 15000, 0);
 CivicLandmarkGroup parliamentGroup("Parliament", GROUP_PARLIAMENT, 65000, MAX_TECH_LEVEL*60/100);
 

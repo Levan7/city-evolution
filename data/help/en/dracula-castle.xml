@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<Document style="helpdocument">
+  <p style="htitle">Dracula's Castle</p>
+  <img src="images/tiles/dracula-castle.png" halign="center"/>
+  <p style="hp">A privately maintained 5 by 5 Gothic landmark, available at 0% technology in the Civic menu. Construction costs $6,000 once. Dracula funds all maintenance: no city fees, workers, goods or power are required. Only one castle may exist per city. It increases visitor demand year-round, helping hotels and other tourism businesses, but does not generate direct city income.</p>
+  <p style="hp">Choose a clear and level hilltop or other suitable site. Enabling Supernatural events at world creation places a free castle on a suitable summit. Rare night-time legends, bats and mysterious visits are reported in The City Times; churches offer protection.</p>
+</Document>

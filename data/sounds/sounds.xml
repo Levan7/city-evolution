@@ -471,6 +471,7 @@ used for high traffic, the second half as low traffic
       <resourceID name="GothicCityHall" />
       <resourceID name="ModernCityHall" />
       <resourceID name="ModernParliament" />
+      <resourceID name="DraculaCastle" />
       <resourceID name="Courthouse" />
       <resourceID name="MunicipalBank" />
       <resourceID name="CityHotel" />

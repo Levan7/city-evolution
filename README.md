@@ -14,7 +14,8 @@ City Evolution is an open-source city-building simulation developed by **Levan a
 
 - In **New world**, check **Natural relief (hills)** for mountain ranges, rolling hills, lowland building areas and elevated rivers with animated cascades, or leave it off for classic flat maps.
 - Hover over clear land: **[** lowers, **]** raises, and **\** levels a 3×3 area to the centre tile. Earthworks cost $50 per changed tile-level. Buildings need a level foundation; water and infrastructure are protected.
-- Enable **Supernatural events** separately for a Gothic castle and rare midnight visitors. In Natural relief worlds the castle seeks a level highland summit. This is optional, atmospheric content.
+- Build **Dracula’s Castle** from the Civic menu at 0% technology ($6,000 once, 5×5). The privately maintained estate has no city upkeep and attracts tourists year-round. Enable **Supernatural events** at world creation to generate a free castle on a suitable highland summit; rare midnight visitors are atmospheric events.
+- Natural relief waterfalls are framed by sculpted rocky banks, with animated whitewater spilling over the lip and froth dispersing in the lower pool.
 - Toggle the terrain view using the minimap's terrain button. Whole-city zoom retains raised terrain in the cached overview. Land and water height is preserved in saves; start a new Natural relief world to generate the new mountains.
 
 ## Preview 40 Hotfix 1 — Living Coasts & City Services

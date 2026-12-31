@@ -63,6 +63,7 @@ void initializeModules() {
     ConstructionGroup::addConstructionGroup(&gothicHomeGroup);
     ConstructionGroup::addConstructionGroup(&cityHallGroup);
     ConstructionGroup::addConstructionGroup(&parliamentGroup);
+    ConstructionGroup::addConstructionGroup(&draculaCastleGroup);
     ConstructionGroup::addConstructionGroup(&courthouseGroup);
     ConstructionGroup::addConstructionGroup(&bankGroup);
     ConstructionGroup::addConstructionGroup(&residenceLLConstructionGroup);
@@ -176,6 +177,7 @@ void initializeModules() {
     ConstructionGroup::addResourceID("GothicCityHall", &cityHallGroup);
     ResourceGroup::ensure("ModernCityHall");
     ConstructionGroup::addResourceID("ModernParliament", &parliamentGroup);
+    ConstructionGroup::addResourceID("DraculaCastle", &draculaCastleGroup);
     ConstructionGroup::addResourceID("Courthouse", &courthouseGroup);
     ConstructionGroup::addResourceID("MunicipalBank", &bankGroup);
     ConstructionGroup::addResourceID("Dacha", &dachaGroup);

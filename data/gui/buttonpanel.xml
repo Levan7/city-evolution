@@ -134,6 +134,7 @@
     <tool name="BPMGolfCourseButton" grpid="112" help="golf-course" />
     <tool name="BPMConcertHallButton" grpid="113" help="concert-hall" />
     <tool name="BuildMunicipalBank" grpid="110" help="municipal-bank" />
+    <tool name="BuildDraculaCastle" grpid="114" help="dracula-castle" />
   </menu>
   <content>
     <TableLayout rows="1" cols="2">
@@ -1999,6 +2000,19 @@
         <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="10" halign="center">Municipal bank</Paragraph></cell>
       </TableLayout></Panel></caption>
       <tooltip>Municipal bank</tooltip>
+    </CheckButton>
+  </cell>
+<cell row="5" col="3" halign="center" valign="center">
+    <CheckButton name="BuildDraculaCastle" width="88" height="76" auto-uncheck="false">
+      <image src="images/readable/plate-72-normal.png" width="88" height="76" resizable="yes"/>
+      <image-hover src="images/readable/plate-72-hover.png" width="88" height="76" resizable="yes"/>
+      <image-checked src="images/readable/plate-72-checked.png" width="88" height="76" resizable="yes"/>
+      <caption><Panel width="88" height="76"><TableLayout rows="2" cols="1">
+        <rowsize row="1" fixed="51"/><rowsize row="2" fixed="25"/>
+        <cell row="1" col="1" halign="center" valign="center"><Image src="images/tiles/dracula-castle.png" width="70" height="46" resizable="yes"/></cell>
+        <cell row="2" col="1" halign="center" valign="center"><Paragraph color="#edf0df" font-size="10" halign="center">Dracula castle</Paragraph></cell>
+      </TableLayout></Panel></caption>
+      <tooltip>Dracula's Castle: privately maintained tourist attraction</tooltip>
     </CheckButton>
   </cell>
                         <cell row="6" col="1" halign="center" valign="center">

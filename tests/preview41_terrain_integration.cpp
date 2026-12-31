@@ -3,6 +3,7 @@
 #include "lincity/modules/all_modules.hpp"
 #include "lincity/terrain.hpp"
 #include "lincity-ng/TerrainProjection.hpp"
+#include "lincity-ng/WaterfallVisual.hpp"
 #include "lincity-ng/CityOverview.hpp"
 #include "lincity/modules/river_industries.hpp"
 #include <vector>
@@ -25,9 +26,10 @@ int main() try {
     seedWorldGeneration(91382);
     auto w=new_temperate_city(&settings,size);
     require(w->map.reliefEnabled,"natural relief disabled");
-    int raised=0, peak=0, falls=0, plains=0;
+    int raised=0, peak=0, falls=0, plains=0, rockyBanks=0;
     for(const auto& tile:w->map) {
       raised+=tile.relief>0;
+      rockyBanks+=Terrain::cascadeBank(w->map,tile.point);
       peak=std::max(peak,tile.relief);
       plains+=!tile.is_water() && tile.relief<=2;
       require(tile.relief>=0 && tile.relief<=Terrain::maxLevel,"height out of bounds");
@@ -41,6 +43,7 @@ int main() try {
     require(raised>0 && peak>=(size>=100?12:4),"natural world lacks substantial mountains");
     require(plains>size*size/12,"not enough buildable plains");
     if(size>=100) require(falls>0,"natural river lacks waterfalls");
+    if(size>=150) require(rockyBanks>0,"waterfall has no sculpted rocky banks");
     std::cout<<"Terrain "<<size<<": peak "<<peak<<", waterfall edges "<<falls<<", plains "<<plains<<"\n";
     for(const auto* c:w->map.constructions)
       require(Terrain::levelFootprint(w->map,c->point,c->constructionGroup->size),"starter footprint split");
@@ -115,7 +118,15 @@ int main() try {
   require(w->map(p)->relief==0,"building terrain modified");
   require(Terrain::addCastle(*w,1234),"castle missing on clear map");
   const auto castle=w->map.castle;
-  require(w->map(castle)->haunted && !w->map(castle)->is_bare(),"landmark not reserved");
+  require(w->map(castle)->construction && w->map(castle)->getGroup()==GROUP_DRACULA_CASTLE &&
+    !w->map(castle)->is_bare(),"landmark not registered");
+  require(w->stats.groupCount[GROUP_DRACULA_CASTLE]==1,"castle count");
+  require(!draculaCastleGroup.can_build(*w),"second castle allowed");
+  const int money=w->total_money;
+  w->map(castle)->construction->update();
+  updateRegionalEconomy(*w);
+  require(w->total_money==money && w->evolution.tourismProviders==1 &&
+    w->evolution.visitorDemand==4,"castle upkeep or tourism contribution");
   require(!residenceLLConstructionGroup.can_build_here(*w,castle,problem),"castle can be built over");
   w->evolution.regionalEventSeed=0;
   w->total_time=4*NUMOF_DAYS_IN_MONTH;
@@ -127,8 +138,31 @@ int main() try {
   auto saved=World::load(path);
   std::filesystem::remove(path);
   require(saved->map.reliefEnabled && saved->map({30,30})->relief==1 &&
-    saved->map.castle==castle && saved->map.castleVisit==p && saved->map(castle)->haunted,
+    saved->map.castle==castle && saved->map.castleVisit==p &&
+    saved->map(castle)->getGroup()==GROUP_DRACULA_CASTLE,
     "relief or landmark lost during save round trip");
+  {
+    auto fresh=new_barren_city(50);
+    fresh->total_money=100000;fresh->tech_level=0;
+    require(draculaCastleGroup.can_build(*fresh),"castle unavailable at 0% tech");
+    fresh->buildConstruction(draculaCastleGroup,{10,10});
+    require(fresh->map.castle==MapPoint(10,10) && fresh->total_money==94000 &&
+      fresh->map({14,14})->reportingConstruction==fresh->map({10,10})->construction,
+      "manual 5x5 civic castle placement");
+    fresh->bulldozeArea({10,10});
+    require(!fresh->map.is_visible(fresh->map.castle),"castle reference not cleared");
+    updateRegionalEconomy(*fresh);
+    require(fresh->evolution.visitorDemand==0,"tourism remains after demolition");
+  }
+  for(int surface=0;surface<WaterfallVisual::RockFace;++surface) {
+    int changed=0,bright=0,clear=0;
+    for(int y=0;y<WaterfallVisual::height;++y) for(int x=0;x<WaterfallVisual::width;++x) {
+      const auto kind=static_cast<WaterfallVisual::Surface>(surface);
+      const auto a=WaterfallVisual::pixel(kind,0,x,y),b=WaterfallVisual::pixel(kind,5,x,y);
+      changed+=a!=b;bright+=a[0]>200&&a[3]>120;clear+=a[3]<30;
+    }
+    require(changed>500 && bright>50 && clear>100,"whitewater texture lacks foam, transparency or motion");
+  }
   for(int height=0;height<=Terrain::maxLevel;++height) {
     const MapPoint sample(12,9);
     const float px=(sample.x-sample.y)*64.f;

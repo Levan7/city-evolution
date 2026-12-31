@@ -1510,8 +1510,8 @@ static void loadMap(xmlpp::TextReader& xmlReader, World& world,
   };
   map.castle=optionalPoint("castle-x","castle-y");
   map.castleVisit=optionalPoint("castle-visit-x","castle-visit-y");
-  if(map.is_visible(map.castle) && (map.castle.x>side-1-Terrain::castleSize ||
-      map.castle.y>side-1-Terrain::castleSize))
+  if(map.is_visible(map.castle) && (map.castle.x>side-1-Terrain::legacyCastleSize ||
+      map.castle.y>side-1-Terrain::legacyCastleSize))
     throw std::runtime_error("Save file is damaged: castle outside map.");
   std::vector<unsigned char> occupied(static_cast<size_t>(side)*side, 0);
   assert(xmlReader.get_node_type() == xmlpp::TextReader::NodeType::Element);
@@ -1616,9 +1616,12 @@ static void loadMap(xmlpp::TextReader& xmlReader, World& world,
   }
 
   if(map.is_visible(map.castle)) {
-    if(!Terrain::levelFootprint(map,map.castle,Terrain::castleSize))
+    const auto* castle=map(map.castle)->construction;
+    const bool built=castle && castle->constructionGroup->group==GROUP_DRACULA_CASTLE;
+    const int size=built?Terrain::castleSize:Terrain::legacyCastleSize;
+    if(!Terrain::levelFootprint(map,map.castle,size))
       throw std::runtime_error("Save file is damaged: uneven castle site.");
-    for(int y=0;y<Terrain::castleSize;++y) for(int x=0;x<Terrain::castleSize;++x) {
+    if(!built) for(int y=0;y<size;++y) for(int x=0;x<size;++x) {
       auto* t=map(map.castle.e(x).s(y));
       if(!t->is_bare()) throw std::runtime_error("Save file is damaged: castle overlaps construction or water.");
       t->haunted=true;

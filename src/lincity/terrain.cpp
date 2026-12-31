@@ -4,6 +4,7 @@
 #include "lintypes.hpp"
 #include "modules/residence.hpp"
 #include "modules/church.hpp"
+#include "modules/civic_buildings.hpp"
 #include "lin-city.hpp"
 #include <algorithm>
 #include <cmath>
@@ -95,7 +96,35 @@ void generate(World& world, unsigned seed) {
   gradeBounds(m,ceiling,false);
   std::vector<int> floor(n*n,0);
   for(const auto& t:m) if(t.is_water()) floor[id(t.point)]=ceiling[id(t.point)];
+  // Give streams solid banks at least as high as their water surface.
+  // This removes the floating blue ledges produced by the old grading.
+  for(const auto& t:m) if(t.is_water())
+    for(auto q:{t.point.e(),t.point.w(),t.point.n(),t.point.s()})
+      if(m.is_inside(q) && !m(q)->is_water())
+        floor[id(q)]=std::max(floor[id(q)],std::min(ceiling[id(q)],ceiling[id(t.point)]));
   gradeBounds(m,floor,true);
+  // Build rocky ravines around genuine drops. Higher banks frame the lip,
+  // while the lower stream keeps a recessed plunge pool. Both sides blend
+  // into the surrounding hills rather than exposing suspended water walls.
+  std::vector<int> cascadeHill(n*n,0), rock(n*n,0);
+  for(const auto& t:m) if(t.is_water()) {
+    const auto upper=t.point;
+    const int high=ceiling[id(upper)];
+    for(auto lower:{upper.e(),upper.w(),upper.n(),upper.s()}) {
+      if(!m.is_visible(lower)||!m(lower)->is_water()||high-ceiling[id(lower)]<2) continue;
+      const int dx=lower.x-upper.x,dy=lower.y-upper.y;
+      for(int y=-7;y<=7;++y) for(int x=-7;x<=7;++x) {
+        const auto q=upper.e(x).s(y);
+        const int d=std::abs(x)+std::abs(y);
+        if(!m.is_visible(q)||!m(q)->is_bare()||d>8) continue;
+        const int along=x*dx+y*dy;
+        const int bank=high + std::min(5,d/2) - std::max(0,along)*2;
+        const int desired=std::max(0,bank-std::max(0,d-5)*2);
+        cascadeHill[id(q)]=std::max(cascadeHill[id(q)],desired);
+        if(d<=3 && along<=1) rock[id(q)]=1;
+      }
+    }
+  }
   struct Peak {MapPoint p;int height;float radius;};
   std::vector<Peak> peaks;
   const int count=n>=150?5:n>=90?4:2;
@@ -128,11 +157,11 @@ void generate(World& world, unsigned seed) {
     float height=rolling;
     for(const auto& peak:peaks) {
       const float d=std::hypot(float(t.point.x-peak.p.x),float(t.point.y-peak.p.y));
-      const float f=std::clamp((d-3.5f)/peak.radius,0.f,1.f);
+      const float f=std::clamp((d-4.5f)/peak.radius,0.f,1.f);
       const float profile=1.f-f*f*(3.f-2.f*f);
       height=std::max(height,peak.height*profile);
     }
-    t.relief=std::clamp(int(std::round(height)),floor[i],ceiling[i]);
+    t.relief=std::clamp(std::max(int(std::round(height)),cascadeHill[i]),floor[i],ceiling[i]);
   }
   // Enforce the construction grade on every edge without moving water or
   // the starter plateau. Floor is already a compatible minimum.
@@ -144,8 +173,8 @@ void generate(World& world, unsigned seed) {
     // Forests thin toward the exposed rocky summits. Preserve ground ecology
     // and underlying resources; do not change water or any construction.
     if(t.is_bare() && (t.getGroup()==GROUP_TREE || t.getGroup()==GROUP_TREE2 ||
-       t.getGroup()==GROUP_TREE3) && t.relief>=10 &&
-       (t.relief>=17 || mix(seed^unsigned(id(t.point)))%100u<unsigned((t.relief-9)*13)))
+       t.getGroup()==GROUP_TREE3) && (rock[id(t.point)] || (t.relief>=10 &&
+       (t.relief>=17 || mix(seed^unsigned(id(t.point)))%100u<unsigned((t.relief-9)*13)))))
       t.setTerrain(GROUP_BARE);
   }
 }
@@ -187,6 +216,19 @@ bool waterfall(const Map& m,MapPoint upper,MapPoint lower) {
   return std::abs(upper.x-lower.x)+std::abs(upper.y-lower.y)==1 &&
     m.is_visible(upper) && m.is_visible(lower) && m(upper)->is_water() &&
     m(lower)->is_water() && m(upper)->relief>m(lower)->relief;
+}
+bool cascadeBank(const Map& m,MapPoint p) {
+  if(!smoothGround(m,p)||m(p)->relief<2) return false;
+  for(int y=-2;y<=2;++y) for(int x=-2;x<=2;++x) {
+    if(std::abs(x)+std::abs(y)>3) continue;
+    const auto up=p.e(x).s(y);
+    if(!m.is_visible(up)||!m(up)->is_water()) continue;
+    for(auto down:{up.e(),up.w(),up.n(),up.s()})
+      if(waterfall(m,up,down)&&m(up)->relief-m(down)->relief>=2 &&
+          (p.x-up.x)*(down.x-up.x)+(p.y-up.y)*(down.y-up.y)<=1)
+        return true;
+  }
+  return false;
 }
 bool levelFootprint(const Map& map, MapPoint p, int size) {
   if(!map.is_visible(p)||!map.is_visible(p.e(size-1).s(size-1))) return false;
@@ -246,11 +288,11 @@ bool addCastle(World& w, unsigned seed) {
     if(score>best) { best=score; site=p; }
   }
   if(!m.is_visible(site)) return false;
-  m.castle=site;
-  for(int y=0;y<castleSize;++y) for(int x=0;x<castleSize;++x) {
-    auto* t=m(site.e(x).s(y));
-    t->setTerrain(GROUP_BARE); t->haunted=true;
-  }
+  // A generated private estate uses the same real construction and tourist
+  // simulation as a player-built castle, but does not charge city funds.
+  const auto recent=m.recentPoint;
+  draculaCastleGroup.placeItem(w,site);
+  m.recentPoint=recent;
   w.evolution.headline("An isolated Gothic castle overlooks the region. Night-time legends are already circulating.");
   return true;
 }

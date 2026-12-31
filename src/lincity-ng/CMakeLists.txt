@@ -21,6 +21,8 @@ add_executable(lincity-ng
   MarineVisual.hpp
   CityOverview.hpp
   WaterVisual.hpp
+  WaterfallVisual.hpp
+  TerrainProjection.hpp
   RailVisual.hpp
   NewYear.hpp
   HelpWindow.cpp

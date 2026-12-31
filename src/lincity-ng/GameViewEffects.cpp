@@ -743,6 +743,43 @@ void GameView::planAirportFlights() {
     airportFlights.push_back({airports[i], airports[(i+1) % airports.size()], int(i % 5) * 400});
 }
 
+Texture* GameView::waterfallTexture(WaterfallVisual::Surface kind) {
+  if(waterfallTextureFailed) return nullptr;
+  const auto f=kind==WaterfallVisual::RockFace?0:WaterfallVisual::frame(getWorld().evolution.visualTime);
+  auto& texture=waterfallTextures[int(kind)*WaterfallVisual::frames+f];
+  if(!texture) {
+    std::unique_ptr<SDL_Surface,decltype(&SDL_DestroySurface)> surface(
+      SDL_CreateSurface(WaterfallVisual::width,WaterfallVisual::height,SDL_PIXELFORMAT_RGBA32),
+      SDL_DestroySurface);
+    if(!surface||!SDL_LockSurface(surface.get())) {waterfallTextureFailed=true;return nullptr;}
+    auto* pixels=static_cast<Uint8*>(surface->pixels);
+    for(int y=0;y<WaterfallVisual::height;++y)
+      for(int x=0;x<WaterfallVisual::width;++x) {
+        const auto rgba=WaterfallVisual::pixel(kind,f,x,y);
+        std::copy(rgba.begin(),rgba.end(),pixels+y*surface->pitch+x*4);
+      }
+    SDL_UnlockSurface(surface.get());
+    try {
+      texture.reset(texture_manager->create(surface.get()));
+      texture->setScaleMode(Texture::ScaleMode::LINEAR);
+    } catch(const std::exception& e) {
+      fmt::println(stderr,"warning: waterfall texture unavailable: {}",e.what());
+      waterfallTextureFailed=true;
+    }
+  }
+  return texture.get();
+}
+void GameView::drawWaterfallPatch(Painter& painter,WaterfallVisual::Surface kind,
+                                  const std::array<Vector2,4>& q) {
+  const auto* texture=waterfallTexture(kind);
+  if(!texture) return;
+  const Vector2 points[]={q[0],q[1],q[2],q[3],(q[0]+q[1]+q[2]+q[3])*.25f};
+  const Vector2 uv[]={{0,0},{1,0},{1,1},{0,1},{.5f,.5f}};
+  const int dark=getWorld().evolution.darkness();
+  painter.drawTerrainFan(texture,points,uv,Color(255-dark*127/1000,
+    255-dark*104/1000,255-dark*84/1000));
+}
+
 // Draw original soft wave crests before foreground buildings. All textures
 // are shared by 16 shore masks and 24 phases; no per-tile allocation.
 void GameView::drawWaterSurface(Painter& painter, MapPoint tile) {
@@ -796,11 +833,14 @@ void GameView::drawWaterSurface(Painter& painter, MapPoint tile) {
     for(int i=0;i<4;++i) {
       const auto q=neighbours[i];
       if(!Terrain::waterfall(world.map,tile,q) && !Terrain::waterfall(world.map,q,tile)) continue;
+      // Wrap whitewater continuously over the same real edge. The upper
+      // stream accelerates at the lip; the lower tile is the plunge pool.
       const auto a=surface[i],b=surface[(i+1)%4];
-      const float phase=std::fmod(sky.visualTime/700.f,1.f);
-      const auto shift=(surface[4]-(a+b)*.5f)*(.06f+.12f*phase);
-      painter.setLineColor(Color(218,239,246,190));
-      painter.drawLine(a+shift,b+shift);
+      const bool upper=Terrain::waterfall(world.map,tile,q);
+      const auto oppositeA=surface[(i+3)%4],oppositeB=surface[(i+2)%4];
+      const float reach=upper?.55f:.94f;
+      drawWaterfallPatch(painter,upper?WaterfallVisual::Crest:WaterfallVisual::Pool,
+        {a,b,b+(oppositeB-b)*reach,a+(oppositeA-a)*reach});
     }
   }
   // Sparse raindrop rings. Every ring expands within the central diamond,
@@ -1355,7 +1395,8 @@ void GameView::drawCastleVisitor(Painter& painter) {
       !w.map.is_visible(w.map.castle) || !w.map.is_visible(w.map.castleVisit)) return;
   const auto* h=dynamic_cast<const Residence*>(w.map(w.map.castleVisit)->reportingConstruction);
   if(!h || h->isDead() || h->local_population<=0) return;
-  const auto castle=getScreenPoint(w.map.castle.e(2).s(2))-Vector2(0,85*zoom);
+  const int size=w.map(w.map.castle)->haunted?Terrain::legacyCastleSize:Terrain::castleSize;
+  const auto castle=getScreenPoint(w.map.castle.e(size-1).s(size-1))-Vector2(0,85*zoom*size/3.f);
   const auto door=getScreenPoint(h->point.e(h->constructionGroup->size-1).s(h->constructionGroup->size-1))-Vector2(0,5*zoom);
   const float t=float(w.evolution.visualTime%30000)/1000.f;
   if(t>=22.f) return;

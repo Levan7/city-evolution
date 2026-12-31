@@ -36,6 +36,7 @@
 #include "NewYear.hpp"
 #include "CityOverview.hpp"
 #include "WaterVisual.hpp"
+#include "WaterfallVisual.hpp"
 #include "RailVisual.hpp"
 #include <array>
 #include "gui/Component.hpp"      // for Component
@@ -178,6 +179,11 @@ private:
     void drawWaterSurface(Painter&, MapPoint);
     std::array<std::unique_ptr<Texture>,16*WaterVisual::frames> waterTextures;
     bool waterTextureFailed=false;
+    std::array<std::unique_ptr<Texture>,WaterfallVisual::SurfaceCount*WaterfallVisual::frames> waterfallTextures;
+    bool waterfallTextureFailed=false;
+    Texture* waterfallTexture(WaterfallVisual::Surface);
+    void drawWaterfallPatch(Painter&,WaterfallVisual::Surface,const std::array<Vector2,4>&);
+    int lastWaterfallFrame=-1;
     struct RiverBoat {
       std::string sprite;
       std::vector<MapPoint> path;

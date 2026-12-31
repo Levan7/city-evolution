@@ -14,6 +14,26 @@ public:
 };
 extern CivicLandmarkGroup cityHallGroup, parliamentGroup;
 
+// A privately maintained historic attraction. Unlike City Hall, it has
+// no municipal payroll, operating costs, unrest or service responsibilities.
+class CastleConstructionGroup : public ConstructionGroup {
+public:
+  CastleConstructionGroup();
+  using ConstructionGroup::can_build;
+  bool can_build(const World&, Message::ptr&) const override;
+  Construction* createConstruction(World&) override;
+};
+extern CastleConstructionGroup draculaCastleGroup;
+class DraculaCastle : public Construction {
+public:
+  explicit DraculaCastle(World&);
+  void place(MapPoint) override;
+  void detach() override;
+  void update() override {}
+  void report(Mps&,bool) const override;
+  void torch() override {} // fictional, privately protected landmark
+};
+
 class CivicLandmark : public Construction {
 public:
   CivicLandmark(World&, ConstructionGroup*);

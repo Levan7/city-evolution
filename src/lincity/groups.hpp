@@ -26,7 +26,8 @@
 
 /******* Buildings // GROUPS ************/
 
-#define NUM_OF_GROUPS   114
+#define NUM_OF_GROUPS   115
+#define GROUP_DRACULA_CASTLE 114
 #define GROUP_SKI_RESORT 111
 #define GROUP_GOLF_COURSE 112
 #define GROUP_CONCERT_HALL 113

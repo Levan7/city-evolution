@@ -529,6 +529,10 @@ void Game::captureUi(const std::filesystem::path& directory) {
   auto* bankTool = getCheckButton(*gui,"BuildMunicipalBank");
   auto bankCentre = bankTool->relative2Global(bankTool->getSize()/2);
   clickToolAt(bankCentre.x,bankCentre.y,GROUP_BANK);
+  civicMenu->clicked(civicMenu,SDL_BUTTON_LEFT);
+  auto* castleTool=getCheckButton(*gui,"BuildDraculaCastle");
+  const auto castleCentre=castleTool->relative2Global(castleTool->getSize()/2);
+  clickToolAt(castleCentre.x,castleCentre.y,GROUP_DRACULA_CASTLE);
   buttonpanel->selectQueryTool();
 
   ConstructionGroup* layouts[] = {&dachaGroup,&villaGroup,&luxuryHomeGroup,&residentialTowerGroup,&cinemaGroup};
@@ -912,6 +916,8 @@ void Game::captureUi(const std::filesystem::path& directory) {
     Terrain::generate(*landscape,275930);
     if(!Terrain::addCastle(*landscape,275930))
       throw std::runtime_error("Natural landscape lacks castle site");
+    if(landscape->stats.groupCount[GROUP_DRACULA_CASTLE]!=1)
+      throw std::runtime_error("Castle did not register as a civic construction");
     const auto site=landscape->map.castle;
     setWorld(std::move(landscape));
     gameview->chooseLayer(0);
@@ -975,7 +981,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
     world->evolution.skyMode=1;world->evolution.weatherMode=1;world->evolution.snowCover=0;
     gameview->setZoom(.25f);gameview->show(castle.e(1).s(1));gameview->setMapDirty();gui->draw(*painter);
     saveUiScreenshot(directory / "mountain-landscape.png");
-    gameview->setZoom(.7f);gameview->show(falls);
+    gameview->setZoom(1.f);gameview->show(falls);
     world->evolution.visualTime=1300;gameview->setMapDirty();gui->draw(*painter);
     saveUiScreenshot(directory / "waterfall-early.png");
     world->evolution.visualTime=1560;gameview->setMapDirty();gui->draw(*painter);

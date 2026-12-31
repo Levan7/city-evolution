@@ -11,7 +11,8 @@ constexpr int maxLevel = 32;
 constexpr int pixelStep = 20; // height per level at the default 128x64 tile size
 constexpr int editCost = 50;
 constexpr int maxWaterDrop = 2;
-constexpr int castleSize = 3;
+constexpr int castleSize = 5;
+constexpr int legacyCastleSize = 3;
 enum class Edit { Lower, Raise, Flatten };
 void generate(World&, unsigned seed);
 // Smooth open-ground corners; buildings, roads, trees and water retain level platforms.
@@ -19,6 +20,7 @@ bool smoothGround(const Map&, MapPoint);
 std::array<float,4> surfaceLevels(const Map&, MapPoint);
 int slopeShade(const Map&, MapPoint);
 bool waterfall(const Map&, MapPoint upper, MapPoint lower);
+bool cascadeBank(const Map&, MapPoint);
 bool levelFootprint(const Map&, MapPoint, int size);
 std::string edit(World&, MapPoint, Edit);
 bool addCastle(World&, unsigned seed);

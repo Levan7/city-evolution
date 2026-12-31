@@ -74,6 +74,7 @@ void CityEvolution::updateCity(World& world) {
       pollution += world.map(c->point)->pollution;
     }
     if(g==GROUP_CHURCH&&static_cast<GeorgianChurch*>(c)->active)++churchesWorking;
+    if(g==GROUP_DRACULA_CASTLE) ++amenities;
     if(auto* plant=dynamic_cast<const RiverIndustry*>(c); plant && g!=GROUP_GRID_BATTERY && plant->busy>0) {
       ++operatingBusinesses;
       newJobs += c->commodityMaxCons[STUFF_LABOR] / NUMOF_DAYS_IN_MONTH;
@@ -196,7 +197,8 @@ int CityEvolution::mayorStep(World& w, bool allowBuilding, bool allowRoad, bool&
     if(!c->constructionGroup->commodityRuleCount[STUFF_LABOR].maxload)continue;
     bool connected=false;
     for(auto* n:c->neighbors)connected|=bool(n->flags & FLAG_IS_TRANSPORT);
-    if(!connected && !(c->flags & FLAG_IS_TRANSPORT) && !GROUP_IS_RESIDENCE(g)) isolated=c;
+    if(!connected && !(c->flags & FLAG_IS_TRANSPORT) && !GROUP_IS_RESIDENCE(g) &&
+       g!=GROUP_DRACULA_CASTLE) isolated=c;
   }
   ConstructionGroup* group=nullptr;std::string reason,planWait;
   if(planState==PLAN_ACTIVE && !planNextBuild(w,group,reason)) planWait=reason;
