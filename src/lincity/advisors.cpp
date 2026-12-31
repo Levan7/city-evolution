@@ -55,7 +55,7 @@ Department CityEvolution::departmentFor(int group) {
     case GROUP_CHURCH: case GROUP_MONUMENT: case GROUP_CRICKET: case GROUP_MUSEUM:
     case GROUP_FOOTBALL: case GROUP_CINEMA: case GROUP_RACING_CIRCUIT:
     case GROUP_SKI_RESORT: case GROUP_GOLF_COURSE: case GROUP_CONCERT_HALL:
-    case GROUP_AMUSEMENT_PARK: return PLANNING;
+    case GROUP_AMUSEMENT_PARK: case GROUP_DRACULA_CASTLE: return PLANNING;
     default: return ECONOMY;
   }
 }

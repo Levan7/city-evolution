@@ -721,8 +721,15 @@ void Game::captureUi(const std::filesystem::path& directory) {
   gui->draw(*painter);
   saveUiScreenshot(directory / "advisors.png");
   size_t toolCount=0;
+  bool castleAdvice=false;
   for(int i=0;i<DEPARTMENTS;++i) {
-    toolCount+=getButtonPanel().advisorTools(i).size();
+    const auto entries=getButtonPanel().advisorTools(i);
+    toolCount+=entries.size();
+    if(i==PLANNING)
+      castleAdvice=std::any_of(entries.begin(),entries.end(),[](const std::string& entry) {
+        return entry.find("Dracula's Castle")!=std::string::npos &&
+               entry.find("no municipal upkeep")!=std::string::npos;
+      });
     clickDialogButton(("AdvisorOffice"+std::to_string(i)).c_str());
     if(!manager->findComponent("ok-button")) throw std::runtime_error("Briefing did not open");
     if(!manager->findComponent("dialog-action-0"))
@@ -732,7 +739,13 @@ void Game::captureUi(const std::filesystem::path& directory) {
     if(i==ECONOMY) saveUiScreenshot(directory / "economy-advisor.png");
     clickDialogButton("ok-button");
   }
-  if(toolCount!=104) throw std::runtime_error("Advisor catalogue missing a tool");
+  // Verify every registered tool is assigned to an advisor. Keep a floor
+  // protecting the current catalogue, but do not break new building additions.
+  const auto registered=getButtonPanel().catalogueToolCount();
+  if(registered<105 || toolCount!=registered)
+    throw std::runtime_error("Advisor catalogue mismatch: "+std::to_string(toolCount)+
+      " entries for "+std::to_string(registered)+" registered tools");
+  if(!castleAdvice) throw std::runtime_error("Planning advisor missing Dracula castle tourism guidance");
   clickDialogButton("AdvisorAll");
   auto* advisorLink=dynamic_cast<Paragraph*>(manager->findComponent("dialog-action-0"));
   if(!advisorLink || !advisorLink->firstLinkPoint())

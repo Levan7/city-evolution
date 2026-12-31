@@ -344,6 +344,8 @@ std::vector<std::string> ButtonPanel::advisorTools(int department) const {
       ", built "+std::to_string(world.stats.groupCount[g->group])+". ";
     if(!allowed) line+=message?message->str():"Check city requirements.";
     else line+="Unlocked. Check site access.";
+    if(g->group==GROUP_DRACULA_CASTLE)
+      line+=" Privately maintained tourism attraction; no municipal upkeep.";
     std::string receives, supplies;
     for(Commodity item=STUFF_INIT;item<STUFF_COUNT;item++) {
       const auto& rule=g->commodityRuleCount[item];

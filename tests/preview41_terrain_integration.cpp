@@ -18,6 +18,7 @@ static void require(bool value,const char* message) {
 }
 int main() try {
   initializeModules();
+  require(CityEvolution::departmentFor(GROUP_DRACULA_CASTLE)==PLANNING,"castle absent from planning advisor");
   for(int size:{50,100,150,200}) {
     city_settings settings;
     settings.with_village=true;

@@ -23,6 +23,7 @@
 #ifndef __BUTTON_PANEL_HPP__
 #define __BUTTON_PANEL_HPP__
 
+#include <cstddef>
 #include <stddef.h>                      // for NULL
 #include <string>                        // for string, basic_string
 #include <unordered_map>                 // for unordered_map
@@ -53,6 +54,7 @@ public:
   void updateTech();
   std::vector<const ConstructionGroup*> unlockedBuildings() const;
   std::vector<std::string> advisorTools(int department) const;
+  std::size_t catalogueToolCount() const { return tools.size(); }
   void selectQueryTool();
   /// Deselect the current tool (used when another part of the game sets its own operation).
   void clearSelection();
