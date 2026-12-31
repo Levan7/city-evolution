@@ -104,7 +104,10 @@ public:
         overviewDirty = true;
         setDirty();
     }
-    bool overviewMode() const { return zoom <= CityOverview::maxZoom && !showTerrainHeight; }
+    bool overviewMode() const { return zoom <= CityOverview::maxZoom; }
+    void resetTerrainView();
+    bool reliefView() const;
+    float reliefLift(MapPoint) const;
 
     //Show City Tile(x/y) by centering the screen
     void show(MapPoint point, bool redraw = true );
@@ -206,6 +209,10 @@ private:
     void buttonClicked( Button* button );
     Vector2 getScreenPoint(MapPoint point);
     MapPoint getTile(const Vector2& point);
+    MapPoint flatTile(const Vector2& point) const;
+    void drawReliefFaces(Painter&, MapPoint);
+    void drawCastle(Painter&,MapPoint);
+    void drawCastleVisitor(Painter&);
     void drawTile(Painter& painter, const MapPoint &point);
     void drawTexture(Painter& painter, const MapPoint &point, GraphicsInfo *graphicsInfo, unsigned char opacity = 255);
     void drawOverlay(Painter& painter, const MapPoint &point);

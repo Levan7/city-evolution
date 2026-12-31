@@ -227,9 +227,10 @@ def main():
                             expected.paste(actual.crop(cell),cell)
                         matched = compare(expected, actual)
                     elif name == "new-world":
-                        # Only the starter-village description changed. Native
-                        # capture verifies its new amount; compare all other UI.
-                        cell = (30, 436, 435, 486) if width == 1280 else (48, 675, 650, 715)
+                        # The World Settings column now contains two real controls.
+                        # Native capture tests both checkboxes and preserves all
+                        # other columns, headings, and navigation in this comparison.
+                        cell = (0, int(height*.13), width//3+5, int(height*.89))
                         expected.paste(actual.crop(cell), cell)
                         matched = compare(expected, actual)
                     elif name == "homes-drawer":

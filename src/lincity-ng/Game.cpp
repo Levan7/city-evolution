@@ -211,6 +211,7 @@ Game::getWorld() const {
 void
 Game::setWorld(std::unique_ptr<World>&& world) {
   this->world = std::move(world);
+  gameview->resetTerrainView();
   gameview->setMapDirty();
   gameview->clearLocation();
   gameview->resetAirportFlights();

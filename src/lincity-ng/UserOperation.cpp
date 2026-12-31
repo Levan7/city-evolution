@@ -79,6 +79,7 @@ UserOperation::isAllowedHere(World& world, MapPoint point, Message::ptr& message
     return constructionGroup->can_build(world, message)
       && constructionGroup->can_build_here(world, point, message);
   case ACTION_BULLDOZE: {
+    if(world.map(point)->haunted) { message=CityRequirementMessage::create("The historic castle is protected."); return false; }
     int id=point.y*world.map.len()+point.x;
     if((world.transit.view==2 && world.transit.tunnels.count(id)) || (world.transit.view==3 && world.transit.viaducts.count(id))) return true;
     if(Construction *cst = world.map(point)->reportingConstruction) {
@@ -101,6 +102,7 @@ UserOperation::isAllowedHere(World& world, MapPoint point, Message::ptr& message
     }
     return true;
   case ACTION_FLOOD: {
+    if(world.map(point)->relief!=0) { message=CityRequirementMessage::create("Lower land to water level before flooding."); return false; }
     bool bare = world.map(point)->is_bare();
     if(!bare) message = SpaceOccupiedMessage::create(point);
     return bare;

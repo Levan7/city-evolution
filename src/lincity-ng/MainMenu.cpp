@@ -257,6 +257,8 @@ MainMenu::loadNewGameMenu() {
   button = getCheckButton(*newGameMenu,"WithoutTrees");
   if(getConfig()->startWithoutTrees.get()) button->check();
   button->clicked.connect([this](CheckButton*, int) { refreshWorldSetup(); });
+  for(const auto* name:{"NaturalRelief","SupernaturalEvents"})
+    getCheckButton(*newGameMenu,name)->clicked.connect([this](CheckButton*,int){refreshWorldSetup();});
   getCheckButton(*newGameMenu, "MapSizePrev")->clicked.connect(
     [this](CheckButton*, int) { changeNewWorldLen(false); });
   getCheckButton(*newGameMenu, "MapSizeNext")->clicked.connect(
@@ -342,6 +344,8 @@ void MainMenu::refreshWorldSetup() {
   getCheckButton(*newGameMenu, "WorldSeed")->setCaptionText("Seed " + std::to_string(newWorldSeed) + " · Shuffle");
   static constexpr const char* goals[] = {"Sandbox", "Clean grid by year 40", "Export port economy"};
   getCheckButton(*newGameMenu, "WorldGoal")->setCaptionText(goals[newWorldGoal]);
+  getCheckButton(*newGameMenu,"NaturalRelief")->enable(!scenario && !barren);
+  getCheckButton(*newGameMenu,"SupernaturalEvents")->enable(!scenario && !barren);
   getCheckButton(*newGameMenu, "WithVillage")->enable(!scenario && !barren);
   getCheckButton(*newGameMenu, "WithoutTrees")->enable(!scenario && !barren);
   getParagraph(*newGameMenu, "MapSizeParagraph")->setText(
@@ -903,6 +907,9 @@ MainMenu::newGameStartButtonClicked(Button *) {
       getCheckButton(*newGameMenu, "WithVillage")->isChecked();
     settings.without_trees =
       getCheckButton(*newGameMenu, "WithoutTrees")->isChecked();
+    settings.natural_relief = getCheckButton(*newGameMenu,"NaturalRelief")->isChecked();
+    settings.supernatural = getCheckButton(*newGameMenu,"SupernaturalEvents")->isChecked();
+    settings.terrain_seed = newWorldSeed;
     getConfig()->worldSize.session = WorldSetup::boundedSize(getConfig()->worldSize.get());
     getConfig()->worldSize.config = getConfig()->worldSize.get();
     getConfig()->startWithVillage.config = settings.with_village;
@@ -1176,6 +1183,21 @@ void MainMenu::captureUi(const std::filesystem::path& directory) {
      getParagraph(*newGameMenu,"WorldSetupSummary")->getText().find("$100,000")==std::string::npos)
     throw std::runtime_error("Starter village budget missing from New world");
   saveUiScreenshot(directory / "new-world.png");
+  for(const auto* name:{"NaturalRelief","SupernaturalEvents"}) {
+    auto* checkbox=getCheckButton(*newGameMenu,name);
+    const bool before=checkbox->isChecked();
+    auto pos=checkbox->relative2Global(checkbox->getSize()/2);
+    for(auto type:{SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP}) {
+      SDL_Event event{};
+      event.type=type;
+      event.button.button=SDL_BUTTON_LEFT;
+      event.button.x=pos.x; event.button.y=pos.y;
+      menu->event(Event(event));
+    }
+    if(checkbox->isChecked()==before)
+      throw std::runtime_error(std::string(name)+" did not register a click");
+    if(before) checkbox->check(); else checkbox->uncheck();
+  }
 
   switchMenu(optionsMenu);
   menu->draw(*painter);

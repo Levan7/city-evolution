@@ -50,6 +50,7 @@
 #include "modules/river_industries.hpp"
 #include "road_power.hpp"
 #include "freight.hpp"
+#include "terrain.hpp"
 #include "modules/residence.hpp"                       // for World, Map, MapTile
 
 /* ---------------------------------------------------------------------- *
@@ -79,6 +80,7 @@ World::do_time_step(void) {
     /* Now do the stuff that happens once a year, once a month, etc. */
     do_periodic_events();
     evolution.updateCity(*this);
+    Terrain::updateCastle(*this);
     flu.update(*this);
     civic.update(*this);
     if(total_time % NUMOF_DAYS_IN_MONTH == 0) transit.update(*this);

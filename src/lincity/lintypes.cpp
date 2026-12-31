@@ -23,6 +23,7 @@
 ** ---------------------------------------------------------------------- */
 
 #include "lintypes.hpp"
+#include "terrain.hpp"
 
 #include <assert.h>                       // for assert
 #include <fmt/base.h>                     // for println
@@ -950,7 +951,7 @@ ConstructionGroup::placeItem(World& world, MapPoint point) {
   for(unsigned short j = 0; j < size; j++) {
     MapTile& tile = *world.map(point.s(i).e(j));
     Construction *cst = tile.reportingConstruction;
-    if(cst) {
+    if(cst || tile.haunted) {
       throw std::logic_error("space occupied");
     }
     if(tile.is_water() && !dynamic_cast<TransportConstructionGroup *>(this)) {
@@ -1014,6 +1015,10 @@ ConstructionGroup::can_build_here(const World& world, const MapPoint point,
     return false;
   }
 
+  if(!Terrain::levelFootprint(world.map,point,size)) {
+    message=CityRequirementMessage::create("Buildings need a level foundation. Terraform the site first.");
+    return false;
+  }
   //handle transport quickly
   if(world.map.is_visible(point) && (
     group == GROUP_TRACK ||

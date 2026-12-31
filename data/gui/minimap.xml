@@ -107,7 +107,7 @@
             <image-hover src="images/gui/buttons/round/button-round-hover-20.png" width="32" height="32" resizable="yes" />
             <image-clicked src="images/gui/buttons/round/button-round-clicked-20.png" width="32" height="32" resizable="yes" />
             <image-caption src="images/gui/info/terrainheight.png" width="32" height="32" resizable="yes" />
-            <tooltip translatable="yes">toggle terrain height rendering</tooltip>
+            <tooltip translatable="yes">Natural relief / flat planning view. Hover land: [ lower, ] raise, backslash level 3x3. $50 per tile-level.</tooltip>
           </Button>
         </cell>
         <colsize col="5" fixed="32" />

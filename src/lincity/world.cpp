@@ -37,6 +37,7 @@
 #include "groups.hpp"          // for GROUP_WATER, GROUP_BARE, GROUP_DESERT
 #include "lin-city.hpp"        // for FLAG_IS_RIVER, FLAG_TRANSPARENT, FLAG_...
 #include "lintypes.hpp"        // for Construction, ConstructionGroup
+#include "terrain.hpp"
 #include "modules/market.hpp"  // for Market
 #include "modules/tile.hpp"    // for TileConstructionGroup, desertConstruct...
 #include "resources.hpp"       // for ExtraFrame, ResourceGroup
@@ -89,7 +90,7 @@ void MapTile::setTerrain(unsigned short new_group)
     this->type = 0;
     this->group = new_group;
     if(new_group == GROUP_WATER)
-    {   flags |= FLAG_HAS_UNDERGROUND_WATER;}
+    {   relief=0; flags |= FLAG_HAS_UNDERGROUND_WATER;}
 }
 
 ConstructionGroup *
@@ -220,7 +221,7 @@ unsigned short MapTile::getLowerstVisibleGroup() const {
 
 
 bool MapTile::is_bare() const //true if we there is neither a covering construction nor water
-{   return (!reportingConstruction) && (group != GROUP_WATER);}
+{   return !haunted && (!reportingConstruction) && (group != GROUP_WATER);}
 
 bool MapTile::is_water() const //true on bridges or lakes (also under bridges)
 {   return (group == GROUP_WATER);}
@@ -426,6 +427,8 @@ World::buildConstruction(ConstructionGroup& cstGrp, MapPoint point) {
     CannotBuildMessage::create(cstGrp, message)->throwEx();
   if(!cstGrp.can_build_here(*this, point, message))
     CannotBuildHereMessage::create(cstGrp, point, message)->throwEx();
+  if(!Terrain::levelFootprint(map,point,cstGrp.size))
+    CityRequirementMessage::create("Buildings need a level foundation. Terraform the site first.")->throwEx();
   expense(cstGrp.getCosts(*this), stats.expenses.construction,
     !cstGrp.no_credit);
   if(cstGrp.group == GROUP_POWER_LINE && (map(point)->is_water() || map(point)->is_transport())) {
@@ -446,6 +449,7 @@ World::bulldozeArea(MapPoint point) {
   if(!map.is_visible(point))
     OutsideMapMessage::create(point)->throwEx();
 
+  if(map(point)->haunted) CityRequirementMessage::create("The historic castle is protected.")->throwEx();
   if(auto wire = overheadPowerLines.find(point.y*map.len()+point.x); wire != overheadPowerLines.end()) {
     expense(100, stats.expenses.construction);
     overheadPowerLines.erase(wire);
@@ -504,6 +508,8 @@ World::floodArea(MapPoint point) {
     OutsideMapMessage::create(point)->throwEx();
   if(!map(point)->is_bare())
     SpaceOccupiedMessage::create(point)->throwEx();
+  if(map(point)->relief!=0)
+    CityRequirementMessage::create("Lower land to water level before flooding.")->throwEx();
   map(point)->setTerrain(GROUP_WATER);
   expense(GROUP_WATER_COST, stats.expenses.construction);
   map.connect_transport(point.x - 2, point.y - 2, point.x + 2, point.y + 2);

@@ -34,6 +34,9 @@ typedef struct _CitySettings city_settings;
 struct _CitySettings {
   bool with_village = false;
   bool without_trees = false;
+  bool natural_relief = false;
+  bool supernatural = false;
+  unsigned terrain_seed = 0;
 };
 
 // Completely clear, flat buildable land; no placed constructions or trees.

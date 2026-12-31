@@ -39,7 +39,8 @@
 #include "lintypes.hpp"      // for Construction, ConstructionGroup
 #include "messages.hpp"      // for OutOfMoneyMessage, FireStartedMessage
 #include "stats.hpp"         // for Stat, Stats
-#include "world.hpp"         // for Map, World, MapTile
+#include "world.hpp"
+#include "terrain.hpp"         // for Map, World, MapTile
 
 void
 World::income(int amt, Stat<int>& account) {
@@ -305,6 +306,7 @@ Map::find_group(MapPoint p, unsigned short group) {
  */
 bool
 Map::is_bare_area(MapPoint point, int size) {
+  if(!Terrain::levelFootprint(*this,point,size)) return false;
   for(int i = 0; i < size; i++)
   for(int j = 0; j < size; j++) {
     MapPoint p = point.s(i).e(j);

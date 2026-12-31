@@ -23,6 +23,8 @@ add_library(lincity_lib  STATIC
   commodities.hpp
   engine.cpp
   groups.hpp
+  terrain.cpp
+  terrain.hpp
   init_game.cpp
   init_game.hpp
   lin-city.hpp

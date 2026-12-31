@@ -84,6 +84,8 @@ public:
   //       see https://en.cppreference.com/w/cpp/container/vector/operator=
   //       Option 3: convert Map::maptile to a vector<unique_ptr<MapTile>>
   MapPoint point;
+  int relief = 0; // bounded playable terrain levels, independent of hydrology
+  bool haunted = false; // reserved scenic castle footprint
   Ground ground;                        //the Ground associated to an instance of MapTile
   Construction *construction;           //the actual construction (e.g. for simulation)
   Construction *reportingConstruction;  //the construction covering the tile
@@ -161,6 +163,8 @@ public:
   criterator rend() const;
 
   int alt_min, alt_max, alt_step;
+  bool reliefEnabled = false;
+  MapPoint castle{-1,-1}, castleVisit{-1,-1};
 
   // Using std::set instead of std::unordered_set so iterators remain valid
   // after insertion.

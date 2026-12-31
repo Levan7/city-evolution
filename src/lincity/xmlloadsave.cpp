@@ -65,6 +65,7 @@
 #include "modules/river_industries.hpp"
 #include "world.hpp"                      // for World, MapTile, Map, Ground
 #include "world_setup.hpp"
+#include "terrain.hpp"
 #include "modules/public_transport.hpp"
 
 template<typename X>
@@ -1450,6 +1451,15 @@ static void loadGlobals_v2130(xmlpp::TextReader& xmlReader, World& world,
 static void saveMap(xmlTextWriterPtr xmlWriter, const Map& map) {
   xmlTextWriterWriteAttribute(xmlWriter, (xmlStr)"size", f(map.len()));
   xmlTextWriterWriteAttribute(xmlWriter, (xmlStr)"mineral-deposits", (xmlStr)"1");
+  if(map.reliefEnabled) xmlTextWriterWriteAttribute(xmlWriter,(xmlStr)"natural-relief",(xmlStr)"1");
+  if(map.is_visible(map.castle)) {
+    xmlTextWriterWriteAttribute(xmlWriter,(xmlStr)"castle-x",f(map.castle.x));
+    xmlTextWriterWriteAttribute(xmlWriter,(xmlStr)"castle-y",f(map.castle.y));
+    if(map.is_visible(map.castleVisit)) {
+      xmlTextWriterWriteAttribute(xmlWriter,(xmlStr)"castle-visit-x",f(map.castleVisit.x));
+      xmlTextWriterWriteAttribute(xmlWriter,(xmlStr)"castle-visit-y",f(map.castleVisit.y));
+    }
+  }
 
   for(const MapTile& tile : map) {
     xmlTextWriterStartElement(xmlWriter, (xmlStr)"MapTile");
@@ -1490,6 +1500,19 @@ static void loadMap(xmlpp::TextReader& xmlReader, World& world,
   // Legacy dimensions were read in globals. Track all construction footprints
   // before invoking module-specific load/place code, which may assume valid tiles.
   const int side = map.len();
+  map.reliefEnabled = xmlReader.get_attribute("natural-relief") == "1";
+  auto optionalPoint=[&](const char* xName,const char* yName) {
+    const auto x=xmlReader.get_attribute(xName),y=xmlReader.get_attribute(yName);
+    if(x.empty() && y.empty()) return MapPoint(-1,-1);
+    const MapPoint p(checkedSaveInt(x,xName),checkedSaveInt(y,yName));
+    if(!map.is_visible(p)) throw std::runtime_error("Save file is damaged: invalid castle location.");
+    return p;
+  };
+  map.castle=optionalPoint("castle-x","castle-y");
+  map.castleVisit=optionalPoint("castle-visit-x","castle-visit-y");
+  if(map.is_visible(map.castle) && (map.castle.x>side-1-Terrain::castleSize ||
+      map.castle.y>side-1-Terrain::castleSize))
+    throw std::runtime_error("Save file is damaged: castle outside map.");
   std::vector<unsigned char> occupied(static_cast<size_t>(side)*side, 0);
   assert(xmlReader.get_node_type() == xmlpp::TextReader::NodeType::Element);
   assert(xmlReader.get_name() == "map");
@@ -1592,6 +1615,17 @@ static void loadMap(xmlpp::TextReader& xmlReader, World& world,
     if(group == GROUP_OIL_WELL) map(cst.second)->oilDeposit = true;
   }
 
+  if(map.is_visible(map.castle)) {
+    if(!Terrain::levelFootprint(map,map.castle,Terrain::castleSize))
+      throw std::runtime_error("Save file is damaged: uneven castle site.");
+    for(int y=0;y<Terrain::castleSize;++y) for(int x=0;x<Terrain::castleSize;++x) {
+      auto* t=map(map.castle.e(x).s(y));
+      if(!t->is_bare()) throw std::runtime_error("Save file is damaged: castle overlaps construction or water.");
+      t->haunted=true;
+    }
+  }
+  if(!map.is_visible(map.castle)) map.castleVisit={-1,-1};
+  if(!map.reliefEnabled) for(auto& t:map) t.relief=0;
   if(!hasMineralDeposits) generateMineralDeposits(world);
 
   map.alt_min = map.alt_max = map(MapPoint(0,0))->ground.altitude;
@@ -1616,6 +1650,7 @@ static void saveMapTile(xmlTextWriterPtr xmlWriter, const MapTile& tile) {
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"coal",       f(tile.coal_reserve));
 
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"altitude",   f(tile.ground.altitude));
+  if(tile.relief) xmlTextWriterWriteElement(xmlWriter,(xmlStr)"terrain-level",f(tile.relief));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"ecotable",   f(tile.ground.ecotable));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"wastes",     f(tile.ground.wastes));
   xmlTextWriterWriteElement(xmlWriter, (xmlStr)"grd_pol",    f(tile.ground.pollution));
@@ -1668,6 +1703,11 @@ static void loadMapTile(xmlpp::TextReader& xmlReader, MapTile& tile,
     else if(xml_tag == "coal")       tile.coal_reserve      = p<int>(xml_val);
 
     else if(xml_tag == "altitude")   tile.ground.altitude   = p<int>(xml_val);
+    else if(xml_tag == "terrain-level") {
+      tile.relief=checkedSaveInt(xml_val,"terrain level");
+      if(tile.relief<0 || tile.relief>Terrain::maxLevel)
+        throw std::runtime_error("Save file is damaged: invalid terrain level.");
+    }
     else if(xml_tag == "ecotable")   tile.ground.ecotable   = p<int>(xml_val);
     else if(xml_tag == "wastes")     tile.ground.wastes     = p<int>(xml_val);
     else if(xml_tag == "grd_pol")    tile.ground.pollution  = p<int>(xml_val);

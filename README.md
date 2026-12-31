@@ -6,9 +6,16 @@
 
 City Evolution is an open-source city-building simulation developed by **Levan at Biscuit Maker Games**. Grow a small settlement into a modern city where industry, transportation, technology, public services and political decisions are connected.
 
-[**Download Preview 40 Hotfix 1**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
+[**Download City Evolution**](https://github.com/Levan7/city-evolution/releases) · [**Illustrated player wiki**](https://github.com/Levan7/city-evolution/wiki) · [Report an issue](https://github.com/Levan7/city-evolution/issues) · [Changelog](CHANGELOG.md)
 
 [![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
+
+## Preview 41 — Hills & Legends (validation)
+
+- In **New world**, check **Natural relief (hills)** for playable terraced landscapes, or leave it off for classic flat maps.
+- Hover over clear land: **[** lowers, **]** raises, and **\** levels a 3×3 area to the centre tile. Earthworks cost $50 per changed tile-level. Buildings need a level foundation; water and infrastructure are protected.
+- Enable **Supernatural events** separately for a Gothic castle and rare midnight visitors. This is optional, atmospheric content.
+- Toggle the terrain view using the minimap's terrain button. Whole-city zoom stays in the cached overview mode.
 
 ## Preview 40 Hotfix 1 — Living Coasts & City Services
 

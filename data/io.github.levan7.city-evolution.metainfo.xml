@@ -28,6 +28,7 @@
     <color type="primary" scheme_preference="dark">#4c3f3e</color>
   </branding>
   <releases>
+    <release version="0.41.0-preview" type="development" date="2026-12-31"/>
     <release version="0.40.1-preview" type="development" date="2026-12-30"/>
     <release version="0.36.0-preview" type="development" date="2026-12-24"/>
   </releases>

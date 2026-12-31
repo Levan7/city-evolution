@@ -29,6 +29,7 @@
 #include "lincity/init_game.hpp"
 #include "lincity/modules/river_industries.hpp"
 #include "MarineVisual.hpp"
+#include "lincity/terrain.hpp"
 #include "lincity/resources.hpp"
 
 #include <SDL3/SDL.h>                       // for SDL_KeyCode, Uint32, SDL_...
@@ -905,6 +906,42 @@ void Game::captureUi(const std::filesystem::path& directory) {
       throw std::runtime_error("Detailed sprites did not resume after zooming in");
   }
   std::cout << "PASS cached native overviews at 150 and 400 tiles, panning and map updates" << std::endl;
+  {
+    auto landscape=new_barren_city(100);
+    landscape->total_money=5000000;
+    Terrain::generate(*landscape,275930);
+    if(!Terrain::addCastle(*landscape,275930))
+      throw std::runtime_error("Natural landscape lacks castle site");
+    const auto site=landscape->map.castle;
+    setWorld(std::move(landscape));
+    gameview->chooseLayer(0);
+    gameview->mapOverlay=GameView::overlayNone;
+    gameview->festive=false;
+    world->evolution.setHolidaySnow(false);
+    world->evolution.skyMode=1;
+    world->evolution.weatherMode=1;
+    world->evolution.snowCover=0;
+    gameview->resetZoom();
+    gameview->show(site.e(1).s(1));
+    if(!gameview->reliefView()) throw std::runtime_error("Natural terrain view did not activate");
+    const auto center=site.e(1).s(1);
+    const auto screen=gameview->getScreenPoint(center)-Vector2(0,gameview->tileHeight/2);
+    if(gameview->getTile(screen)!=center)
+      throw std::runtime_error("Native relief mouse picking mismatch");
+    gameview->setMapDirty(); gui->draw(*painter);
+    saveUiScreenshot(directory / "terrain-castle.png");
+    gameview->showTerrainHeight=false;
+    gameview->show(center); gameview->setMapDirty(); gui->draw(*painter);
+    saveUiScreenshot(directory / "terrain-flat-planning.png");
+    gameview->showTerrainHeight=true;
+    gameview->setZoom(.03125f); gameview->show(center); gameview->setMapDirty();
+    gui->draw(*painter);
+    if(!gameview->overviewTexture || gameview->overviewSide!=98)
+      throw std::runtime_error("Natural relief must preserve the cached overview");
+    saveUiScreenshot(directory / "terrain-overview.png");
+    std::cout<<"PASS natural relief native render, picking and overview"<<std::endl;
+  }
+
 
 }
 #endif

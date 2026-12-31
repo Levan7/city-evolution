@@ -1,5 +1,13 @@
 # Changelog
 
+## City Evolution — Preview 41
+
+- Optional natural relief with seeded hills and level starter sites; classic flat landscapes remain the default.
+- Raise, lower and level a 3×3 area on clear land; buildings need level foundations. Water and protected infrastructure cannot be graded.
+- Optional Dracula castle, original Gothic landmark artwork, and rare night-time bat and door-knocking events reported in the City Times. These events are cosmetic; churches protect households.
+- Saved heights and landmark state, a flat planning view, and cached overview at distant zoom.
+- Terrain, construction, visitor, save and native rendering regression checks.
+
 ## City Evolution — Preview 40
 
 ### Hotfix 1

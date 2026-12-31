@@ -14,6 +14,7 @@ Construction* TransitGroup::createConstruction(World& w){return new TransitFacil
 bool TransitGroup::can_build_here(const World& w,MapPoint p,Message::ptr& msg)const{
  if(!layer)return ConstructionGroup::can_build_here(w,p,msg);
  if(!w.map.is_visible(p)){msg=OutsideMapMessage::create(p);return false;}
+ if(w.map(p)->haunted){msg=CityRequirementMessage::create("The historic castle is protected.");return false;}
  const auto& cells=group==GROUP_ELEVATED_TRACK?w.transit.viaducts:w.transit.tunnels;
  if(cells.count(p.y*w.map.len()+p.x)){msg=CityRequirementMessage::create("Track already exists on this layer.");return false;}
  return true;

@@ -22,6 +22,7 @@
 ** ---------------------------------------------------------------------- */
 
 #include "init_game.hpp"
+#include "terrain.hpp"
 
 #include <algorithm>                // for max, min
 #include <cassert>                  // for assert
@@ -363,6 +364,8 @@ create_new_city(city_settings *city, int mapSize, int old_setup_ground,
   } else
     world.total_money = WorldSetup::emptyStartMoney;
 
+  if(city->natural_relief) Terrain::generate(world,city->terrain_seed);
+  if(city->supernatural) Terrain::addCastle(world,city->terrain_seed);
   generateMineralDeposits(world);
 
   // TODO: this was already done in setup_land. Need it be done again?

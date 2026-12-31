@@ -1322,3 +1322,52 @@ void GameView::drawFireworks(Painter& painter) {
     }
   }
 }
+
+// Original fictional landmark and optional nocturnal visitor.
+void GameView::drawCastle(Painter& painter, MapPoint front) {
+  auto* texture=texture_manager->load("images/landmarks/dracula-castle.png");
+  const float width=tileWidth*3.4f;
+  const float height=width*texture->getHeight()/texture->getWidth();
+  const auto p=getScreenPoint(front);
+  if(p.x+width/2<0 || p.x-width/2>getWidth() || p.y<0 || p.y-height>getHeight()) return;
+  const auto& sky=getWorld().evolution;
+  setNightTint(*texture,sky.darkness(),0,false);
+  painter.drawStretchTexture(texture,Rect2D(p-Vector2(width/2,height),p+Vector2(width/2,0)));
+  texture->setLighting(255,255,255);
+}
+
+void GameView::drawCastleVisitor(Painter& painter) {
+  const auto& w=getWorld();
+  if(hideHigh || zoom<.35f || w.evolution.darkness()<600 ||
+      !w.map.is_visible(w.map.castle) || !w.map.is_visible(w.map.castleVisit)) return;
+  const auto* h=dynamic_cast<const Residence*>(w.map(w.map.castleVisit)->reportingConstruction);
+  if(!h || h->isDead() || h->local_population<=0) return;
+  const auto castle=getScreenPoint(w.map.castle.e(2).s(2))-Vector2(0,85*zoom);
+  const auto door=getScreenPoint(h->point.e(h->constructionGroup->size-1).s(h->constructionGroup->size-1))-Vector2(0,5*zoom);
+  const float t=float(w.evolution.visualTime%30000)/1000.f;
+  if(t>=22.f) return;
+  if(t>=8.f && t<14.f) {
+    // A small cloaked figure pauses and knocks, then turns back into a bat.
+    const auto p=door+Vector2(-11,0)*zoom;
+    Vector2 cloak[]={p+Vector2(-5,0)*zoom,p+Vector2(-3,-13)*zoom,
+      p+Vector2(3,-13)*zoom,p+Vector2(5,0)*zoom};
+    painter.setFillColor(Color(42,28,49));
+    painter.fillPolygon(4,cloak);
+    painter.setFillColor(Color(197,183,168));
+    painter.fillRectangle(Rect2D(p+Vector2(-2,-18)*zoom,p+Vector2(2,-13)*zoom));
+    painter.setLineColor(Color(117,73,81));
+    painter.drawLine(p+Vector2(1,-10)*zoom,p+Vector2(7+2*std::sin(t*12),-8)*zoom);
+    return;
+  }
+  const float blend=t<8.f?t/8.f:1.f-(t-14.f)/8.f;
+  const auto p=castle+(door-castle)*blend-
+    Vector2(0,std::sin(blend*3.14159265f)*45*zoom);
+  if(p.x<0 || p.x>getWidth() || p.y<0 || p.y>getHeight()) return;
+  const float flap=std::sin(t*18)*5;
+  Vector2 bat[]={p+Vector2(-11,-3-flap)*zoom,p+Vector2(-5,-2)*zoom,
+    p+Vector2(-2,-3)*zoom,p+Vector2(0,1)*zoom,p+Vector2(2,-3)*zoom,
+    p+Vector2(5,-2)*zoom,p+Vector2(11,-3-flap)*zoom,p+Vector2(7,4)*zoom,
+    p+Vector2(3,2)*zoom,p+Vector2(0,6)*zoom,p+Vector2(-3,2)*zoom,p+Vector2(-7,4)*zoom};
+  painter.setFillColor(Color(30,20,37));
+  painter.fillPolygon(12,bat);
+}

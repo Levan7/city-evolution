@@ -24,6 +24,7 @@
 ** ---------------------------------------------------------------------- */
 
 #include "GameView.hpp"
+#include "TerrainProjection.hpp"
 #include <tuple>
 #include "lincity/street_routes.hpp"
 #include "lincity/road_power.hpp"
@@ -99,7 +100,7 @@
 using namespace std::placeholders;
 
 
-const int scale3d = 128; // guestimate value for good looking 3d view;
+
 
 const float GameView::defaultTileWidth = 128;
 const float GameView::defaultTileHeight = 64;
@@ -256,12 +257,15 @@ void GameView::buttonClicked( Button* button ){
         return;
     }
     if( name == "showTerrainHeight" ){
-        if(getWorld().map.alt_step != 0) {
-            showTerrainHeight = !showTerrainHeight;
-        } else { // map is completely flat
-            showTerrainHeight = false;
+        if(!getWorld().map.reliefEnabled) {
+            printStatusMessage("Classic flat world. Choose Natural relief when creating a new world.");
+            return;
         }
-        setDirty();
+        const auto center=getCenter();
+        showTerrainHeight = !showTerrainHeight;
+        show(center);
+        setMapDirty();
+        printStatusMessage(showTerrainHeight?"Natural relief visible. [ lower, ] raise, backslash levels 3x3.":"Flat planning view. Terrain rules still apply.");
         return;
     }
     if( name == "mapOverlay" ){
@@ -306,7 +310,9 @@ void GameView::writeOrigin() {
  */
 MapPoint GameView::getCenter(){
     Vector2 center( getWidth() / 2, getHeight() / 2 );
-    return getTile( center );
+    if(!reliefView()) return flatTile(center);
+    const auto p=getTile(center);
+    return inCity(p)?p:flatTile(center);
 }
 
 /*
@@ -433,7 +439,7 @@ void GameView::show( MapPoint map , bool redraw /* = true */ )
 {
     Vector2 center;
     center.x = ( map.x - map.y ) * ( tileWidth / 2 );
-    center.y = ( map.x + map.y ) * ( tileHeight / 2 ) + ( tileHeight / 2 );
+    center.y = ( map.x + map.y ) * ( tileHeight / 2 ) + ( tileHeight / 2 ) - reliefLift(map);
     if( redraw ){
         viewport.x = center.x - ( getWidth() / 2 );
         viewport.y = center.y - ( getHeight() / 2 );
@@ -851,13 +857,14 @@ GameView::event(const Event& event) {
       setDirty();
     }
     if(event.type == Event::MOUSEBUTTONDOWN && event.mousebutton == SDL_BUTTON_LEFT && event.inside && !dragging) {
-      districtStart = districtEnd = getTile(event.mousepos); districtDrag = true; setDirty(); return;
+      districtStart = districtEnd = getTile(event.mousepos); districtDrag = inCity(districtStart); setDirty(); return;
     }
-    if(event.type == Event::MOUSEMOTION && districtDrag) { districtEnd = getTile(event.mousepos); setDirty(); }
+    if(event.type == Event::MOUSEMOTION && districtDrag) { const auto p=getTile(event.mousepos); if(inCity(p)) districtEnd=p; setDirty(); }
     if(event.type == Event::MOUSEBUTTONUP && event.mousebutton == SDL_BUTTON_LEFT && districtDrag) {
       districtEnd = getTile(event.mousepos);
       districtDrag = false; districtMode = districtType == ParkZone;
       auto& world = getWorld();
+      if(!inCity(districtEnd)) { setDirty(); return; }
       if(districtType == ParkZone) {
         if(event.inside)
           placeCityPark(world, districtStart, districtEnd, *this);
@@ -909,6 +916,7 @@ GameView::event(const Event& event) {
     mouseInGameView = true;
 
     MapPoint tile = getTile(event.mousepos);
+    if(!inCity(tile)) { tileUnderMouse=tile; setDirty(); break; }
     if(!roadDragging && leftButtonDown && cursorSize == 1
       && getUserOperation()->action != UserOperation::ACTION_EVACUATE
     ) {
@@ -977,7 +985,7 @@ GameView::event(const Event& event) {
         roadDragging = false;
         areaBulldoze = false;
         leftButtonDown = false;
-        if(cursorSize != 1)
+        if(!inCity(endRoad) || !inCity(startRoad) || cursorSize != 1)
           //roadDragging was aborted with Escape
           break;
         if(blockingDialogIsOpen)
@@ -1051,7 +1059,11 @@ GameView::event(const Event& event) {
 
     if(event.mousebutton == SDL_BUTTON_LEFT) {
       if(!blockingDialogIsOpen) {
-        game->executeUserOperation(getTile(event.mousepos));
+        const auto point=getTile(event.mousepos);
+        if(inCity(point) && getWorld().map(point)->haunted &&
+           getUserOperation()->action==UserOperation::ACTION_QUERY)
+          printStatusMessage("Dracula's Castle — a mysterious protected landmark. Watch for nocturnal visitors.");
+        else if(inCity(point)) game->executeUserOperation(point);
       }
     }
     else if(event.mousebutton == SDL_BUTTON_RIGHT) {
@@ -1141,6 +1153,16 @@ GameView::event(const Event& event) {
       game->getMiniMap().switchView("MapMPS");
       break;
     }
+    case SDL_SCANCODE_LEFTBRACKET:
+    case SDL_SCANCODE_RIGHTBRACKET:
+    case SDL_SCANCODE_BACKSLASH:
+      if(mouseInGameView && !blockingDialogIsOpen && !districtMode && !dragging) {
+        auto action=event.scancode==SDL_SCANCODE_LEFTBRACKET?Terrain::Edit::Lower:
+          event.scancode==SDL_SCANCODE_RIGHTBRACKET?Terrain::Edit::Raise:Terrain::Edit::Flatten;
+        printStatusMessage(Terrain::edit(getWorld(),tileUnderMouse,action));
+        setMapDirty();
+      }
+      break;
     case SDL_SCANCODE_H: {
       hideHigh = !hideHigh;
       updateBuildingViewIndicator();
@@ -1289,10 +1311,7 @@ Vector2 GameView::getScreenPoint(MapPoint mp)
     //we want the lower right corner
     point.y += tileHeight;
 
-    if ((showTerrainHeight) && (inCity(mp))){
-        // shift the tile upward to show altitude
-        point.y -= (float) ( (getWorld().map(mp)->ground.altitude) * scale3d) * zoom  / (float) getWorld().map.alt_step ;
-    }
+    point.y -= reliefLift(mp);
 
     //on Screen
     point -= viewport;
@@ -1303,15 +1322,51 @@ Vector2 GameView::getScreenPoint(MapPoint mp)
 /*
  * Find Tile at point on viewport
  */
-MapPoint GameView::getTile(const Vector2& p)
-{
-    MapPoint tile;
-    // Map Point to virtual Screen
-    Vector2 point = p + viewport;
-    tile.x = (int) floorf(point.y / tileHeight + point.x / tileWidth);
-    tile.y = (int) floorf(point.y / tileHeight - point.x / tileWidth);
-
-    return tile;
+void GameView::resetTerrainView() {
+    showTerrainHeight=getWorld().map.reliefEnabled;
+}
+bool GameView::reliefView() const {
+    return game && showTerrainHeight && !overviewMode() && getWorld().map.reliefEnabled;
+}
+float GameView::reliefLift(MapPoint p) const {
+    if(!reliefView() || !getWorld().map.is_visible(p)) return 0;
+    return getWorld().map(p)->relief*Terrain::pixelStep*zoom;
+}
+MapPoint GameView::flatTile(const Vector2& p) const {
+    const auto point=p+viewport;
+    return TerrainProjection::flat(point.x,point.y,tileWidth,tileHeight);
+}
+MapPoint GameView::getTile(const Vector2& p) {
+    if(!reliefView()) return flatTile(p);
+    const auto point=p+viewport;
+    return TerrainProjection::pick(point.x,point.y,tileWidth,tileHeight,[&](MapPoint q) {
+      return inCity(q)?getWorld().map(q)->relief:-1;
+    });
+}
+void GameView::drawReliefFaces(Painter& painter,MapPoint p) {
+    if(!reliefView()) return;
+    const auto bottom=getScreenPoint(p);
+    const auto& world=getWorld();
+    const int level=world.map(p)->relief;
+    const int dark=world.evolution.darkness();
+    const bool snow=world.evolution.snowCover>=3000;
+    for(const auto q:{p.e(),p.s()}) {
+      const int neighbor=inCity(q)?world.map(q)->relief:0;
+      if(level<=neighbor) continue;
+      const float drop=(level-neighbor)*Terrain::pixelStep*zoom;
+      const bool east=q.x>p.x;
+      const auto edge=bottom+Vector2(east?tileWidth/2:-tileWidth/2,-tileHeight/2);
+      const auto down=Vector2(0,drop);
+      Vector2 face[]={bottom,edge,edge+down,bottom+down};
+      int r=east?103:127,g=east?91:110,b=east?66:80;
+      if(world.map(p)->is_transport()) { r=east?80:100; g=r; b=r+5; }
+      painter.setFillColor(Color(r*(1000-dark/2)/1000,g*(1000-dark/2)/1000,b*(1000-dark/3)/1000));
+      painter.fillPolygon(4,face);
+      if(snow) {
+        painter.setLineColor(Color(185,204,208,140));
+        painter.drawLine(bottom,edge);
+      }
+    }
 }
 
 /*
@@ -1675,6 +1730,7 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
         return;
     }
 
+    drawReliefFaces(painter,tile);
     //Texture* texture = 0;
     MapPoint upperLeft = realTile(tile);
 
@@ -1891,7 +1947,9 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
             }
         }
     }
-
+    if(!hideHigh && mapOverlay!=overlayOnly && getWorld().map.is_visible(getWorld().map.castle) &&
+       tile==getWorld().map.castle.e(Terrain::castleSize-1).s(Terrain::castleSize-1))
+      drawCastle(painter,tile);
 
 }
 
@@ -1899,6 +1957,7 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
  * Mark a tile with current cursor
  */
 void GameView::markTile(Painter& painter, MapPoint point) {
+    if(!inCity(point)) return;
     Vector2 tileOnScreenPoint = getScreenPoint(point);
     {
       MapPoint upperLeft = realTile(point);
@@ -1941,6 +2000,15 @@ void GameView::markTile(Painter& painter, MapPoint point) {
         else
           painter.setFillColor(alphared);
 
+        if(reliefView()) {
+          for(int y=0;y<cursorSize;++y) for(int x=0;x<cursorSize;++x) {
+            const auto q=point.e(x).s(y);
+            if(!inCity(q)) continue;
+            const auto pt=getScreenPoint(q);
+            fillDiamond(painter,Rect2D(pt.x-tileWidth/2,pt.y-tileHeight,pt.x+tileWidth/2,pt.y));
+          }
+          return;
+        }
         Rect2D tilerect( 0, 0, tileWidth * cursorSize, tileHeight * cursorSize );
         tileOnScreenPoint.x -= (tileWidth * cursorSize / 2);
         tileOnScreenPoint.y -= tileHeight;
@@ -2017,6 +2085,13 @@ bool GameView::drawOverview(Painter& painter) {
           case 3: color=meadow ? CityOverview::Pixel{166,144,67,255} : CityOverview::Pixel{152,83,39,255}; break;
         }
       }
+      if(world.map.reliefEnabled && !tile.is_water()) {
+        const int shade=tile.relief*3;
+        color[0]=static_cast<Uint8>(std::min(255,int(color[0])+shade));
+        color[1]=static_cast<Uint8>(std::min(255,int(color[1])+shade));
+        color[2]=static_cast<Uint8>(std::min(255,int(color[2])+shade));
+      }
+      if(tile.haunted) { color={120,95,125,255}; cover=50; }
       if(GROUP_IS_BARE(group)) {
         const int noise=(x*73+y*137+x*y*11)%19-9;
         for(int i=0;i<3;++i) color[i]=static_cast<Uint8>(std::clamp(int(color[i])+noise,0,255));
@@ -2089,17 +2164,12 @@ void GameView::draw(Painter& painter)
     Vector2 upperRight( getWidth(), 0 );
     Vector2 lowerLeft( 0, getHeight() );
 
-    if (showTerrainHeight)
-    {
-        // printf("h = %f,     z = %f \n ", getHeight(), zoom);
-        // getHeight = size in pixel of the screen (eg 1024x768)
-        Vector2 lowerLeft( 0, getHeight() * ( 1 + getHeight() * zoom / (float)scale3d ));
-    }
+    if(reliefView()) lowerLeft.y += Terrain::maxLevel*Terrain::pixelStep*zoom;
 
-    //Find visible Tiles
-    MapPoint upperLeftTile  = getTile( upperLeft );
-    MapPoint upperRightTile = getTile( upperRight );
-    MapPoint lowerLeftTile  = getTile( lowerLeft );
+    // Scan the flat grid in paint order; only picking uses the elevated inverse.
+    MapPoint upperLeftTile  = flatTile(upperLeft);
+    MapPoint upperRightTile = flatTile(upperRight);
+    MapPoint lowerLeftTile  = flatTile(lowerLeft);
 
     //draw Background
     Color black;
@@ -2122,7 +2192,7 @@ void GameView::draw(Painter& painter)
       const int last = upperRightTile.x-upperLeftTile.x;
       for(int k=0; k<=2*(lowerLeftTile.y-upperLeftTile.y); ++k) {
         const int x=upperLeftTile.x+(k+1)/2, y=upperLeftTile.y+k/2;
-        const auto span = zoom<=.25f && !showTerrainHeight
+        const auto span = zoom<=.25f
           ? CityOverview::row(x,y,last,getWorld().map.len())
           : CityOverview::Span{0,last};
         for(int i=span.first;i<=span.last;++i)
@@ -2205,7 +2275,7 @@ void GameView::draw(Painter& painter)
         }
         }
       }
-      drawTransit(painter,1);drawEmergencyActors(painter);drawCityLife(painter);drawRiverTraffic(painter);drawAirportFlights(painter);drawCircuitRaces(painter);
+      drawTransit(painter,1);drawEmergencyActors(painter);drawCityLife(painter);drawRiverTraffic(painter);drawAirportFlights(painter);drawCircuitRaces(painter);drawCastleVisitor(painter);
       if(flightTime>=0) drawSleigh(painter);
     }
     if(mapOverlay != overlayOnly && overview) drawCityLife(painter);
