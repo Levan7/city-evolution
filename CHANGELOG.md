@@ -2,6 +2,13 @@
 
 ## City Evolution — Preview 41
 
+### Hotfix 1
+
+- Restore market, warehouse and other service coverage previews on natural relief. Inspect a building to display its coverage at the correct map position; transit and substation range overlays also follow the terrain.
+- Fix mayor work zones, districts and City Park dragging across visible cliff faces. Invalid releases leave the tool ready for a retry instead of silently committing the wrong rectangle.
+- Project district boundaries and park area previews onto the terrain, while preserving the flat planning and cached overview modes.
+- Add native renderer regressions for all four terrain presets, flat planning and overview coverage, existing-building inspection, and cliff-face area selection.
+
 - Repair road and rail dragging on elevated terrain: retain the pressed starting tile, pick visible cliff faces for routes, and never preview an invalid map-edge destination. Use the same bounded path for construction and its preview.
 - Restore full bridge and level-crossing sprites instead of clipping their elevated artwork. Grade bridge entrance road platforms to the water level and smooth adjacent road grades; preserve water and other buildings. Flat road tiles use their original rendering.
 

@@ -294,6 +294,7 @@ private:
     MapPoint startRoad;
     bool districtMode = false, districtDrag = false;
     int districtType = 0;
+    std::string districtFeedback;
     MapPoint districtStart, districtEnd;
     void drawDistricts(Painter& painter);
     bool areaBulldoze;
@@ -309,6 +310,8 @@ private:
     static const int overlayOnly = 2;
     static const int overlayMAX = 2;
 
+    void fillMapTile(Painter&, MapPoint);
+    void fillMapArea(Painter&, MapPoint first, MapPoint last);
     void markTile(Painter& painter, MapPoint tile);
 
     int cursorSize;

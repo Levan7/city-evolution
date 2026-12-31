@@ -10,7 +10,12 @@ City Evolution is an open-source city-building simulation developed by **Levan a
 
 [![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
 
-## Preview 41 — Hills & Legends (validation)
+## Preview 41 Hotfix 1 — Hills & Legends
+
+- Market, warehouse and service coverage follows terrain during construction and inspection, including distant overview and flat planning views.
+- Mayor areas, districts and City Park selections work across hills and cliffs; their boundaries follow slopes and invalid releases can be retried.
+
+## Preview 41 — Hills & Legends
 
 - In **New world**, cycle **Terrain** between Flat, Rolling hills, Mountainous, and Alpine highlands. The last setting preserves the dramatic mountains; hills and valleys remain available for development.
 - Hover over clear land: **[** lowers, **]** raises, and **\** levels a 3×3 area to the centre tile. Earthworks cost $50 per changed tile-level. Farms and ordinary buildings automatically grade suitable clear slopes to a level foundation; water and occupied infrastructure are protected. Roads follow connected ramps rather than separate steps.

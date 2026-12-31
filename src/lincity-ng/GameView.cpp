@@ -839,6 +839,7 @@ void GameView::cancelCityPark() {
 
 void GameView::beginDistrictZone(int type) {
   districtMode = true; districtDrag = false; districtType = type;
+  districtFeedback.clear();
   roadDragging = false; areaBulldoze = false; leftButtonDown = false;
   printStatusMessage(type == ParkZone ? "Drag over clear land to build a City Park. Esc cancels." : type == 0 ? std::string("Drag a rectangle on the map for the mayor's work zone. Esc cancels.")
     : std::string("Drag a rectangle on the map for the new ") + CityEvolution::districtTypeName(type) + " district. It may cover existing buildings. Esc cancels.");
@@ -850,21 +851,40 @@ GameView::event(const Event& event) {
   // District zone mode: a left-button drag selects the rectangle; nothing is built or bulldozed.
   if(districtMode) {
     if(event.type == Event::KEYDOWN && event.scancode == SDL_SCANCODE_ESCAPE) {
-      districtMode = false; districtDrag = false; printStatusMessage("Area selection cancelled."); setDirty(); return;
+      districtMode = false; districtDrag = false; districtFeedback.clear(); printStatusMessage("Area selection cancelled."); setDirty(); return;
     }
     if(event.type == Event::MOUSEBUTTONDOWN && event.mousebutton == SDL_BUTTON_MIDDLE && event.inside) {
       districtDrag = false;
       setDirty();
     }
     if(event.type == Event::MOUSEBUTTONDOWN && event.mousebutton == SDL_BUTTON_LEFT && event.inside && !dragging) {
-      districtStart = districtEnd = getTile(event.mousepos); districtDrag = inCity(districtStart); setDirty(); return;
+      // Areas select the owning grid cell even on a visible cliff face.
+      districtStart = districtEnd = getTile(event.mousepos, true);
+      districtDrag = inCity(districtStart);
+      mouseInGameView = true;
+      tileUnderMouse = districtStart;
+      districtFeedback = districtDrag ? "" : _("Start the selection on a tile inside the city.");
+      if(!districtFeedback.empty()) printStatusMessage(districtFeedback);
+      setDirty(); return;
     }
-    if(event.type == Event::MOUSEMOTION && districtDrag) { const auto p=getTile(event.mousepos); if(inCity(p)) districtEnd=p; setDirty(); }
+    if(event.type == Event::MOUSEMOTION && districtDrag) {
+      const auto p = getTile(event.mousepos, true);
+      if(event.inside && inCity(p)) districtEnd = p;
+      setDirty();
+    }
     if(event.type == Event::MOUSEBUTTONUP && event.mousebutton == SDL_BUTTON_LEFT && districtDrag) {
-      districtEnd = getTile(event.mousepos);
-      districtDrag = false; districtMode = districtType == ParkZone;
+      const auto endpoint = getTile(event.mousepos, true);
+      districtDrag = false;
+      if(!event.inside || !inCity(endpoint)) {
+        // Never commit a smaller or unintended area after an invalid release.
+        districtFeedback = _("Area not created. Release on a tile inside the city and try again.");
+        printStatusMessage(districtFeedback);
+        setDirty(); return;
+      }
+      districtEnd = endpoint;
+      districtFeedback.clear();
+      districtMode = districtType == ParkZone;
       auto& world = getWorld();
-      if(!inCity(districtEnd)) { setDirty(); return; }
       if(districtType == ParkZone) {
         if(event.inside)
           placeCityPark(world, districtStart, districtEnd, *this);
@@ -915,7 +935,7 @@ GameView::event(const Event& event) {
     }
     mouseInGameView = true;
 
-    MapPoint tile = getTile(event.mousepos,routePlacement());
+    MapPoint tile = getTile(event.mousepos,districtMode || routePlacement());
     if(!inCity(tile)) {
       // A cliff or an off-map pointer is not a road destination.
       if(!roadDragging) tileUnderMouse=tile;
@@ -2047,92 +2067,74 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
 /*
  * Mark a tile with current cursor
  */
+// Shared by coverage, district borders and the area cursor. Coverage must
+// use the same projected top as the terrain, not a large flat diamond.
+void GameView::fillMapTile(Painter& painter, MapPoint point) {
+    if(!inCity(point)) return;
+    const auto pt = getScreenPoint(point);
+    const float margin = tileHeight + (reliefView() ? Terrain::maxLevel*Terrain::pixelStep*zoom : 0.f);
+    if(pt.x < -tileWidth || pt.x > getWidth()+tileWidth ||
+       pt.y < -margin || pt.y > getHeight()+margin) return;
+    if(reliefView() && !overviewMode()) {
+        const auto surface = reliefSurface(point);
+        painter.fillPolygon(4,surface.data());
+    } else {
+        fillDiamond(painter,Rect2D(pt.x-tileWidth/2,pt.y-tileHeight,pt.x+tileWidth/2,pt.y));
+    }
+}
+
+void GameView::fillMapArea(Painter& painter, MapPoint first, MapPoint last) {
+    // Map coordinates exclude the one-tile invisible border.
+    const int limit = getWorld().map.len()-2;
+    const int x0 = std::max(1,std::min(first.x,last.x));
+    const int y0 = std::max(1,std::min(first.y,last.y));
+    const int x1 = std::min(limit,std::max(first.x,last.x));
+    const int y1 = std::min(limit,std::max(first.y,last.y));
+    if(x0>x1 || y0>y1) return;
+    if(!reliefView()) {
+        const auto corner = getScreenPoint({x0,y0})-Vector2(0,tileHeight);
+        const Vector2 east = Vector2(tileWidth/2,tileHeight/2)*(x1-x0+1);
+        const Vector2 south = Vector2(-tileWidth/2,tileHeight/2)*(y1-y0+1);
+        const Vector2 polygon[] = {corner,corner+east,corner+east+south,corner+south};
+        painter.fillPolygon(4,polygon);
+        return;
+    }
+    // The overview uses raised, simplified diamonds; the detailed view
+    // follows the actual slope of each tile. Paint in depth order.
+    for(int d=x0+y0; d<=x1+y1; ++d)
+        for(int x=std::max(x0,d-y1); x<=std::min(x1,d-y0); ++x)
+            fillMapTile(painter,{x,d-x});
+}
+
 void GameView::markTile(Painter& painter, MapPoint point) {
     if(!inCity(point)) return;
-    Vector2 tileOnScreenPoint = getScreenPoint(point);
-    {
-      MapPoint upperLeft = realTile(point);
-      Construction *cst;
-      if(game->getMpsMap().tile
-        && upperLeft == realTile(game->getMpsMap().tile->point)
-        && getUserOperation()->action == UserOperation::ACTION_QUERY
-        && (cst = getWorld().map(point)->reportingConstruction)
-      ) {
-        ConstructionGroup *constructionGroup = cst->constructionGroup;
-        int range = constructionGroup->range;
-        int edgelen = 2 * range + constructionGroup->size;
-        painter.setFillColor(Color(0, 255, 0, 64));
-        Rect2D rangerect(0, 0, tileWidth * edgelen, tileHeight * edgelen);
-        Vector2 screenPoint = getScreenPoint(upperLeft);
-        screenPoint.x -= tileWidth * (0.5*edgelen);
-        screenPoint.y -= tileHeight * (range + 1);
-        rangerect.move(screenPoint);
-        fillDiamond(painter, rangerect);
-      }
-    }
-
-    if( getUserOperation()->action == UserOperation::ACTION_QUERY) //  cursorSize == 0
-    {
-        Color alphawhite( 255, 255, 255, 128 );
-        painter.setLineColor( alphawhite );
-        Rect2D tilerect( 0, 0, tileWidth, tileHeight );
-        tileOnScreenPoint.x -= ( tileWidth / 2);
-        tileOnScreenPoint.y -= tileHeight;
-        tilerect.move( tileOnScreenPoint );
+    const auto* op = getUserOperation();
+    if(op->action == UserOperation::ACTION_QUERY) {
+        // Preserve the selection cue for objects with no range.
+        const auto* selected = game->getMpsMap().tile;
+        const auto* cst = getWorld().map(point)->reportingConstruction;
+        if(selected && cst && cst->constructionGroup->range == 0 &&
+           realTile(point) == realTile(selected->point)) {
+            painter.setFillColor(Color(0,255,0,64));
+            const auto origin = realTile(point);
+            const int end = cst->constructionGroup->size-1;
+            fillMapArea(painter,origin,origin.e(end).s(end));
+        }
+        painter.setLineColor(Color(255,255,255,128));
         if(reliefView() && !overviewMode()) {
-          const auto surface=reliefSurface(point);
-          painter.drawPolygon(4,surface.data());
-        } else drawDiamond( painter, tilerect );
-    }
-    else
-    {
-        Color alphablue( 0, 0, 255, 128 );
-        Color alphared( 255, 0, 0, 128 );
+            const auto surface=reliefSurface(point);
+            painter.drawPolygon(4,surface.data());
+        } else {
+            const auto pt=getScreenPoint(point);
+            drawDiamond(painter,Rect2D(pt.x-tileWidth/2,pt.y-tileHeight,pt.x+tileWidth/2,pt.y));
+        }
+    } else {
         Message::ptr tmpMsg;
-        if(getUserOperation()->isAllowedHere(getWorld(), point, tmpMsg))
-          painter.setFillColor(alphablue);
-        else
-          painter.setFillColor(alphared);
-
-        if(reliefView()) {
-          for(int y=0;y<cursorSize;++y) for(int x=0;x<cursorSize;++x) {
-            const auto q=point.e(x).s(y);
-            if(!inCity(q)) continue;
-            if(!overviewMode()) {
-              const auto surface=reliefSurface(q);
-              painter.fillPolygon(4,surface.data());
-            } else {
-              const auto pt=getScreenPoint(q);
-              fillDiamond(painter,Rect2D(pt.x-tileWidth/2,pt.y-tileHeight,pt.x+tileWidth/2,pt.y));
-            }
-          }
-          return;
-        }
-        Rect2D tilerect( 0, 0, tileWidth * cursorSize, tileHeight * cursorSize );
-        tileOnScreenPoint.x -= (tileWidth * cursorSize / 2);
-        tileOnScreenPoint.y -= tileHeight;
-        tilerect.move( tileOnScreenPoint );
-        fillDiamond( painter, tilerect );
-
-        if(getUserOperation()->action == UserOperation::ACTION_BUILD)
-        {
-            // Draw range for selected_building
-            int range = getUserOperation()->constructionGroup->range;
-            if (range > 0 )
-            {
-                int edgelen = 2 * range + getUserOperation()->constructionGroup->size ;
-                painter.setFillColor( Color( 0, 0, 128, 64 ) );
-                Rect2D rangerect( 0,0,
-                                  tileWidth  * ( edgelen) ,
-                                  tileHeight * ( edgelen) );
-                Vector2 screenPoint = getScreenPoint(point);
-                screenPoint.x -= tileWidth  * ( 0.5*edgelen );
-                screenPoint.y -= tileHeight * ( range + 1 );
-                rangerect.move( screenPoint );
-                fillDiamond( painter, rangerect );
-            }//endif range > 0
-        }
-    }//endelse ACTION_QUERY
+        painter.setFillColor(op->isAllowedHere(getWorld(),point,tmpMsg)
+          ? Color(0,0,255,128) : Color(255,0,0,128));
+        if(cursorSize>0)
+            fillMapArea(painter,point,point.e(cursorSize-1).s(cursorSize-1));
+    }
 }
 
 /*
@@ -2407,13 +2409,22 @@ void GameView::draw(Painter& painter)
     const Construction* station = selection ? selection->reportingConstruction : nullptr;
     const ConstructionGroup* group = nullptr;
     MapPoint coveragePoint = tileUnderMouse;
-    if(op->action != UserOperation::ACTION_BUILD && station) {
+    if(!districtMode && op->action != UserOperation::ACTION_BUILD && station) {
       group = station->constructionGroup;
       coveragePoint = station->point;
-    } else if(op->action == UserOperation::ACTION_BUILD && mouseInGameView && !blockingDialogIsOpen) {
+    } else if(!districtMode && op->action == UserOperation::ACTION_BUILD && mouseInGameView && !blockingDialogIsOpen) {
       group = op->constructionGroup;
     }
     const int coverageMode = group ? TransitSystem::stationMode(group->group) : -1;
+    // Paint generic service range independently of the footprint cursor.
+    // Stations and substations retain their specialised connectivity/range.
+    if(group && group->range>0 && coverageMode<0 && group->group!=GROUP_SUBSTATION &&
+       inCity(coveragePoint) && (op->action==UserOperation::ACTION_BUILD || op->action==UserOperation::ACTION_QUERY)) {
+      const int reach=group->range;
+      const int end=group->size+reach-1;
+      painter.setFillColor(op->action==UserOperation::ACTION_BUILD ? Color(0,0,128,64) : Color(0,255,0,64));
+      fillMapArea(painter,coveragePoint.w(reach).n(reach),coveragePoint.e(end).s(end));
+    }
     if(coverageMode >= 0 && inCity(coveragePoint)) {
       const int reach=coverageMode==TransitSystem::BUS ? TransitSystem::busReach(group->size)
         : TransitSystem::walkingRadius(coverageMode);
@@ -2422,35 +2433,22 @@ void GameView::draw(Painter& painter)
         for(const auto edge:{coveragePoint.e(offset).n(reach),coveragePoint.e(offset).s(end),
                              coveragePoint.w(reach).s(offset),coveragePoint.e(end).s(offset)}) {
           if(!inCity(edge)) continue;
-          const auto pt=getScreenPoint(edge);
-          Rect2D diamond(0,0,tileWidth,tileHeight);
-          diamond.move(pt-Vector2(tileWidth/2,tileHeight));
           painter.setFillColor(Color(105,214,243,35));
-          fillDiamond(painter,diamond);
+          fillMapTile(painter,edge);
         }
       const auto area = TransitSystem::walkingArea(world,coveragePoint,group->size,coverageMode);
       for(const auto& [id, steps] : area) {
         MapPoint point(id % world.map.len(), id / world.map.len());
-        const auto pt = getScreenPoint(point);
-        Rect2D diamond(0,0,tileWidth,tileHeight);
-        diamond.move(pt-Vector2(tileWidth/2,tileHeight));
         painter.setFillColor(Color(63,200,245,steps==0 ? 110 : 55));
-        fillDiamond(painter,diamond);
+        fillMapTile(painter,point);
       }
     }
     if(group && group->group == GROUP_SUBSTATION && inCity(coveragePoint)) {
       const bool existing = station && station->point == coveragePoint &&
         station->constructionGroup == group && op->action != UserOperation::ACTION_BUILD;
       const int reach = existing ? substationReach(*station) : MaxSubstationReach;
-      for(int dy=-reach; dy<=reach; ++dy) for(int dx=-reach; dx<=reach; ++dx) {
-        const auto tile = coveragePoint.e(dx).s(dy);
-        if(!inCity(tile)) continue;
-        const auto screen = getScreenPoint(tile);
-        Rect2D diamond(0,0,tileWidth,tileHeight);
-        diamond.move(screen-Vector2(tileWidth/2,tileHeight));
-        painter.setFillColor(Color(255,202,65,reach ? 56 : 130));
-        fillDiamond(painter,diamond);
-      }
+      painter.setFillColor(Color(255,202,65,reach ? 56 : 130));
+      fillMapArea(painter,coveragePoint.w(reach).n(reach),coveragePoint.e(reach).s(reach));
     }
     //Mark Tile under Mouse // TODO: handle showTerrainHeight
     if(mouseInGameView && !blockingDialogIsOpen) {
@@ -2537,6 +2535,8 @@ void GameView::draw(Painter& painter)
             printStatusMessage(std::string(districtType == ParkZone ? "City Park: " : districtType == 0 ? "Mayor's work zone: " : std::string("New ") + CityEvolution::districtTypeName(districtType) + " district: ")
               + std::to_string(std::abs(districtEnd.x - districtStart.x) + 1) + "x" + std::to_string(std::abs(districtEnd.y - districtStart.y) + 1)
               + " tiles. Release the mouse to create it.");
+          } else if(districtMode && !districtFeedback.empty()) {
+            printStatusMessage(districtFeedback);
           } else if(districtMode) {
             printStatusMessage(districtType == ParkZone ? "Drag over clear land to build a City Park. Esc cancels." : districtType == 0 ? std::string("Drag a rectangle for the mayor's work zone. Esc cancels.")
               : std::string("Drag a rectangle for the new ") + CityEvolution::districtTypeName(districtType) + " district. Esc cancels.");
@@ -2565,15 +2565,10 @@ void GameView::drawDistricts(Painter& painter) {
   auto outline = [&](int x0, int y0, int x1, int y1, Color color) {
     painter.setFillColor(color);
     auto tileAt = [&](int x, int y) {
-      if(!inCity(MapPoint(x, y))) return;
-      Vector2 pt = getScreenPoint(MapPoint(x, y));
-      if(pt.x < -tileWidth || pt.x > getWidth() + tileWidth || pt.y < 0 || pt.y > getHeight() + 2 * tileHeight) return;
-      Rect2D r(0, 0, tileWidth, tileHeight);
-      pt.x -= tileWidth / 2; pt.y -= tileHeight; r.move(pt);
-      fillDiamond(painter, r);
+      fillMapTile(painter,{x,y});
     };
-    for(int x = x0; x <= x1; ++x) { tileAt(x, y0); tileAt(x, y1); }
-    for(int y = y0 + 1; y < y1; ++y) { tileAt(x0, y); tileAt(x1, y); }
+    for(int x = x0; x <= x1; ++x) { tileAt(x, y0); if(y1!=y0) tileAt(x, y1); }
+    for(int y = y0 + 1; y < y1; ++y) { tileAt(x0, y); if(x1!=x0) tileAt(x1, y); }
   };
   static const Color colors[] = {Color(255, 255, 255, 120), Color(255, 140, 0, 140), Color(0, 200, 255, 140),
                                   Color(70, 210, 70, 140), Color(255, 220, 0, 140), Color(175, 95, 255, 140), Color(45, 205, 193, 155), Color(196, 147, 76, 155), Color(111, 224, 161, 155)};
@@ -2585,15 +2580,9 @@ void GameView::drawDistricts(Painter& painter) {
   if(districtMode && districtType == ParkZone && (districtDrag || mouseInGameView)) {
     const MapPoint a = districtDrag ? districtStart : tileUnderMouse;
     const MapPoint b = districtDrag ? districtEnd : tileUnderMouse;
-    const int left = std::min(a.x,b.x), right = std::max(a.x,b.x);
-    const int top = std::min(a.y,b.y), bottom = std::max(a.y,b.y);
-    const auto corner = getScreenPoint({left,top}) - Vector2(0,tileHeight);
-    const Vector2 dx(tileWidth/2, tileHeight/2), dy(-tileWidth/2, tileHeight/2);
-    const auto east = dx * (right-left+1), south = dy * (bottom-top+1);
-    const Vector2 polygon[] = {corner, corner+east, corner+east+south, corner+south};
     painter.setFillColor((districtDrag && !mouseInGameView) || parkPlacementProblem(getWorld(),a,b)
       ? Color(255,65,65,135) : Color(55,235,100,135));
-    painter.fillPolygon(4,polygon);
+    if(inCity(a) && inCity(b)) fillMapArea(painter,a,b);
   } else if(districtMode && districtDrag)
     outline(std::min(districtStart.x, districtEnd.x), std::min(districtStart.y, districtEnd.y),
             std::max(districtStart.x, districtEnd.x), std::max(districtStart.y, districtEnd.y), Color(255, 255, 255, 200));

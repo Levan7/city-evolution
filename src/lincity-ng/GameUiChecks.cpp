@@ -1040,6 +1040,113 @@ void Game::captureUi(const std::filesystem::path& directory) {
     std::cout<<"PASS native hillside road drag and bridge crossing"<<std::endl;
   }
   {
+    // A real renderer regression for market and warehouse coverage. Use the
+    // same camera and sky for each pair, including every terrain preset.
+    const MapPoint origin(49,49);
+    for(int preset=0; preset<=3; ++preset) {
+      auto region=new_barren_city(100);
+      region->tech_level=MAX_TECH_LEVEL;region->total_money=10000000;
+      if(preset) Terrain::generate(*region,275930,static_cast<Terrain::Relief>(preset));
+      setWorld(std::move(region));
+      gameview->festive=false;world->evolution.setHolidaySnow(false);
+      world->evolution.skyMode=1;world->evolution.weatherMode=1;world->evolution.snowCover=0;
+      const auto captureCoverage=[&](const std::string& stem) {
+        buttonpanel->selectQueryTool();
+        getMpsMap().setTile(nullptr);
+        gameview->mouseInGameView=false;
+        gameview->setMapDirty();gui->draw(*painter);
+        saveUiScreenshot(directory/(stem+"-clear.png"));
+        for(auto groupId:{GROUP_MARKET,GROUP_WAREHOUSE}) {
+          auto* group=ConstructionGroup::getConstructionGroup(groupId);
+          if(!group || group->range<=0) throw std::runtime_error("Coverage fixture lacks a building radius");
+          userOperation.action=UserOperation::ACTION_BUILD;
+          userOperation.constructionGroup=group;
+          gameview->setCursorSize(group->size);
+          gameview->tileUnderMouse=origin;gameview->mouseInGameView=true;
+          gameview->setDirty();gui->draw(*painter);
+          saveUiScreenshot(directory/(stem+(groupId==GROUP_MARKET?"-market.png":"-warehouse.png")));
+        }
+        buttonpanel->selectQueryTool();gameview->mouseInGameView=false;
+      };
+      gameview->setZoom(.38f);gameview->show(origin);
+      captureCoverage("coverage-"+std::to_string(preset));
+      if(preset==3) {
+        gameview->setZoom(.03125f);gameview->show(origin);
+        captureCoverage("coverage-overview");
+        gameview->showTerrainHeight=false;
+        gameview->setZoom(.38f);gameview->show(origin);
+        captureCoverage("coverage-planning");
+      }
+    }
+    // An exposed cliff must remain invalid for ordinary foundation picking
+    // but valid for a mayor, normal district or City Park drag.
+    auto region=new_barren_city(100);
+    region->map.reliefEnabled=true;
+    region->tech_level=MAX_TECH_LEVEL;region->total_money=10000000;
+    const MapPoint cliff(23,23),other(20,20);
+    region->map(cliff)->setTerrain(GROUP_TREE);
+    region->map(cliff)->relief=4;
+    region->buildConstruction(*ConstructionGroup::getConstructionGroup(GROUP_MARKET),{27,27});
+    setWorld(std::move(region));gameview->festive=false;
+    world->evolution.setHolidaySnow(false);world->evolution.skyMode=1;
+    world->evolution.weatherMode=1;world->evolution.snowCover=0;
+    gameview->setZoom(.55f);gameview->show(cliff);gameview->setMapDirty();
+    const auto vertices=gameview->reliefSurface(cliff);
+    const auto face=(vertices[1]+vertices[2])*.5f+Vector2(0,15*gameview->zoom);
+    const auto top=gameview->getScreenPoint(other)-Vector2(0,gameview->tileHeight/2);
+    if(gameview->getTile(face)!=MapPoint(-1,-1) || gameview->getTile(face,true)!=cliff ||
+       gameview->getTile(top,true)!=other)
+      throw std::runtime_error("District cliff-picking fixture did not expose the visible face");
+    const auto pointer=[&](Event::Type type,Vector2 pos,bool inside=true) {
+      Event e(type);e.inside=inside;e.mousebutton=SDL_BUTTON_LEFT;
+      e.mousepos=pos;e.mousemove=Vector2(0,0);gameview->event(e);
+    };
+    gameview->beginDistrictZone(0);
+    pointer(Event::MOUSEBUTTONDOWN,face);
+    pointer(Event::MOUSEMOTION,top);
+    if(!gameview->districtDrag || gameview->districtStart!=cliff || gameview->districtEnd!=other)
+      throw std::runtime_error("Mayor drag from visible cliff did not select its grid cell");
+    pointer(Event::MOUSEBUTTONUP,Vector2(-10000,-10000),false);
+    if(world->evolution.mayorScope!=0 || gameview->districtDrag ||
+       !gameview->inDistrictMode() || gameview->districtFeedback.empty())
+      throw std::runtime_error("Invalid mayor release created an area or provided no retry feedback");
+    pointer(Event::MOUSEBUTTONDOWN,top);
+    pointer(Event::MOUSEMOTION,face);
+    gui->draw(*painter);saveUiScreenshot(directory/"mountain-mayor-zone.png");
+    pointer(Event::MOUSEBUTTONUP,face);
+    const auto& ev=world->evolution;
+    if(ev.mayorScope!=2 || ev.mayorX0!=other.x || ev.mayorY0!=other.y ||
+       ev.mayorX1!=cliff.x || ev.mayorY1!=cliff.y)
+      throw std::runtime_error("Mayor zone release on cliff did not commit the expected bounds");
+    closeHallForMap();
+    gameview->beginDistrictZone(CityEvolution::DIST_RESIDENTIAL);
+    pointer(Event::MOUSEBUTTONDOWN,face);
+    pointer(Event::MOUSEMOTION,top);
+    pointer(Event::MOUSEBUTTONUP,top);
+    if(ev.districts.empty() || ev.districts.back().x0!=other.x || ev.districts.back().y0!=other.y ||
+       ev.districts.back().x1!=cliff.x || ev.districts.back().y1!=cliff.y)
+      throw std::runtime_error("Residential district did not use the full terrain rectangle");
+    closeHallForMap();
+    gameview->beginCityPark();
+    pointer(Event::MOUSEBUTTONDOWN,face);
+    pointer(Event::MOUSEMOTION,top);
+    if(!gameview->districtDrag || gameview->districtStart!=cliff || gameview->districtEnd!=other)
+      throw std::runtime_error("City Park could not select terrain face");
+    gui->draw(*painter);saveUiScreenshot(directory/"mountain-park-range.png");
+    gameview->cancelCityPark();
+    // Inspect an existing market while the mouse is elsewhere: the green
+    // coverage remains anchored to the construction, rather than the pointer.
+    buttonpanel->selectQueryTool();
+    gameview->mouseInGameView=false;
+    gameview->show({27,27});getMpsMap().setTile(nullptr);
+    gameview->setMapDirty();gui->draw(*painter);
+    saveUiScreenshot(directory/"coverage-existing-clear.png");
+    getMpsMap().setTile(world->map({27,27}));
+    gameview->setDirty();gui->draw(*painter);
+    saveUiScreenshot(directory/"coverage-existing-market.png");
+    std::cout<<"PASS native coverage, cliff-face mayor and district selection, and City Park preview"<<std::endl;
+  }
+  {
     // Real landscape, not only the barren renderer fixture: reproduce the
     // player's large river-delta seed and capture an actual waterfall.
     city_settings settings;settings.with_village=true;settings.natural_relief=true;

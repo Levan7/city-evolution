@@ -126,6 +126,27 @@ def main():
                 delta = ImageChops.difference(relief.convert("RGB"), flat.convert("RGB"))
                 if sum(delta.convert("L").histogram()[12:]) < 500:
                     failures.append(f"{dimensions} overview lost mountain relief")
+            # Coverage must change thousands of ground pixels away from the
+            # build cursor itself, including at overview zoom and after
+            # switching off relief. This catches a lost range draw even if the
+            # small blue/red footprint is still visible.
+            x, y = width // 2, height // 2
+            for stem in [*(f"coverage-{n}" for n in range(4)),
+                         "coverage-overview", "coverage-planning", "coverage-existing"]:
+                with Image.open(output / f"{stem}-clear.png") as base:
+                    before = base.convert("RGB")
+                for building in ("market",) if stem == "coverage-existing" else ("market", "warehouse"):
+                    with Image.open(output / f"{stem}-{building}.png") as preview:
+                        after = preview.convert("RGB")
+                    # Two side bands omit the central footprint and all HUD.
+                    inner = 18 if stem == "coverage-overview" else 112
+                    changed = 0
+                    for bounds in ((x-240, y-100, x-inner, y+100),
+                                   (x+inner, y-100, x+240, y+100)):
+                        delta = ImageChops.difference(before.crop(bounds), after.crop(bounds))
+                        changed += sum(delta.convert("L").histogram()[10:])
+                    if changed < (180 if stem == "coverage-overview" else 500):
+                        failures.append(f"{dimensions} missing {building} radius in {stem}")
             # Actual downhill waterfall frames, captured on the same camera.
             with Image.open(output / "waterfall-early.png") as first, Image.open(
                 output / "waterfall-late.png"
