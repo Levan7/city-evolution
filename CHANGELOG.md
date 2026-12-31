@@ -2,10 +2,12 @@
 
 ## City Evolution — Preview 41
 
-- Optional natural relief with prominent seeded mountains, smooth shaded open slopes, rocky highlands and level starter sites; classic flat landscapes remain the default.
+- New-world terrain selection: Flat, Rolling hills, Mountainous and Alpine highlands, with increasingly dramatic relief and a greener canyon.
 - Keep all original rivers, lakes and coasts level for uninterrupted navigation. Suitable natural-relief maps of 100×100 and larger generate at most one scenic side canyon with a two-tile-wide animated waterfall, elevated source lake and lower plunge pool. The original waterways and hydrology remain intact; the new canyon uses only 20 otherwise vacant land tiles. Existing saves are not reshaped.
 - Preserve mountain silhouettes at full zoom-out, and choose elevated level castle sites. New landscape generation applies to new worlds.
-- Raise, lower and level a 3×3 area on clear land; buildings need level foundations. Water and protected infrastructure cannot be graded.
+- Raise, lower and level a 3×3 area on clear land; farms and ordinary buildings automatically grade safe slopes into level foundations. Adjacent road and rail segments share sloping surface vertices. Water and protected infrastructure cannot be graded.
+- Cable car stations and overhead cable lines (8% technology) carry real passenger trips across hills and water, with fares, operating costs, staffing, route animation and save/load.
+- Lake resort (12% technology): waterfront tourism, supplies, operating receipts and seasonal demand; water distribution through connected roads verified.
 - Dracula's Castle is a prominent buildable 5×5 civic landmark available from 0% technology, with a $6,000 one-time build cost, no municipal maintenance and a year-round tourism benefit. Optional new-world generation places a free castle on a suitable summit; rare night-time bat and door-knocking events remain atmospheric.
 - Sculpted rocky banks surround waterfall lips. Textured flowing sheets, crest and plunge-pool foam replace the solid blue faces.
 - Saved heights and landmark state, a flat planning view, and cached overview at distant zoom.

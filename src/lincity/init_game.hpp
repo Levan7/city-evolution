@@ -35,6 +35,7 @@ struct _CitySettings {
   bool with_village = false;
   bool without_trees = false;
   bool natural_relief = false;
+  int relief_level = 3; // rolling, mountainous, alpine
   bool supernatural = false;
   unsigned terrain_seed = 0;
 };

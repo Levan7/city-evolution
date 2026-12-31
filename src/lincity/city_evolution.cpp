@@ -79,7 +79,7 @@ void CityEvolution::updateCity(World& world) {
       ++operatingBusinesses;
       newJobs += c->commodityMaxCons[STUFF_LABOR] / NUMOF_DAYS_IN_MONTH;
       if(g == GROUP_MUSEUM || g == GROUP_CONVENTION_CENTER ||
-         g == GROUP_SKI_RESORT || g == GROUP_GOLF_COURSE || g == GROUP_CONCERT_HALL) ++amenities;
+         g == GROUP_SKI_RESORT || g == GROUP_GOLF_COURSE || g == GROUP_CONCERT_HALL || g == GROUP_LAKE_RESORT) ++amenities;
     }
     if(g>=67 && g<=69 && c->commodityProdPrev[STUFF_GOODS]>0) {
       ++operatingBusinesses;

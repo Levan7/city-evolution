@@ -188,6 +188,51 @@ int main() try {
       checkCanyon(*w,*flat,size>=150);
     }
   }
+  {
+    for(int preset:{1,2,3}) {
+      city_settings settings;settings.natural_relief=true;settings.relief_level=preset;settings.terrain_seed=275930;
+      seedWorldGeneration(91382);auto region=new_temperate_city(&settings,150);
+      int peak=0;for(const auto& t:region->map)peak=std::max(peak,t.relief);
+      require(peak<=(preset==1?8:preset==2?17:32),"relief preset exceeds maximum");
+      require(peak>=(preset==1?3:preset==2?9:18),"relief preset too flat");
+    }
+    auto farm=new_barren_city(50);farm->map.reliefEnabled=true;farm->total_money=100000;
+    for(int y=0;y<4;++y) for(int x=0;x<4;++x) farm->map({10+x,10+y})->relief=4+x+y;
+    Message::ptr msg;
+    require(organic_farmConstructionGroup.can_build_here(*farm,{10,10},msg),"farm rejected on sloping terrain");
+    farm->buildConstruction(organic_farmConstructionGroup,{10,10});
+    require(Terrain::levelFootprint(farm->map,{10,10},4) && farm->map({10,10})->getGroup()==GROUP_ORGANIC_FARM,"farm foundation not graded");
+    for(int x=20;x<26;++x) {
+      farm->map({x,10})->relief=x-20;
+      farm->buildConstruction(trackConstructionGroup,{x,10});
+    }
+    for(int x=20;x<25;++x) {
+      auto a=Terrain::surfaceLevels(farm->map,{x,10}),b=Terrain::surfaceLevels(farm->map,{x+1,10});
+      require(a[1]==b[0] && a[2]==b[3],"road slope contains a seam");
+    }
+    auto* start=farm->map({20,10})->construction;
+    auto* end=farm->map({25,10})->construction;
+    start->commodityCount[STUFF_WATER]=start->constructionGroup->commodityRuleCount[STUFF_WATER].maxload;
+    for(int day=0;day<50;++day) for(auto* c:farm->map.constructions)c->trade();
+    require(end->commodityCount[STUFF_WATER]>0,"road water failed to propagate");
+    farm->tech_level=MAX_TECH_LEVEL;farm->total_money=1000000;
+    auto* lake=ConstructionGroup::getConstructionGroup(GROUP_LAKE_RESORT);
+    require(lake && !lake->can_build_here(*farm,{30,30},msg),"lake resort accepted without water");
+    farm->map({29,30})->setTerrain(GROUP_WATER);
+    require(lake->can_build_here(*farm,{30,30},msg),"shoreline resort denied");
+    farm->buildConstruction(*lake,{30,30});
+    require(farm->stats.groupCount[GROUP_LAKE_RESORT]==1,"lake resort not registered");
+    farm->buildConstruction(trackConstructionGroup,{30,29});
+    auto* attraction=static_cast<RiverIndustry*>(farm->map({30,30})->construction);
+    for(auto stuff:{STUFF_LABOR,STUFF_FOOD,STUFF_WATER,STUFF_GOODS,STUFF_LOVOLT})
+      attraction->commodityCount[stuff]=lake->commodityRuleCount[stuff].maxload;
+    const int cash=farm->total_money;
+    attraction->update();
+    require(attraction->operating && farm->total_money>cash && attraction->commodityCount[STUFF_WASTE]>0,"resort did not consume supplies and earn revenue");
+    updateRegionalEconomy(*farm);
+    require(farm->evolution.tourismProviders>0 && farm->evolution.visitorDemand>0,"resort did not attract tourists");
+    std::cout<<"PASS terrain presets, graded farm, joined road ramps, road water and lakeside resort\n";
+  }
   auto w=new_barren_city(100);
   w->map.reliefEnabled=true;
   w->total_money=1000000;
@@ -200,7 +245,7 @@ int main() try {
   require(w->map(p)->relief==1,"steep cliff allowed");
   require(!Terrain::levelFootprint(w->map,p,2),"unsupported building footprint");
   Message::ptr problem;
-  require(!residenceLLConstructionGroup.can_build_here(*w,p,problem),"construction on uneven ground");
+  require(residenceLLConstructionGroup.can_build_here(*w,p,problem),"moderate slope refused");
   Terrain::edit(*w,p,Terrain::Edit::Lower);
   require(Terrain::levelFootprint(w->map,p,2),"flattening failed");
   w->buildConstruction(residenceLLConstructionGroup,p);

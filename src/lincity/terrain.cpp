@@ -107,7 +107,7 @@ Canyon chooseCanyon(const Map& m,const std::vector<int>& zero,unsigned seed) {
 }
 
 }
-void generate(World& world, unsigned seed) {
+void generate(World& world, unsigned seed, Relief relief) {
   Map& m=world.map;
   const int n=m.len();
   m.reliefEnabled=true;
@@ -191,13 +191,14 @@ void generate(World& world, unsigned seed) {
         const int side=std::min(std::abs(v+1),std::abs(v-2));
         const int shoulder=std::max(0,8-2*std::abs(side-3)-
           std::max(0,3-u)*2-std::max(0,u-canyonLength-1)*2);
-        cascadeHill[id(q)]=std::max(cascadeHill[id(q)],shoulder);
+        cascadeHill[id(q)]=std::max(cascadeHill[id(q)],std::min(shoulder,relief==Relief::Rolling?5:8));
         if(u>=3&&u<=canyonLength+1&&side<=4&&shoulder>=4) rock[id(q)]=1;
       }
   }
   struct Peak {MapPoint p;int height;float radius;};
   std::vector<Peak> peaks;
-  const int count=n>=150?5:n>=90?4:2;
+  const int count=relief==Relief::Rolling? (n>=90?3:2):relief==Relief::Mountainous? (n>=150?4:3):(n>=150?5:n>=90?4:2);
+  const int peakLimit=relief==Relief::Rolling?8:relief==Relief::Mountainous?17:maxLevel;
   for(int k=0;k<count;++k) {
     int best=-1; MapPoint site(-1,-1);
     for(int y=4;y<n-4;++y) for(int x=4;x<n-4;++x) {
@@ -212,7 +213,7 @@ void generate(World& world, unsigned seed) {
     }
     if(!m.is_visible(site)) break;
     // Leave room for a small, level summit suitable for a landmark.
-    const int height=std::max(2,std::min(maxLevel,ceiling[id(site)]-4));
+    const int height=std::max(2,std::min(peakLimit,ceiling[id(site)]-4));
     peaks.push_back({site,height,std::max(n*.19f,height*1.8f+4.f)});
   }
   const float phase=float(seed%6283u)/1000.f;
@@ -243,8 +244,8 @@ void generate(World& world, unsigned seed) {
     // Forests thin toward the exposed rocky summits. Preserve ground ecology
     // and underlying resources; do not change water or any construction.
     if(t.is_bare() && (t.getGroup()==GROUP_TREE || t.getGroup()==GROUP_TREE2 ||
-       t.getGroup()==GROUP_TREE3) && (rock[id(t.point)] || (t.relief>=10 &&
-       (t.relief>=17 || mix(seed^unsigned(id(t.point)))%100u<unsigned((t.relief-9)*13)))))
+       t.getGroup()==GROUP_TREE3) && ((rock[id(t.point)] && mix(seed^unsigned(id(t.point)))%100u<25u) || (t.relief>=15 &&
+       (t.relief>=24 || mix(seed^unsigned(id(t.point)))%100u<unsigned((t.relief-14)*10)))))
       t.setTerrain(GROUP_BARE);
   }
 }
@@ -253,10 +254,25 @@ bool smoothGround(const Map& m,MapPoint p) {
   const auto* t=m(p);
   return t->is_bare() && (t->getGroup()==GROUP_BARE || t->getGroup()==GROUP_DESERT);
 }
+bool rampSurface(const Map& m,MapPoint p) {
+  return m.is_visible(p)&&m(p)->is_transport()&&!m(p)->is_water();
+}
 std::array<float,4> surfaceLevels(const Map& m,MapPoint p) {
   if(!m.is_visible(p)) return {0,0,0,0};
   const float h=float(m(p)->relief);
   std::array<float,4> levels={h,h,h,h};
+  if(rampSurface(m,p)) {
+    const MapPoint corners[]={p,p.e(),p.e().s(),p.s()};
+    for(int i=0;i<4;++i) {
+      auto c=corners[i];float sum=0;int count=0;bool bridge=false;float bridgeLevel=0;
+      for(auto q:{c,c.w(),c.nw(),c.n()}) if(m.is_visible(q)&&m(q)->is_transport()) {
+        sum+=m(q)->relief;++count;
+        if(m(q)->is_water()) {bridge=true;bridgeLevel=m(q)->relief;}
+      }
+      levels[i]=bridge?bridgeLevel:count?sum/count:h;
+    }
+    return levels;
+  }
   if(!smoothGround(m,p)) return levels;
   // At each shared grid vertex average the four incident open ground tiles.
   // At trees, buildings, roads and water keep the adjacent tile platform
@@ -308,6 +324,27 @@ bool levelFootprint(const Map& map, MapPoint p, int size) {
     if(map(p.e(x).s(y))->relief!=level) return false;
   return true;
 }
+// Ordinary building footprints can be cut and filled as part of construction.
+// Preserve the level site invariant for sprites, save files and simulation;
+// never grade occupied tiles, existing waterways, or an extreme cliff.
+bool buildableFootprint(const Map& m,MapPoint p,int size) {
+  if(levelFootprint(m,p,size)) return true;
+  if(!m.is_visible(p)||!m.is_visible(p.e(size-1).s(size-1))) return false;
+  int lo=maxLevel,hi=0;
+  for(int y=0;y<size;++y) for(int x=0;x<size;++x) {
+    const auto* tile=m(p.e(x).s(y));
+    if(!tile->is_bare()) return false;
+    lo=std::min(lo,tile->relief);hi=std::max(hi,tile->relief);
+  }
+  return hi-lo<=std::max(4,2*(size-1));
+}
+void gradeFoundation(Map& m,MapPoint p,int size) {
+  if(levelFootprint(m,p,size)||!buildableFootprint(m,p,size)) return;
+  int sum=0;
+  for(int y=0;y<size;++y) for(int x=0;x<size;++x) sum+=m(p.e(x).s(y))->relief;
+  const int target=(sum+size*size/2)/(size*size);
+  for(int y=0;y<size;++y) for(int x=0;x<size;++x) m(p.e(x).s(y))->relief=target;
+}
 std::string edit(World& w, MapPoint p, Edit action) {
   auto& m=w.map;
   if(!m.reliefEnabled) return "Terraforming is available in Natural relief worlds.";
@@ -323,7 +360,7 @@ std::string edit(World& w, MapPoint p, Edit action) {
     auto* t=m(q);
     const int id=q.y*m.len()+q.x;
     if(!t->is_bare() || w.overheadPowerLines.count(id) ||
-       w.transit.tunnels.count(id) || w.transit.viaducts.count(id))
+       w.transit.tunnels.count(id) || w.transit.viaducts.count(id) || w.transit.cables.count(id))
       return "Clear land only; water, buildings, networks and the castle are protected.";
     for(auto next:{q.e(),q.w(),q.n(),q.s()}) {
       if(!m.is_inside(next)||inside(next)) continue;

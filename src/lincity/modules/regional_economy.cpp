@@ -68,11 +68,11 @@ void updateRegionalEconomy(World& world) {
     } else if(type == GROUP_FOOTBALL) {
       if(building->commodityProd[STUFF_LABOR] < 0) ++attractions;
     } else if(type == GROUP_MUSEUM || type == GROUP_CONVENTION_CENTER || type == GROUP_HOTEL ||
-              type == GROUP_SKI_RESORT || type == GROUP_GOLF_COURSE || type == GROUP_CONCERT_HALL) {
+              type == GROUP_SKI_RESORT || type == GROUP_GOLF_COURSE || type == GROUP_CONCERT_HALL || type == GROUP_LAKE_RESORT) {
       if(static_cast<const RiverIndustry*>(building)->operating) {
         type == GROUP_HOTEL ? ++hotels : ++attractions;
         if((type == GROUP_SKI_RESORT && season == 0) ||
-           (type == GROUP_GOLF_COURSE && season == 2)) seasonalDemand += 2;
+           ((type == GROUP_GOLF_COURSE || type == GROUP_LAKE_RESORT) && season == 2)) seasonalDemand += 2;
       }
     }
     if(type == GROUP_CITY_PARK && static_cast<const Parkland*>(building)->tileStyle()==4 &&

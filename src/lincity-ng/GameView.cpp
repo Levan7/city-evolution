@@ -470,7 +470,7 @@ SnowMaterial snowMaterial(const std::string& group) {
      group=="Fire" || group=="FireWasteLand" || group=="GraySmoke" ||
      group=="BlackSmoke" || group=="ChildOnSwing" || group=="SportsCroud" ||
      group=="Bluecar" || group=="HorseTraffic" || group=="Rocket" ||
-     group=="TransitTunnel" || group=="TransitViaduct" || group=="PowerSolar" ||
+     group=="TransitTunnel" || group=="TransitViaduct" || group=="TransitCableLine" || group=="PowerSolar" ||
      group=="UtilitySolarFarm" || group.rfind("WindMill",0)==0)
     return SnowMaterial::None;
   return SnowMaterial::Roof;
@@ -1665,10 +1665,17 @@ void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo 
           for(int i=0;i<5;++i)
             uv[i]=Vector2(std::clamp((graphicsInfo->x+source[i].x)/width,0.f,1.f),
                           std::clamp((graphicsInfo->y+source[i].y)/height,0.f,1.f));
+          if(Terrain::rampSurface(getWorld().map,tile)) {
+            painter.drawTerrainFan(texture.get(),points.data(),uv,Color(light(85),light(73),light(52)));
+            if(snow && sprite.snowTexture)
+              painter.drawTerrainFan(sprite.snowTexture.get(),points.data(),uv,
+                Color(light(85),light(73),light(52),std::clamp(e.snowCover*255/12000,0,255)));
+            return;
+          }
           const int level=getWorld().map(tile)->relief;
           const bool desert=getWorld().map(tile)->getGroup()==GROUP_DESERT;
-          const int rock=Terrain::cascadeBank(getWorld().map,tile)?85:
-            std::clamp((level-9)*15,0,100);
+          const int rock=Terrain::cascadeBank(getWorld().map,tile)?32:
+            std::clamp((level-15)*12,0,100);
           const auto blend=[&](int grass,int stone){return (grass*(100-rock)+stone*rock)/100;};
           const int baseR=blend(desert?169:96,139),baseG=blend(desert?151:138,132),
                     baseB=blend(desert?91:66,118);
@@ -1915,7 +1922,10 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
                             }
                             else
                             {
-                                drawTexture(painter, lowerRightTile, graphicsInfo);
+                                const auto* road=getWorld().map(upperLeft)->reportingConstruction;
+                                const bool ramp=reliefView()&&Terrain::rampSurface(getWorld().map,upperLeft)&&
+                                  road&&frit==road->frameIt;
+                                drawTexture(painter, lowerRightTile, graphicsInfo,255,ramp);
                                 const auto* building = getWorld().map(upperLeft)->reportingConstruction;
                                 if(!hideHigh && building && graphicsInfo->sprite->texture
                                    && frit == building->frameIt) {
@@ -2181,7 +2191,8 @@ bool GameView::drawOverview(Painter& painter) {
         for(int i=0;i<3;++i) color[i]=static_cast<Uint8>(std::clamp(int(color[i])+noise,0,255));
       }
       const int id = (y+1)*world.map.len()+x+1;
-      if(world.transit.viaducts.count(id)) { color={174,171,155,255}; cover=18; }
+      if(world.transit.cables.count(id)) { color={171,85,56,255}; cover=18; }
+      else if(world.transit.viaducts.count(id)) { color={174,171,155,255}; cover=18; }
       else if((world.transit.view==1 || world.transit.view==2) && world.transit.tunnels.count(id)) {
         color={41,171,170,255}; cover=0;
       }

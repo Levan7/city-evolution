@@ -308,7 +308,7 @@ Map::find_group(MapPoint p, unsigned short group) {
  */
 bool
 Map::is_bare_area(MapPoint point, int size) {
-  if(!Terrain::levelFootprint(*this,point,size)) return false;
+  if(!Terrain::buildableFootprint(*this,point,size)) return false;
   for(int i = 0; i < size; i++)
   for(int j = 0; j < size; j++) {
     MapPoint p = point.s(i).e(j);

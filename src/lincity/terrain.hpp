@@ -14,7 +14,11 @@ constexpr int maxWaterDrop = 2;
 constexpr int castleSize = 5;
 constexpr int legacyCastleSize = 3;
 enum class Edit { Lower, Raise, Flatten };
-void generate(World&, unsigned seed);
+enum class Relief { Rolling=1, Mountainous=2, Alpine=3 };
+void generate(World&, unsigned seed, Relief relief=Relief::Alpine);
+bool buildableFootprint(const Map&, MapPoint, int size);
+void gradeFoundation(Map&, MapPoint, int size);
+bool rampSurface(const Map&, MapPoint);
 // Smooth open-ground corners; buildings, roads, trees and water retain level platforms.
 bool smoothGround(const Map&, MapPoint);
 std::array<float,4> surfaceLevels(const Map&, MapPoint);

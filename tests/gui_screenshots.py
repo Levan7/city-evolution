@@ -228,6 +228,12 @@ def main():
                                 alternate.convert("RGB").crop(selector)).getbbox()
                         expected.paste(actual.crop(selector), selector)
                         matched = bool(different) and compare(expected, actual)
+                    elif name == "new-world":
+                        # Only the terrain selector is changed; native test cycles all four presets.
+                        cell = (0, 132, 440, 194) if width == 1280 else (0, 198, 660, 291)
+                        changed = not compare(expected.crop(cell), actual.crop(cell))
+                        expected.paste(actual.crop(cell), cell)
+                        matched = changed and compare(expected, actual)
                     elif name == "climate-goals":
                         # Only the season caption changed. The native test clicks all modes.
                         cell = (60, 278, 354, 305)

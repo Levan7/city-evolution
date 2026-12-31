@@ -89,12 +89,12 @@ void Game::showTransport() {
   auto panel=dynamic_unique_cast<Window>(loadGUIFile("gui/transport.xml"));auto* w=panel.get();
   auto refresh=[this,w]() {
     world->transit.update(*world,false);auto& t=world->transit;
-    const char* labels[]={"Bus","Rail","Underground","Elevated"};
-    for(int i=0;i<4;++i) {
-      getParagraph(*w, "Fare" + std::to_string(i))->setText("$" + std::to_string(t.fares[i]) + " / trip");
+    const char* labels[]={"Bus","Rail","Underground","Elevated","Cable car"};
+    for(int i=0;i<TransitSystem::MODE_COUNT;++i) {
+      getParagraph(*w, "Fare" + std::to_string(i==TransitSystem::CABLE?5:i))->setText("$" + std::to_string(t.fares[i]) + " / trip");
     }
-    for(int i=0;i<4;++i) {
-      getParagraph(*w, ("TransitMode"+std::to_string(i)).c_str())->setText(
+    for(int i=0;i<TransitSystem::MODE_COUNT;++i) {
+      getParagraph(*w, ("TransitMode"+std::to_string(i==TransitSystem::CABLE?5:i)).c_str())->setText(
         std::string(labels[i])+": "+std::to_string(t.passengers[i])+" trips/month | "+
         std::to_string(t.connected[i])+" connected | "+std::to_string(t.disconnected[i])+
         " disconnected | "+std::to_string(t.unstaffed[i])+" unstaffed");
@@ -109,18 +109,18 @@ void Game::showTransport() {
     getParagraph(*w,"TransitMode4")->setText("Regional airports: " + std::to_string(operating)
       + " operating / " + std::to_string(airports) + " built | " + std::to_string(world->evolution.ticketsPerDay()) + " tickets per active airport/day");
     getParagraph(*w,"Fare4")->setText("$" + std::to_string(world->evolution.airportFare));
-    const char* views[]={"Normal city view","Show all transit","Underground track view","Elevated track view"};
-    getButton(*w,"TransitView")->setCaptionText(views[std::clamp(t.view,0,3)]);
+    const char* views[]={"Normal city view","Show all transit","Underground track view","Elevated track view","Cable line view"};
+    getButton(*w,"TransitView")->setCaptionText(views[std::clamp(t.view,0,4)]);
     getGameView().setMapDirty();getGameView().setDirty();
   };
-  for(int mode=0; mode<4; ++mode) {
+  for(int mode=0; mode<TransitSystem::MODE_COUNT; ++mode) {
     auto change = [this, refresh, mode](int amount) {
       auto& fare = world->transit.fares[mode];
       fare = std::clamp(fare + amount, 0, TransitSystem::MaxFare);
       refresh();
     };
-    getButton(*w,"FareDown" + std::to_string(mode))->clicked.connect([change](Button*) {change(-1);});
-    getButton(*w,"FareUp" + std::to_string(mode))->clicked.connect([change](Button*) {change(1);});
+    getButton(*w,"FareDown" + std::to_string(mode==TransitSystem::CABLE?5:mode))->clicked.connect([change](Button*) {change(-1);});
+    getButton(*w,"FareUp" + std::to_string(mode==TransitSystem::CABLE?5:mode))->clicked.connect([change](Button*) {change(1);});
   }
   auto changeAirFare = [this,refresh](int amount) {
     auto& fare = world->evolution.airportFare;
@@ -129,7 +129,7 @@ void Game::showTransport() {
   };
   getButton(*w,"FareDown4")->clicked.connect([changeAirFare](Button*) {changeAirFare(-1);});
   getButton(*w,"FareUp4")->clicked.connect([changeAirFare](Button*) {changeAirFare(1);});
-  getButton(*w,"TransitView")->clicked.connect([this,refresh](Button*) {world->transit.view=(world->transit.view+1)%4;refresh();});
+  getButton(*w,"TransitView")->clicked.connect([this,refresh](Button*) {world->transit.view=(world->transit.view+1)%5;refresh();});
   getButton(*w,"TransitRefresh")->clicked.connect([refresh](Button*) {refresh();});
   getButton(*w,"TransitClose")->clicked.connect([this,w](Button*) {windowmanager->removeWindow(w);});
   windowmanager->addWindow(std::move(panel));refresh();

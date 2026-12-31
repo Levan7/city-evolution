@@ -40,7 +40,7 @@ Department CityEvolution::departmentFor(int group) {
     case GROUP_TRACK: case GROUP_ROAD: case GROUP_RAIL: case GROUP_TRACK_BRIDGE:
     case GROUP_ROAD_BRIDGE: case GROUP_RAIL_BRIDGE: case GROUP_BUS_STOP:
     case GROUP_BUS_TERMINAL: case GROUP_RAIL_STATION: case GROUP_METRO_STATION:
-    case GROUP_ELEVATED_STATION: case GROUP_METRO_TRACK: case GROUP_ELEVATED_TRACK:
+    case GROUP_ELEVATED_STATION: case GROUP_METRO_TRACK: case GROUP_ELEVATED_TRACK: case GROUP_CABLE_STATION: case GROUP_CABLE_TRACK:
     case GROUP_EV_CHARGERS: case GROUP_PORT: case GROUP_AIRPORT: return MOBILITY;
     case GROUP_HEALTH: case GROUP_HOSPITAL: return MEDICINE;
     case GROUP_FIRESTATION: case GROUP_POLICE: case GROUP_COURTHOUSE: return SAFETY;
@@ -54,7 +54,7 @@ Department CityEvolution::departmentFor(int group) {
     case GROUP_NUCLEAR_POWER: return UTILITIES;
     case GROUP_CHURCH: case GROUP_MONUMENT: case GROUP_CRICKET: case GROUP_MUSEUM:
     case GROUP_FOOTBALL: case GROUP_CINEMA: case GROUP_RACING_CIRCUIT:
-    case GROUP_SKI_RESORT: case GROUP_GOLF_COURSE: case GROUP_CONCERT_HALL:
+    case GROUP_SKI_RESORT: case GROUP_GOLF_COURSE: case GROUP_CONCERT_HALL: case GROUP_LAKE_RESORT:
     case GROUP_AMUSEMENT_PARK: case GROUP_DRACULA_CASTLE: return PLANNING;
     default: return ECONOMY;
   }
@@ -141,7 +141,7 @@ std::array<AdvisorReport,DEPARTMENTS> CityEvolution::advisorReports(World& w) co
   t.summary=to_string(sum(w.transit.passengers))+" trips/month, "+to_string(w.transit.servedHomes.size())+
     " homes with job access. "+to_string(sum(w.transit.disconnected))+" disconnected, "+
     to_string(sum(w.transit.unstaffed))+" unstaffed and "+to_string(crowded.size())+" overloaded stops.";
-  t.guidance="Open Transport report for each mode. Join paired bus stops by road or track and make sure both ends have workers. Match rail, underground and elevated stations to their own networks.";
+  t.guidance="Open Transport report for each mode. Join paired bus stops by road or track and make sure both ends have workers. Match rail, underground, elevated and cable stations to their own networks.";
   if(sum(w.transit.disconnected)||sum(w.transit.unstaffed))
     issue(MOBILITY,1,"Service gaps","Restore missing links or staff existing routes before expanding.");
   auto& plan=result[PLANNING];

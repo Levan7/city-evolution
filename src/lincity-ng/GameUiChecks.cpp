@@ -414,6 +414,10 @@ void Game::captureUi(const std::filesystem::path& directory) {
   if(windowmanager->hasOpenWindows())
     throw std::runtime_error("Budget window did not close");
   showTransport();
+  const int originalCableFare=world->transit.fares[TransitSystem::CABLE];
+  clickDialogButton("FareUp5");
+  if(world->transit.fares[TransitSystem::CABLE]!=originalCableFare+1) throw std::runtime_error("Cable fare control failed");
+  clickDialogButton("FareDown5");
   for(int i=0;i<22;++i) clickDialogButton("FareUp4");
   if(world->evolution.airportFare!=20) throw std::runtime_error("Flight fare ceiling");
   gui->draw(*painter);
@@ -636,7 +640,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
   captureSnow("village-snow.png");
   // Exercise cold animation variants with the background budget already
   // exhausted. A single draw must prepare the exact visible snow frame.
-  for(const char* name : {"Commune","CommuneVariant1","CommuneVariant2","Farm","MarketLow","MarketMed","MarketFull","Courthouse","MunicipalBank","SkiResort","GolfCourse","ConcertHall"}) {
+  for(const char* name : {"Commune","CommuneVariant1","CommuneVariant2","Farm","MarketLow","MarketMed","MarketFull","Courthouse","MunicipalBank","SkiResort","GolfCourse","ConcertHall","LakeResort","TransitCableStation"}) {
     auto* resource=ResourceGroup::resMap.at(name);
     for(auto& frame : resource->graphicsInfoVector) {
       if(frame.sprite->snowMaterial==SnowMaterial::None) continue;
@@ -742,7 +746,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
   // Verify every registered tool is assigned to an advisor. Keep a floor
   // protecting the current catalogue, but do not break new building additions.
   const auto registered=getButtonPanel().catalogueToolCount();
-  if(registered<105 || toolCount!=registered)
+  if(registered<108 || toolCount!=registered)
     throw std::runtime_error("Advisor catalogue mismatch: "+std::to_string(toolCount)+
       " entries for "+std::to_string(registered)+" registered tools");
   if(!castleAdvice) throw std::runtime_error("Planning advisor missing Dracula castle tourism guidance");
@@ -967,6 +971,33 @@ void Game::captureUi(const std::filesystem::path& directory) {
       throw std::runtime_error("Flat overview retained elevation");
     saveUiScreenshot(directory / "terrain-overview-flat.png");
     std::cout<<"PASS natural relief native render, picking and overview"<<std::endl;
+  }
+  {
+    auto region=new_barren_city(50);region->map.reliefEnabled=true;
+    region->tech_level=MAX_TECH_LEVEL;region->total_money=10000000;
+    for(int y=8;y<32;++y) for(int x=8;x<32;++x)
+      region->map({x,y})->relief=std::max(0,std::min(8,x-12));
+    region->buildConstruction(organic_farmConstructionGroup,{17,16});
+    for(int x=13;x<25;++x) region->buildConstruction(roadConstructionGroup,{x,20});
+    for(int y=17;y<24;++y) for(int x=25;x<28;++x) {
+      region->map({x,y})->relief=8;
+      region->map({x,y})->setTerrain(GROUP_WATER);
+    }
+    region->buildConstruction(*ConstructionGroup::getConstructionGroup(GROUP_LAKE_RESORT),{22,21});
+    for(auto p:{MapPoint(14,22),MapPoint(30,22)}) {
+      region->buildConstruction(cableStationGroup,p);
+      auto* station=static_cast<TransitFacility*>(region->map(p)->construction);
+      station->active=true;station->busy=100;
+    }
+    for(int x=16;x<30;++x)
+      if(!region->transit.placeCable(*region,{x,22})) throw std::runtime_error("Cable line fixture placement failed");
+    setWorld(std::move(region));gameview->festive=false;
+    world->evolution.setHolidaySnow(false);world->evolution.skyMode=1;
+    world->evolution.weatherMode=1;world->evolution.snowCover=0;
+    gameview->setZoom(.55f);gameview->show({22,21});gameview->setMapDirty();gui->draw(*painter);
+    saveUiScreenshot(directory/"alpine-transport.png");
+    world->evolution.snowCover=12000;gameview->setMapDirty();gui->draw(*painter);
+    saveUiScreenshot(directory/"alpine-transport-winter.png");
   }
   {
     // Real landscape, not only the barren renderer fixture: reproduce the

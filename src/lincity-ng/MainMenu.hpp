@@ -108,6 +108,7 @@ private:
     RadioButtonGroup newGameSelection;
     unsigned int newWorldSeed = 275930;
     int newWorldGoal = 0;
+    int newWorldRelief = 0;
     RadioButtonGroup loadGameSelection;
     RadioButtonGroup saveGameSelection;
     std::unordered_map<CheckButton *, std::filesystem::path> loadFiles;

@@ -149,12 +149,12 @@ void CityEvolution::assessLand(World& w) {
       case GROUP_PARKLAND: case GROUP_PARKPOND: case GROUP_CITY_PARK:
         category=Green; weight=g==GROUP_CITY_PARK?22:15; break;
       case GROUP_BUS_STOP: case GROUP_BUS_TERMINAL: case GROUP_METRO_STATION:
-      case GROUP_RAIL_STATION: case GROUP_ELEVATED_STATION:
+      case GROUP_RAIL_STATION: case GROUP_ELEVATED_STATION: case GROUP_CABLE_STATION:
         category=Access; weight=static_cast<const TransitFacility*>(c)->active ? 13 : 3; break;
       case GROUP_SCHOOL: case GROUP_HEALTH: case GROUP_HOSPITAL: case GROUP_UNIVERSITY:
         category=Services; weight=17; break;
       case GROUP_MARKET: case GROUP_CAFE: case GROUP_FOODHALL: case GROUP_HOTEL:
-      case GROUP_SKI_RESORT: case GROUP_GOLF_COURSE: case GROUP_CONCERT_HALL:
+      case GROUP_SKI_RESORT: case GROUP_GOLF_COURSE: case GROUP_CONCERT_HALL: case GROUP_LAKE_RESORT:
       case GROUP_CONVENTION_CENTER: case GROUP_AMUSEMENT_PARK: case GROUP_CINEMA:
         category=Shops; weight=12; break;
       case GROUP_CHURCH: case GROUP_MUSEUM:

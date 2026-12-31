@@ -388,12 +388,33 @@ void GameView::drawTransit(Painter& painter,int modeFilter,MapPoint tile) {
       }
     }
   }
+  if(modeFilter==1 && zoom>=.16f) {
+    auto elevated=[&](MapPoint p){return center(p)-Vector2(0,58*zoom);};
+    for(int id:transit.cables) {
+      const MapPoint p(id%length,id/length);
+      const auto ground=center(p), top=elevated(p);
+      if(top.x < -tileWidth || top.x>getWidth()+tileWidth || top.y < -160 || top.y>getHeight()+160) continue;
+      // Towers follow the terrain; the wire stays above the sloped ground.
+      if((p.x+p.y)%3==0) {
+        painter.setLineColor(Color(111,129,129));
+        painter.drawLine(ground,top);
+        painter.drawLine(ground+Vector2(3*zoom,0),top+Vector2(3*zoom,0));
+        painter.drawLine(top-Vector2(5*zoom,0),top+Vector2(5*zoom,0));
+      }
+      painter.setLineColor(Color(62,75,77));
+      for(auto n:{p.e(),p.s()}) if(w.map.is_visible(n)&&transit.cables.count(n.y*length+n.x)) {
+        const auto end=elevated(n);
+        painter.drawLine(top,end);
+        painter.drawLine(top+Vector2(0,2*zoom),end+Vector2(0,2*zoom));
+      }
+    }
+  }
   const char* directions[]={"SE","SW","NW","NE"};
   for(size_t ri=0;ri<transit.routes.size();++ri){const auto& route=transit.routes[ri];bool raised=route.mode>=2;
     if(route.mode==TransitSystem::RAIL) continue;
     if((modeFilter==0 && raised)||(modeFilter==1 && !raised)||(route.mode==2 && transit.view!=2&&transit.view!=1))continue;
     int segments=int(route.path.size())-1;if(segments<1)continue;
-    const float travel=route.mode==0?650.f:420.f;
+    const float travel=route.mode==TransitSystem::CABLE?950.f:route.mode==0?650.f:420.f;
     const float dwell=route.mode==0?1200.f/travel:0.f;
     const float clock=std::fmod(w.evolution.visualTime/travel+ri*4.f,2.f*(segments+dwell));
     const bool back=clock>=segments+dwell;
@@ -402,6 +423,19 @@ void GameView::drawTransit(Painter& painter,int modeFilter,MapPoint tile) {
     int i=std::min(segments-1,int(progress));float f=progress-i;auto from=route.path[i],to=route.path[i+1];
     if(modeFilter==0 && tile!=(f<.5f?from:to))continue;
     auto pos=center(from)*(1-f)+center(to)*f;if(route.mode==3)pos-=Vector2(0,42*zoom);
+    if(route.mode==TransitSystem::CABLE) {
+      if(zoom<.16f) continue;
+      pos-=Vector2(0,58*zoom);
+      painter.setLineColor(Color(62,75,77));
+      painter.drawLine(pos,pos+Vector2(0,7*zoom));
+      painter.setFillColor(Color(158,53,40));
+      painter.fillRectangle(Rect2D(pos+Vector2(-9*zoom,7*zoom),pos+Vector2(9*zoom,23*zoom)));
+      painter.setFillColor(Color(158,198,209));
+      painter.fillRectangle(Rect2D(pos+Vector2(-7*zoom,9*zoom),pos+Vector2(7*zoom,16*zoom)));
+      painter.setLineColor(Color(56,67,68));
+      painter.drawLine(pos+Vector2(0,9*zoom),pos+Vector2(0,16*zoom));
+      continue;
+    }
     int dx=(to.x-from.x)*(back?-1:1),dy=(to.y-from.y)*(back?-1:1);int dir=dx>0?0:dy>0?1:dx<0?2:3;
     bool motor=TrafficEra::motorVehicle(w.tech_level,MAX_TECH_LEVEL,unsigned(ri*37));
     auto texture=texture_manager->load(std::string("images/transit/")+(route.mode==0?(motor?"bus-":"carriage-"):"train-")+directions[dir]+".png");

@@ -8,25 +8,27 @@
 static void require(bool ok,const char* msg){if(!ok)throw std::runtime_error(msg);}
 int main(){try{
  initializeModules();
- for(int mode=0;mode<4;++mode){
+ for(int mode=0;mode<TransitSystem::MODE_COUNT;++mode){
   auto w=new_barren_city(50);w->total_money=10000000;w->tech_level=MAX_TECH_LEVEL;
   w->buildConstruction(residenceLLConstructionGroup,MapPoint(4,2));auto* h=static_cast<Residence*>(w->map(MapPoint(4,2))->reportingConstruction);h->local_population=80;
   w->buildConstruction(schoolConstructionGroup,MapPoint(30,2));
-  TransitGroup* g=mode==0?&busStopGroup:mode==1?&railStationGroup:mode==2?&metroStationGroup:&elevatedStationGroup;
+  TransitGroup* g=mode==0?&busStopGroup:mode==1?&railStationGroup:mode==2?&metroStationGroup:mode==3?&elevatedStationGroup:&cableStationGroup;
   w->buildConstruction(*g,MapPoint(5,7));w->buildConstruction(*g,MapPoint(30,7));
   auto* a=static_cast<TransitFacility*>(w->map(MapPoint(5,7))->reportingConstruction);auto* b=static_cast<TransitFacility*>(w->map(MapPoint(30,7))->reportingConstruction);
   for(auto* c:{a,b}){c->commodityCount[STUFF_LABOR]=1000;c->commodityCount[STUFF_LOVOLT]=1000;c->update();require(c->active,"supplied station did not open");c->busy=100;}
   w->transit.update(*w,false);require(w->transit.passengers[mode]==0,"disconnected stations served riders");
   int y=7+g->size;
-  for(int x=5;x<=32;++x){MapPoint p(x,y);if(mode==0)w->buildConstruction(roadConstructionGroup,p);else if(mode==1)w->buildConstruction(railConstructionGroup,p);else require(w->transit.place(*w,p,mode==3),"layer track construction failed");}
+  if(mode==TransitSystem::CABLE) {w->map({18,y})->setTerrain(GROUP_WATER);w->transit.fares[mode]=3;}
+  for(int x=5;x<=32;++x){MapPoint p(x,y);if(mode==0)w->buildConstruction(roadConstructionGroup,p);else if(mode==1)w->buildConstruction(railConstructionGroup,p);else if(mode==TransitSystem::CABLE)require(w->transit.placeCable(*w,p),"cable construction failed");else require(w->transit.place(*w,p,mode==3),"layer track construction failed");}
   w->total_time=100;int money=w->total_money;w->transit.update(*w);
   require(w->transit.passengers[mode]>0,"connected service with homes and jobs has no riders");require(w->transit.covered(h->point,w->map.len()),"home not covered");require(!w->transit.routes.empty(),"no vehicle route traced");
-  int expected=w->transit.faresMonth-int(w->transit.tunnels.size()+w->transit.viaducts.size())*2;require(w->total_money-money==expected,"fare / track upkeep accounting mismatch");money=w->total_money;w->transit.update(*w);require(w->total_money==money,"fares collected twice for same month");
+  int expected=w->transit.faresMonth-int(w->transit.tunnels.size()+w->transit.viaducts.size()+w->transit.cables.size())*2;require(w->total_money-money==expected,"fare / track upkeep accounting mismatch");money=w->total_money;w->transit.update(*w);require(w->total_money==money,"fares collected twice for same month");
   w->bulldozeArea(MapPoint(30,2));w->transit.update(*w,false);require(w->transit.passengers[mode]==0,"roads incorrectly counted as workplaces");w->buildConstruction(schoolConstructionGroup,MapPoint(30,2));w->transit.update(*w,false);
   int full=w->transit.passengers[mode];a->busy=b->busy=50;w->transit.update(*w,false);require(w->transit.passengers[mode]==full/2,"partial service availability not reflected in riders");a->busy=b->busy=100;w->transit.update(*w,false);
   auto file=std::filesystem::path("transit-test-"+std::to_string(mode)+".scn.gz");w->save(file);auto copy=World::load(file);std::filesystem::remove(file);
-  require(copy->stats.groupCount[g->group]==2,"stations not saved");require(copy->transit.tunnels==w->transit.tunnels&&copy->transit.viaducts==w->transit.viaducts,"track layer not saved");require(copy->stats.income.transit_fares.acc==w->stats.income.transit_fares.acc,"fare ledger not saved");
-  if(mode<2)w->bulldozeArea(MapPoint(18,y));else require(w->transit.remove(*w,MapPoint(18,y),mode==3),"track layer removal failed");
+  require(copy->transit.fares[mode]==w->transit.fares[mode],"mode fare not saved");
+  require(copy->stats.groupCount[g->group]==2,"stations not saved");require(copy->transit.tunnels==w->transit.tunnels&&copy->transit.viaducts==w->transit.viaducts&&copy->transit.cables==w->transit.cables,"track layer not saved");require(copy->stats.income.transit_fares.acc==w->stats.income.transit_fares.acc,"fare ledger not saved");
+  if(mode<2)w->bulldozeArea(MapPoint(18,y));else if(mode==TransitSystem::CABLE)require(w->transit.removeCable(*w,MapPoint(18,y)),"cable removal failed");else require(w->transit.remove(*w,MapPoint(18,y),mode==3),"track layer removal failed");
   w->transit.update(*w,false);require(w->transit.passengers[mode]==0&&!w->transit.covered(h->point,w->map.len()),"cut route still serves passengers");
   b->commodityCount[STUFF_LABOR]=0;b->update();require(!b->active,"unstaffed station still open");
   w->bulldozeArea(a->point);w->transit.update(*w,false);require(w->transit.disconnected[mode]==1,"demolished station remains in network");

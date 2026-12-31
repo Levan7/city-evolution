@@ -1015,8 +1015,8 @@ ConstructionGroup::can_build_here(const World& world, const MapPoint point,
     return false;
   }
 
-  if(!Terrain::levelFootprint(world.map,point,size)) {
-    message=CityRequirementMessage::create("Buildings need a level foundation. Terraform the site first.");
+  if(!Terrain::buildableFootprint(world.map,point,size)) {
+    message=CityRequirementMessage::create("This cliff is too steep for a safe foundation. Grade the site first.");
     return false;
   }
   //handle transport quickly

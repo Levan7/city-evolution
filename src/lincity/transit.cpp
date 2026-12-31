@@ -15,7 +15,7 @@ bool hasLink(const World& w, MapPoint p, int mode) {
   return group == GROUP_ROAD || group == GROUP_TRACK ||
     group == GROUP_ROAD_BRIDGE || group == GROUP_TRACK_BRIDGE;
  if(mode == TransitSystem::RAIL) return group == GROUP_RAIL || group == GROUP_RAIL_BRIDGE;
- return (mode == TransitSystem::METRO ? w.transit.tunnels : w.transit.viaducts).count(id);
+ return (mode == TransitSystem::METRO ? w.transit.tunnels : mode == TransitSystem::CABLE ? w.transit.cables : w.transit.viaducts).count(id);
 }
 
 int distanceTo(const std::map<int,int>& area, int length, const Construction& building) {
@@ -35,6 +35,7 @@ int TransitSystem::stationMode(int group) {
  case GROUP_RAIL_STATION: return RAIL;
  case GROUP_METRO_STATION: return METRO;
  case GROUP_ELEVATED_STATION: return ELEVATED;
+ case GROUP_CABLE_STATION: return CABLE;
  default: return -1;
  }
 }
@@ -143,6 +144,16 @@ bool TransitSystem::place(World& w,MapPoint p,bool elevated){
  auto& set=elevated?viaducts:tunnels;w.expense(group.getCosts(w),w.stats.expenses.construction,!group.no_credit);set.insert(p.y*w.map.len()+p.x);update(w,false);return true;
 }
 bool TransitSystem::remove(World& w,MapPoint p,bool elevated){auto& set=elevated?viaducts:tunnels;if(!set.erase(p.y*w.map.len()+p.x))return false;w.expense(100,w.stats.expenses.construction);update(w,false);return true;}
+bool TransitSystem::placeCable(World& w,MapPoint p) {
+ Message::ptr msg;
+ if(!cableTrackGroup.can_build(w,msg) || !cableTrackGroup.can_build_here(w,p,msg)) return false;
+ w.expense(cableTrackGroup.getCosts(w),w.stats.expenses.construction,!cableTrackGroup.no_credit);
+ cables.insert(p.y*w.map.len()+p.x);update(w,false);w.setUpdated(World::Updatable::MAP);return true;
+}
+bool TransitSystem::removeCable(World& w,MapPoint p) {
+ if(!w.map.is_visible(p)||!cables.erase(p.y*w.map.len()+p.x)) return false;
+ w.expense(100,w.stats.expenses.construction);update(w,false);w.setUpdated(World::Updatable::MAP);return true;
+}
 void TransitSystem::update(World& w,bool account,bool initializeSchedule){
  const int month=w.total_time/NUMOF_DAYS_IN_MONTH;if(account&&assessedMonth==month)return;
  int length=w.map.len(),cells=length*length;routes.clear();roadTrips.clear();servedHomes.clear();passengers.fill(0);shoppingTrips.fill(0);running.fill(0);disconnected.fill(0);connected.fill(0);unstaffed.fill(0);faresMonth=0;
@@ -151,24 +162,24 @@ void TransitSystem::update(World& w,bool account,bool initializeSchedule){
  std::vector<Trip> planned;
  std::vector<TransitFacility*> stations;std::vector<Construction*> homes,jobs;
  std::vector<Market*> markets;
- std::array<std::map<TransitFacility*,std::map<int,int>>,4> walking;
+ std::array<std::map<TransitFacility*,std::map<int,int>>,MODE_COUNT> walking;
  std::set<int> shoppingHomes;
  for(auto* c:w.map.constructions){if(c->isDead())continue;int g=c->constructionGroup->group;
-  if(g>=GROUP_BUS_STOP&&g<=GROUP_ELEVATED_STATION){auto* s=static_cast<TransitFacility*>(c);stations.push_back(s);s->riders=0;s->requestedTrips=0;s->endpointTrips=0;}
+  if(stationMode(g)>=0){auto* s=static_cast<TransitFacility*>(c);stations.push_back(s);s->riders=0;s->requestedTrips=0;s->endpointTrips=0;}
   if(g==GROUP_MARKET) markets.push_back(static_cast<Market*>(c));
   else if(GROUP_IS_RESIDENCE(g))homes.push_back(c);
   else if(stationMode(g)<0 && !w.map(c->point)->is_transport() && g!=GROUP_POWER_LINE && !isWarehouseGroup(g) && c->constructionGroup->commodityRuleCount[STUFF_LABOR].take&&c->constructionGroup->commodityRuleCount[STUFF_LABOR].maxload)jobs.push_back(c);
  }
  auto distance=[](MapPoint a,MapPoint b){return std::abs(a.x-b.x)+std::abs(a.y-b.y);};
- for(int mode:{METRO,ELEVATED,RAIL,BUS}){
+ for(int mode:{METRO,ELEVATED,CABLE,RAIL,BUS}){
   auto supports = [mode](const TransitFacility* station) {
-   return station->mode()==mode || (mode!=BUS && station->mode()!=BUS);
+   return station->mode()==mode || (mode!=BUS && mode!=CABLE && station->mode()!=BUS && station->mode()!=CABLE);
   };
   int count=0;for(auto* station:stations)if(supports(station))++count;
   if(count<2){disconnected[mode]=count;continue;}
   std::vector<unsigned char> links(cells);std::vector<int> comp(cells,-1);
   for(int y=1;y<length-1;++y)for(int x=1;x<length-1;++x){int id=y*length+x;auto* tile=w.map(MapPoint(x,y));int g=tile->reportingConstruction ? tile->reportingConstruction->constructionGroup->group : tile->group;
-   links[id]=mode==BUS?(g==GROUP_ROAD||g==GROUP_ROAD_BRIDGE||g==GROUP_TRACK||g==GROUP_TRACK_BRIDGE):mode==RAIL?(g==GROUP_RAIL||g==GROUP_RAIL_BRIDGE):mode==METRO?tunnels.count(id):viaducts.count(id);
+   links[id]=mode==BUS?(g==GROUP_ROAD||g==GROUP_ROAD_BRIDGE||g==GROUP_TRACK||g==GROUP_TRACK_BRIDGE):mode==RAIL?(g==GROUP_RAIL||g==GROUP_RAIL_BRIDGE):mode==METRO?tunnels.count(id):mode==CABLE?cables.count(id):viaducts.count(id);
   }
   // Multi-tile stations connect to every orthogonally touching track tile.
   std::map<TransitFacility*,std::vector<int>> touches;
@@ -393,7 +404,7 @@ void TransitSystem::update(World& w,bool account,bool initializeSchedule){
    }
    if(!rendered)routes.push_back(std::move(hub.route));
  }
- for(int mode=0;mode<4;++mode)faresMonth+=passengers[mode]*fares[mode];
+ for(int mode=0;mode<MODE_COUNT;++mode)faresMonth+=passengers[mode]*fares[mode];
  if(account || initializeSchedule) trips=std::move(planned);
- if(account){assessedMonth=month;w.income(faresMonth,w.stats.income.transit_fares);int trackCost=int(tunnels.size()+viaducts.size())*2;w.expense(trackCost,w.stats.expenses.transport);upkeepMonth=trackCost;}
+ if(account){assessedMonth=month;w.income(faresMonth,w.stats.income.transit_fares);int trackCost=int(tunnels.size()+viaducts.size()+cables.size())*2;w.expense(trackCost,w.stats.expenses.transport);upkeepMonth=trackCost;}
 }

@@ -12,8 +12,10 @@ City Evolution is an open-source city-building simulation developed by **Levan a
 
 ## Preview 41 — Hills & Legends (validation)
 
-- In **New world**, check **Natural relief (hills)** for mountain ranges, rolling hills, lowland building areas and a secluded scenic canyon with one animated waterfall, or leave it off for classic flat maps.
-- Hover over clear land: **[** lowers, **]** raises, and **\** levels a 3×3 area to the centre tile. Earthworks cost $50 per changed tile-level. Buildings need a level foundation; water and infrastructure are protected.
+- In **New world**, cycle **Terrain** between Flat, Rolling hills, Mountainous, and Alpine highlands. The last setting preserves the dramatic mountains; hills and valleys remain available for development.
+- Hover over clear land: **[** lowers, **]** raises, and **\** levels a 3×3 area to the centre tile. Earthworks cost $50 per changed tile-level. Farms and ordinary buildings automatically grade suitable clear slopes to a level foundation; water and occupied infrastructure are protected. Roads follow connected ramps rather than separate steps.
+- Build **Cable car stations and cable lines** from Elevated (8% technology) to carry passengers across mountains and water. Fares, staffing, electricity and capacity are part of the transport report.
+- Build a **Lake resort** beside water from Civic (12% technology); supply its daily inputs for service revenue and visitor demand. Connected roads already carry water to buildings.
 - Build **Dracula’s Castle** from the Civic menu at 0% technology ($6,000 once, 5×5). The privately maintained estate has no city upkeep and attracts tourists year-round. Enable **Supernatural events** at world creation to generate a free castle on a suitable highland summit; rare midnight visitors are atmospheric events.
 - Natural relief generates at most one sculpted side canyon on suitable maps of 100×100 and larger. A wide animated waterfall flows from an elevated lake into a lower pool; original rivers, lakes and the coast remain level for boats and port routes.
 - Toggle the terrain view using the minimap's terrain button. Whole-city zoom retains raised terrain in the cached overview. Land and water height is preserved in saves; start a new Natural relief world to generate the new mountains.

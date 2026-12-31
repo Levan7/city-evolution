@@ -446,6 +446,8 @@ used for high traffic, the second half as low traffic
       <resourceID name="TransitElevated" />
       <resourceID name="TransitTunnel" />
       <resourceID name="TransitViaduct" />
+      <resourceID name="TransitCableStation" />
+      <resourceID name="TransitCableLine" />
       <sound file="RailTrain1.wav" />
     </group>
     <group>
@@ -479,6 +481,7 @@ used for high traffic, the second half as low traffic
       <resourceID name="CityMuseum" />
       <resourceID name="GolfCourse" />
       <resourceID name="SkiResort" />
+      <resourceID name="LakeResort" />
       <sound file="MarketMed1.wav" />
     </group>
     <group>

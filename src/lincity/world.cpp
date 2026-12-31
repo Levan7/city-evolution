@@ -427,8 +427,8 @@ World::buildConstruction(ConstructionGroup& cstGrp, MapPoint point) {
     CannotBuildMessage::create(cstGrp, message)->throwEx();
   if(!cstGrp.can_build_here(*this, point, message))
     CannotBuildHereMessage::create(cstGrp, point, message)->throwEx();
-  if(!Terrain::levelFootprint(map,point,cstGrp.size))
-    CityRequirementMessage::create("Buildings need a level foundation. Terraform the site first.")->throwEx();
+  if(!Terrain::buildableFootprint(map,point,cstGrp.size))
+    CityRequirementMessage::create("This cliff is too steep for a safe foundation. Grade the site first.")->throwEx();
   expense(cstGrp.getCosts(*this), stats.expenses.construction,
     !cstGrp.no_credit);
   if(cstGrp.group == GROUP_POWER_LINE && (map(point)->is_water() || map(point)->is_transport())) {
@@ -436,6 +436,7 @@ World::buildConstruction(ConstructionGroup& cstGrp, MapPoint point) {
     setUpdated(Updatable::MAP);
     return;
   }
+  Terrain::gradeFoundation(map,point,cstGrp.size);
   cstGrp.placeItem(*this, point);
 
   map.connect_transport(point.x - 2, point.y - 2,

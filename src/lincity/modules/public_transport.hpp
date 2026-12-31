@@ -8,7 +8,7 @@ public:
  Construction* createConstruction(World&) override;
  bool can_build_here(const World&,MapPoint,Message::ptr&) const override;
 };
-extern TransitGroup busStopGroup,busTerminalGroup,railStationGroup,metroStationGroup,elevatedStationGroup,metroTrackGroup,elevatedTrackGroup;
+extern TransitGroup busStopGroup,busTerminalGroup,railStationGroup,metroStationGroup,elevatedStationGroup,metroTrackGroup,elevatedTrackGroup,cableStationGroup,cableTrackGroup;
 class TransitFacility : public Construction {
 public:
  int workingDays=0,busy=0,riders=0;bool active=false;

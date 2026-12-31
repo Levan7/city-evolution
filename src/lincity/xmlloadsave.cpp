@@ -340,7 +340,7 @@ World::load(const std::filesystem::path& filename) {
     civic.lastMonth = last;
     civic.hasMonthlyHistory = monthly;
   }
-  for(auto* cells:{&world->transit.tunnels,&world->transit.viaducts}) for(auto it=cells->begin();it!=cells->end();) { int n=world->map.len(),id=*it;if(id<0||id>=n*n||!world->map.is_visible(MapPoint(id%n,id/n)))it=cells->erase(it);else ++it; }
+  for(auto* cells:{&world->transit.tunnels,&world->transit.viaducts,&world->transit.cables}) for(auto it=cells->begin();it!=cells->end();) { int n=world->map.len(),id=*it;if(id<0||id>=n*n||!world->map.is_visible(MapPoint(id%n,id/n)))it=cells->erase(it);else ++it; }
   for(auto it=world->overheadPowerLines.begin(); it!=world->overheadPowerLines.end();) {
     const int side=world->map.len(), id=*it;
     if(id<0 || id>=side*side || !world->map.is_visible({id%side,id/side}))
@@ -429,6 +429,7 @@ static void saveGlobals(xmlTextWriterPtr xmlWriter, const World& world) {
   for(int id:world.overheadPowerLines) xmlTextWriterWriteElement(xmlWriter,(xmlStr)"overhead_power_line",f(id));
   for(int id:world.transit.tunnels) xmlTextWriterWriteElement(xmlWriter,(xmlStr)"transit_tunnel",f(id));
   for(int id:world.transit.viaducts) xmlTextWriterWriteElement(xmlWriter,(xmlStr)"transit_viaduct",f(id));
+  for(int id:world.transit.cables) xmlTextWriterWriteElement(xmlWriter,(xmlStr)"transit_cable",f(id));
   xmlTextWriterWriteElement(xmlWriter,(xmlStr)"transit_fares_ly",f(world.stats.income.transit_fares.stat));
   xmlTextWriterWriteElement(xmlWriter,(xmlStr)"service_revenue_ly",f(world.stats.income.service_revenue.stat));
   xmlTextWriterWriteElement(xmlWriter,(xmlStr)"transit_fares_ytd",f(world.stats.income.transit_fares.acc));
@@ -866,7 +867,7 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
     else if(xml_tag == "civic_laborTaxBase") world.civic.lastLaborTaxBase = std::max(-1, p<int>(xmlReader.read_inner_xml()));
     else if(xml_tag == "civic_taxReviewedDay") world.civic.taxReviewedDay = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "civic_state") world.civic.pendingLoad=xmlReader.read_string2().value_or("");
-    else if(xml_tag == "transit_tunnel" || xml_tag=="transit_viaduct") {int id=p<int>(xmlReader.read_inner_xml());int len=world.map.len();if(id>=0&&id<160000) (xml_tag=="transit_tunnel"?world.transit.tunnels:world.transit.viaducts).insert(id);}
+    else if(xml_tag == "transit_tunnel" || xml_tag=="transit_viaduct" || xml_tag=="transit_cable") {int id=p<int>(xmlReader.read_inner_xml());if(id>=0&&id<160000) (xml_tag=="transit_tunnel"?world.transit.tunnels:xml_tag=="transit_cable"?world.transit.cables:world.transit.viaducts).insert(id);}
     else if(xml_tag=="transit_fares_ly") world.stats.income.transit_fares.stat=p<int>(xmlReader.read_inner_xml());
     else if(xml_tag=="service_revenue_ly") world.stats.income.service_revenue.stat=p<int>(xmlReader.read_inner_xml());
     else if(xml_tag=="transit_fares_ytd") world.stats.income.transit_fares.acc=p<int>(xmlReader.read_inner_xml());
@@ -882,12 +883,12 @@ static void loadGlobals(xmlpp::TextReader& xmlReader, World& world,
     else if(xml_tag=="bank_losses_ly") world.stats.expenses.bank_losses.stat=p<int>(xmlReader.read_inner_xml());
     else if(xml_tag=="bank_losses_ytd") world.stats.expenses.bank_losses.acc=p<int>(xmlReader.read_inner_xml());
     else if(xml_tag.size() == 14 && xml_tag.substr(0,13) == "transit_fare_" &&
-      xml_tag[13] >= '0' && xml_tag[13] <= '3')
+      xml_tag[13] >= '0' && xml_tag[13] <= '4')
       world.transit.fares[xml_tag[13]-'0'] = std::clamp(p<int>(xmlReader.read_inner_xml()),0,TransitSystem::MaxFare);
     else if(xml_tag=="evolution_tax_limit") world.evolution.incomeTaxLimit=p<int>(xmlReader.read_inner_xml());
     else if(xml_tag=="evolution_tax_referendum") world.evolution.taxReferendum=p<int>(xmlReader.read_inner_xml())!=0;
     else if(xml_tag=="overhead_power_line") world.overheadPowerLines.insert(p<int>(xmlReader.read_inner_xml()));
-    else if(xml_tag=="transit_view") world.transit.view=std::clamp(p<int>(xmlReader.read_inner_xml()),0,3);
+    else if(xml_tag=="transit_view") world.transit.view=std::clamp(p<int>(xmlReader.read_inner_xml()),0,4);
     else if(xml_tag=="transit_assessed") world.transit.assessedMonth=p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_skyMode") world.evolution.skyMode = p<int>(xmlReader.read_inner_xml());
     else if(xml_tag == "evolution_snowCover") world.evolution.snowCover = p<int>(xmlReader.read_inner_xml());

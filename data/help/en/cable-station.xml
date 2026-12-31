@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<Document>
+  <title>Cable car station</title>
+  <img src="images/tiles/cable-station.png"/>
+  <p>A 2×2 passenger terminal costing $12,000 at 8% technology. Connect two stations using cable lines from Elevated. Each terminal requires 8 labor and 15 low-voltage power per day, and can handle up to 500 trips a month. Cable cars carry passengers over slopes and water, not freight or utilities.</p>
+  <p><a href="index">Help index</a></p>
+</Document>

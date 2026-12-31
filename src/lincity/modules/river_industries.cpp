@@ -99,13 +99,15 @@ constexpr IndustrySpec industries[] = {
   {GROUP_CONCERT_HALL, "ConcertHall", "Concert hall", 3, 38000, 22, 0,
     {{{STUFF_LABOR, 26}, {STUFF_GOODS, 10}, {STUFF_WATER, 12}, {STUFF_LOVOLT, 75}}},
     {{{STUFF_WASTE, 3}}}},
+  {GROUP_LAKE_RESORT, "LakeResort", "Lake resort", 3, 25000, 12, 0,
+    {{{STUFF_LABOR,22},{STUFF_FOOD,12},{STUFF_WATER,24},{STUFF_GOODS,4},{STUFF_LOVOLT,45}}},
+    {{{STUFF_WASTE,3}}}},
 };
 
 // Group numbers are persisted. IDs between jewelry and skiing are other modules.
 constexpr const IndustrySpec& specFor(int group) {
-  return industries[group >= GROUP_SKI_RESORT
-    ? GROUP_JEWELRY - GROUP_FISHERY + 1 + group - GROUP_SKI_RESORT
-    : group - GROUP_FISHERY];
+  for(const auto& spec:industries) if(spec.group==group) return spec;
+  throw std::out_of_range("Unknown regional industry");
 }
 static_assert([] {
   for(const auto& spec : industries)
@@ -120,6 +122,7 @@ int venueReceipts(int group, const World& world) {
     case GROUP_SKI_RESORT: return (season == 0 ? 55 : 25) + demand;
     case GROUP_GOLF_COURSE: return (season == 2 ? 38 : 18) + demand;
     case GROUP_CONCERT_HALL: return 30 + demand;
+    case GROUP_LAKE_RESORT: return (season==2?45:22)+demand;
     case GROUP_HOTEL: return 26 + 3*demand;
     case GROUP_CONVENTION_CENTER: return 35 + demand;
     case GROUP_MUSEUM: return 20;
@@ -163,6 +166,12 @@ public:
         message = CityRequirementMessage::create("Place the top corner on a highlighted deposit.");
         return false;
       }
+    }
+    if(group == GROUP_LAKE_RESORT) {
+      for(int i=0;i<size;++i) for(auto p:{point.e(i).n(),point.e(i).s(size),point.s(i).w(),point.s(i).e(size)})
+        if(world.map.is_visible(p) && world.map(p)->is_water()) return true;
+      message=CityRequirementMessage::create("Build the lake resort beside water.");
+      return false;
     }
     if(group != GROUP_FISHERY || touchesNavigableWater(world, point, size)) return true;
     message = CityRequirementMessage::create("Place the fishing station beside a navigable river or coast.");

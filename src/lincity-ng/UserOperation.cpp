@@ -81,6 +81,10 @@ UserOperation::isAllowedHere(World& world, MapPoint point, Message::ptr& message
   case ACTION_BULLDOZE: {
     if(world.map(point)->haunted) { message=CityRequirementMessage::create("The historic castle is protected."); return false; }
     int id=point.y*world.map.len()+point.x;
+    if(world.transit.view==4) {
+      if(world.transit.cables.count(id)) return true;
+      message=NothingHereMessage::create(point);return false;
+    }
     if((world.transit.view==2 && world.transit.tunnels.count(id)) || (world.transit.view==3 && world.transit.viaducts.count(id))) return true;
     if(Construction *cst = world.map(point)->reportingConstruction) {
       return cst->can_bulldoze(message);
@@ -144,6 +148,10 @@ UserOperation::execute(World& world, MapPoint point) {
         constructionGroup = &windmillConstructionGroup;
     }
 
+    if(constructionGroup->group==GROUP_CABLE_TRACK) {
+      world.transit.placeCable(world,point);
+      break;
+    }
     if(constructionGroup->group==GROUP_METRO_TRACK || constructionGroup->group==GROUP_ELEVATED_TRACK) {
       world.transit.place(world,point,constructionGroup->group==GROUP_ELEVATED_TRACK);
     } else world.buildConstruction(*constructionGroup, point);
@@ -151,6 +159,7 @@ UserOperation::execute(World& world, MapPoint point) {
   }
 
   case UserOperation::ACTION_BULLDOZE: {
+    if(world.transit.view==4) {world.transit.removeCable(world,point);break;}
     if(world.transit.view==2 && world.transit.remove(world,point,false)) break;
     if(world.transit.view==3 && world.transit.remove(world,point,true)) break;
     world.bulldozeArea(point);

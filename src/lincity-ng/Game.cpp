@@ -370,6 +370,7 @@ Game::executeUserOperation(MapPoint point) {
         break;
       }
 
+      if(world->transit.view==4) break; // remove only the selected overhead cable layer
       unsigned short grp = world->map(point)->getGroup();
       decltype(warnBullWater) *warnStatus = nullptr;
       switch(grp) {
