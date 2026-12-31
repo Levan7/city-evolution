@@ -2,6 +2,7 @@
 #include "terrain.hpp"
 #include "world.hpp"
 #include "lintypes.hpp"
+#include "resources.hpp"
 #include "modules/residence.hpp"
 #include "modules/church.hpp"
 #include "modules/civic_buildings.hpp"
@@ -254,8 +255,69 @@ bool smoothGround(const Map& m,MapPoint p) {
   const auto* t=m(p);
   return t->is_bare() && (t->getGroup()==GROUP_BARE || t->getGroup()==GROUP_DESERT);
 }
+namespace {
+int approachRadius(const Map& m,MapPoint p) {
+  if(!m.is_visible(p)||!m(p)->is_transport()||m(p)->is_water()) return 0;
+  const auto* c=m(p)->reportingConstruction;
+  const int frame=c->frameIt->frame;
+  // The normal land-transport frames are 0..10. Bridge entrances,
+  // elevated decks and rail crossings have their own non-planar artwork.
+  if(frame>=11 && frame<=16) return 1;
+  if(frame>=17 && frame<=20 && c->constructionGroup->group!=GROUP_TRACK) return 2;
+  return 0;
+}
+}
 bool rampSurface(const Map& m,MapPoint p) {
-  return m.is_visible(p)&&m(p)->is_transport()&&!m(p)->is_water();
+  return m.is_visible(p)&&m(p)->is_transport()&&!m(p)->is_water()&&
+    m(p)->reportingConstruction->frameIt->frame>=0 &&
+    m(p)->reportingConstruction->frameIt->frame<11;
+}
+void gradeBridgeApproaches(Map& m,int x0,int y0,int x1,int y1) {
+  if(!m.reliefEnabled) return;
+  std::queue<MapPoint> graded;
+  for(int y=y0;y<=y1;++y) for(int x=x0;x<=x1;++x) {
+    const MapPoint p(x,y);
+    const int radius=approachRadius(m,p);
+    if(!radius) {
+      // A newly extended route may meet an already graded approach.
+      // Seed its neighbouring road tiles too, to maintain the grade.
+      if(rampSurface(m,p)) graded.push(p);
+      continue;
+    }
+    const auto group=m(p)->getTransportGroup();
+    // Same directions as the authored entrance frames. Never alter water,
+    // buildings or adjacent scenery; only the constructed road platform.
+    bool found=false;
+    for(int d=1;d<=radius&&!found;++d) {
+      for(auto q:{p.e(d),p.w(d),p.n(d),p.s(d)}) {
+        if(!m.is_visible(q)||!m(q)->is_water()||!m(q)->is_transport()||
+           m(q)->getTransportGroup()!=group) continue;
+        if(d==2) {
+          const MapPoint middle((p.x+q.x)/2,(p.y+q.y)/2);
+          if(!m(middle)->is_transport()||m(middle)->getTransportGroup()!=group) continue;
+        }
+        m(p)->relief=m(q)->relief;
+        graded.push(p);found=true;break;
+      }
+    }
+  }
+  // Bridge entrances are fixed platforms. Cut back connected roads only
+  // as far as needed for a continuous grade, instead of leaving a ladder
+  // of vertical steps against an entrance or a newly laid road. Heights only decrease,
+  // so even a loop of interconnected roads terminates.
+  while(!graded.empty()) {
+    const auto p=graded.front();graded.pop();
+    for(auto q:{p.e(),p.w(),p.n(),p.s()}) {
+      if(!rampSurface(m,q) || m(q)->relief<=m(p)->relief+1) continue;
+      m(q)->relief=m(p)->relief+1;
+      graded.push(q);
+    }
+  }
+}
+bool slopedRamp(const Map& m,MapPoint p) {
+  if(!rampSurface(m,p)) return false;
+  const auto levels=surfaceLevels(m,p);
+  return std::any_of(levels.begin(),levels.end(),[&](float level){return level!=m(p)->relief;});
 }
 std::array<float,4> surfaceLevels(const Map& m,MapPoint p) {
   if(!m.is_visible(p)) return {0,0,0,0};
@@ -264,12 +326,12 @@ std::array<float,4> surfaceLevels(const Map& m,MapPoint p) {
   if(rampSurface(m,p)) {
     const MapPoint corners[]={p,p.e(),p.e().s(),p.s()};
     for(int i=0;i<4;++i) {
-      auto c=corners[i];float sum=0;int count=0;bool bridge=false;float bridgeLevel=0;
+      auto c=corners[i];float sum=0,fixedSum=0;int count=0,fixedCount=0;
       for(auto q:{c,c.w(),c.nw(),c.n()}) if(m.is_visible(q)&&m(q)->is_transport()) {
         sum+=m(q)->relief;++count;
-        if(m(q)->is_water()) {bridge=true;bridgeLevel=m(q)->relief;}
+        if(!rampSurface(m,q)) {fixedSum+=m(q)->relief;++fixedCount;}
       }
-      levels[i]=bridge?bridgeLevel:count?sum/count:h;
+      levels[i]=fixedCount?fixedSum/fixedCount:count?sum/count:h;
     }
     return levels;
   }

@@ -22,6 +22,7 @@
 ** ---------------------------------------------------------------------- */
 
 #include "transport.hpp"
+#include "terrain.hpp"
 
 #include <stdio.h>          // for NULL
 #include <list>             // for _List_iterator
@@ -605,6 +606,7 @@ Map::connect_transport(int originx, int originy, int lastx, int lasty) {
           break;
       }
     }
+    Terrain::gradeBridgeApproaches(map,originx,originy,lastx,lasty);
 }
 
 /** @file lincity/transport.cpp */

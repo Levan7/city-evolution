@@ -915,13 +915,17 @@ GameView::event(const Event& event) {
     }
     mouseInGameView = true;
 
-    MapPoint tile = getTile(event.mousepos);
-    if(!inCity(tile)) { tileUnderMouse=tile; setDirty(); break; }
-    if(!roadDragging && leftButtonDown && cursorSize == 1
-      && getUserOperation()->action != UserOperation::ACTION_EVACUATE
+    MapPoint tile = getTile(event.mousepos,routePlacement());
+    if(!inCity(tile)) {
+      // A cliff or an off-map pointer is not a road destination.
+      if(!roadDragging) tileUnderMouse=tile;
+      setDirty(); break;
+    }
+    if(!roadDragging && leftButtonDown && cursorSize == 1 && inCity(startRoad)
+      && (getUserOperation()->action == UserOperation::ACTION_BUILD ||
+          getUserOperation()->action == UserOperation::ACTION_BULLDOZE)
     ) {
       roadDragging = true;
-      startRoad = tile;
       areaBulldoze = (SDL_GetModState() & SDL_KMOD_CTRL);
     }
 
@@ -965,6 +969,9 @@ GameView::event(const Event& event) {
       areaBulldoze = false;
       ctrDrag = false;
       leftButtonDown = true;
+      startRoad = getTile(event.mousepos,routePlacement());
+      tileUnderMouse = startRoad;
+      setDirty();
     }
   } break;
   case Event::MOUSEBUTTONUP: {
@@ -980,8 +987,12 @@ GameView::event(const Event& event) {
       // A link can close its own dialog during mouse-up. That release
       // must not query the unrelated map tile underneath it.
       if(focusSize && !leftButtonDown) break;
+      if(routePlacement() && leftButtonDown && !inCity(startRoad)) {
+        roadDragging=ctrDrag=areaBulldoze=leftButtonDown=false;
+        setDirty(); break;
+      }
       if(roadDragging && event.inside) {
-        MapPoint endRoad = getTile(event.mousepos);
+        MapPoint endRoad = getTile(event.mousepos,routePlacement());
         roadDragging = false;
         areaBulldoze = false;
         leftButtonDown = false;
@@ -1023,28 +1034,10 @@ GameView::event(const Event& event) {
         else if(getUserOperation()->action ==
           UserOperation::ACTION_BUILD
         ) {
-          int* v1 = ctrDrag ? &currentTile.y : &currentTile.x;
-          int* v2 = ctrDrag ? &currentTile.x : &currentTile.y;
-          int* l1 = ctrDrag ? &endRoad.y : &endRoad.x;
-          int* l2 = ctrDrag ? &endRoad.x : &endRoad.y;
-          int* s1 = ctrDrag ? &stepy : &stepx;
-          int* s2 = ctrDrag ? &stepx : &stepy;
-
-          while(*v1 != *l1) {
-            if(getUserOperation()->isAllowedHere(
-              game->getWorld(), currentTile, dummyMsg)
-            ) {
-              game->executeUserOperation(currentTile);
-            }
-            *v1 += *s1;
-          }
-          while(*v2 != *l2) {
-            if(getUserOperation()->isAllowedHere(
-              game->getWorld(), currentTile, dummyMsg)
-            ) {
-              game->executeUserOperation(currentTile);
-            }
-            *v2 += *s2;
+          for(const auto p:TerrainProjection::route(startRoad,endRoad,ctrDrag,
+              [&](MapPoint q){return inCity(q);})) {
+            if(p!=endRoad && getUserOperation()->isAllowedHere(game->getWorld(),p,dummyMsg))
+              game->executeUserOperation(p);
           }
         }
         break;
@@ -1059,7 +1052,7 @@ GameView::event(const Event& event) {
 
     if(event.mousebutton == SDL_BUTTON_LEFT) {
       if(!blockingDialogIsOpen) {
-        const auto point=getTile(event.mousepos);
+        const auto point=getTile(event.mousepos,routePlacement());
         if(inCity(point) && getWorld().map(point)->haunted &&
            getUserOperation()->action==UserOperation::ACTION_QUERY)
           printStatusMessage("Dracula's Castle — a mysterious protected landmark. Watch for nocturnal visitors.");
@@ -1336,13 +1329,23 @@ MapPoint GameView::flatTile(const Vector2& p) const {
     const auto point=p+viewport;
     return TerrainProjection::flat(point.x,point.y,tileWidth,tileHeight);
 }
-MapPoint GameView::getTile(const Vector2& p) {
+bool GameView::routePlacement() const {
+    const auto* op=getUserOperation();
+    if(op->action!=UserOperation::ACTION_BUILD || !op->constructionGroup) return false;
+    switch(op->constructionGroup->group) {
+      case GROUP_TRACK: case GROUP_ROAD: case GROUP_RAIL:
+      case GROUP_METRO_TRACK: case GROUP_ELEVATED_TRACK: case GROUP_CABLE_TRACK:
+      case GROUP_POWER_LINE: return true;
+      default: return false;
+    }
+}
+MapPoint GameView::getTile(const Vector2& p, bool selectFaces) {
     if(!reliefView()) return flatTile(p);
     const auto point=p+viewport;
     const auto level=[&](MapPoint q){return inCity(q)?getWorld().map(q)->relief:-1;};
     if(overviewMode()) return TerrainProjection::pick(point.x,point.y,tileWidth,tileHeight,level);
     return TerrainProjection::pickSurface(point.x,point.y,tileWidth,tileHeight,level,
-      [&](MapPoint q){return Terrain::surfaceLevels(getWorld().map,q);});
+      [&](MapPoint q){return Terrain::surfaceLevels(getWorld().map,q);},selectFaces);
 }
 std::array<Vector2,5> GameView::reliefSurface(MapPoint p) const {
     const auto& map=getWorld().map;
@@ -1666,6 +1669,12 @@ void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo 
             uv[i]=Vector2(std::clamp((graphicsInfo->x+source[i].x)/width,0.f,1.f),
                           std::clamp((graphicsInfo->y+source[i].y)/height,0.f,1.f));
           if(Terrain::rampSurface(getWorld().map,tile)) {
+            const int cover=std::clamp(e.snowCover*85/12000,0,85);
+            const auto base=[&](int c,int white,int illumination) {
+              return ((c*(100-cover)+white*cover)/100)*illumination/255;
+            };
+            painter.drawTerrainFan(nullptr,points.data(),uv,
+              Color(base(96,226,light(85)),base(138,236,light(73)),base(66,240,light(52))));
             painter.drawTerrainFan(texture.get(),points.data(),uv,Color(light(85),light(73),light(52)));
             if(snow && sprite.snowTexture)
               painter.drawTerrainFan(sprite.snowTexture.get(),points.data(),uv,
@@ -1924,7 +1933,7 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
                             {
                                 const auto* road=getWorld().map(upperLeft)->reportingConstruction;
                                 const bool ramp=reliefView()&&Terrain::rampSurface(getWorld().map,upperLeft)&&
-                                  road&&frit==road->frameIt;
+                                  road&&frit==road->frameIt&&Terrain::slopedRamp(getWorld().map,upperLeft);
                                 drawTexture(painter, lowerRightTile, graphicsInfo,255,ramp);
                                 const auto* building = getWorld().map(upperLeft)->reportingConstruction;
                                 if(!hideHigh && building && graphicsInfo->sprite->texture
@@ -2447,7 +2456,7 @@ void GameView::draw(Painter& painter)
     if(mouseInGameView && !blockingDialogIsOpen) {
         MapPoint lastRazed( -1,-1 );
         int tiles = 0;
-        if( roadDragging && ( cursorSize == 1 ) &&
+        if( roadDragging && inCity(startRoad) && inCity(tileUnderMouse) && ( cursorSize == 1 ) &&
         (getUserOperation()->action == UserOperation::ACTION_BUILD || getUserOperation()->action == UserOperation::ACTION_BULLDOZE))
         {
             //use same method to find all Tiles as in GameView::event(const Event& event)
@@ -2470,31 +2479,15 @@ void GameView::draw(Painter& painter)
             }
             else if (getUserOperation()->action == UserOperation::ACTION_BUILD)
             {
-                int* v1 = ctrDrag ? &currentTile.y :&currentTile.x;
-                int* v2 = ctrDrag ? &currentTile.x :&currentTile.y;
-                int* l1 = ctrDrag ? &tileUnderMouse.y :&tileUnderMouse.x;
-                int* l2 = ctrDrag ? &tileUnderMouse.x :&tileUnderMouse.y;
-                int* s1 = ctrDrag ? &stepy: &stepx;
-                int* s2 = ctrDrag ? &stepx: &stepy;
-
-                while( *v1 != *l1)
-                {
-                    markTile( painter, currentTile );
-                    cost += buildCost( currentTile );
-                    tiles++;
-                    *v1 += *s1;
+                for(const auto p:TerrainProjection::route(startRoad,tileUnderMouse,ctrDrag,
+                    [&](MapPoint q){return inCity(q);})) {
+                    markTile(painter,p);
+                    cost+=buildCost(p);
+                    ++tiles;
                 }
-                while( *v2 != *l2 + *s2 )
-                {
-                    markTile( painter, currentTile );
-                    cost += buildCost( currentTile );
-                    tiles++;
-                    *v2 += *s2;
-                }
-
             }
         }
-        else
+        else if(inCity(tileUnderMouse))
         {
             markTile( painter, tileUnderMouse );
             tiles++;

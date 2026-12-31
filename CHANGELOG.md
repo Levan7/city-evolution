@@ -2,6 +2,9 @@
 
 ## City Evolution — Preview 41
 
+- Repair road and rail dragging on elevated terrain: retain the pressed starting tile, pick visible cliff faces for routes, and never preview an invalid map-edge destination. Use the same bounded path for construction and its preview.
+- Restore full bridge and level-crossing sprites instead of clipping their elevated artwork. Grade bridge entrance road platforms to the water level and smooth adjacent road grades; preserve water and other buildings. Flat road tiles use their original rendering.
+
 - New-world terrain selection: Flat, Rolling hills, Mountainous and Alpine highlands, with increasingly dramatic relief and a greener canyon.
 - Keep all original rivers, lakes and coasts level for uninterrupted navigation. Suitable natural-relief maps of 100×100 and larger generate at most one scenic side canyon with a two-tile-wide animated waterfall, elevated source lake and lower plunge pool. The original waterways and hydrology remain intact; the new canyon uses only 20 otherwise vacant land tiles. Existing saves are not reshaped.
 - Preserve mountain silhouettes at full zoom-out, and choose elevated level castle sites. New landscape generation applies to new worlds.

@@ -214,7 +214,8 @@ private:
     void updateBuildingViewIndicator();
     void buttonClicked( Button* button );
     Vector2 getScreenPoint(MapPoint point);
-    MapPoint getTile(const Vector2& point);
+    MapPoint getTile(const Vector2& point, bool selectFaces = false);
+    bool routePlacement() const;
     MapPoint flatTile(const Vector2& point) const;
     std::array<Vector2,5> reliefSurface(MapPoint) const;
     void drawReliefFaces(Painter&, MapPoint);

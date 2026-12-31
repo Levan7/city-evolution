@@ -978,11 +978,14 @@ void Game::captureUi(const std::filesystem::path& directory) {
     for(int y=8;y<32;++y) for(int x=8;x<32;++x)
       region->map({x,y})->relief=std::max(0,std::min(8,x-12));
     region->buildConstruction(organic_farmConstructionGroup,{17,16});
-    for(int x=13;x<25;++x) region->buildConstruction(roadConstructionGroup,{x,20});
     for(int y=17;y<24;++y) for(int x=25;x<28;++x) {
-      region->map({x,y})->relief=8;
+      region->map({x,y})->relief=5;
       region->map({x,y})->setTerrain(GROUP_WATER);
     }
+    for(int x=13;x<32;++x) region->buildConstruction(roadConstructionGroup,{x,20});
+    for(int x=25;x<28;++x)
+      if(!region->map({x,20})->is_water() || !region->map({x,20})->is_transport())
+        throw std::runtime_error("Alpine bridge fixture failed");
     region->buildConstruction(*ConstructionGroup::getConstructionGroup(GROUP_LAKE_RESORT),{22,21});
     for(auto p:{MapPoint(14,22),MapPoint(30,22)}) {
       region->buildConstruction(cableStationGroup,p);
@@ -998,6 +1001,43 @@ void Game::captureUi(const std::filesystem::path& directory) {
     saveUiScreenshot(directory/"alpine-transport.png");
     world->evolution.snowCover=12000;gameview->setMapDirty();gui->draw(*painter);
     saveUiScreenshot(directory/"alpine-transport-winter.png");
+    // Drag from the actual press point on a hillside. Motion across a
+    // non-map point must not overwrite the last valid route endpoint.
+    gameview->show({18,14});
+    userOperation.action=UserOperation::ACTION_BUILD;
+    userOperation.constructionGroup=&roadConstructionGroup;
+    gameview->setCursorSize(1);
+    const MapPoint pressed(13,14),destination(20,14);
+    const auto pointer=[&](Event::Type type,Vector2 pos) {
+      Event event(type);
+      event.inside=true;event.mousebutton=SDL_BUTTON_LEFT;
+      event.mousepos=pos;event.mousemove=Vector2(0,0);
+      gameview->event(event);
+    };
+    const auto centre=[&](MapPoint p) {
+      return gameview->getScreenPoint(p)-Vector2(0,gameview->tileHeight/2);
+    };
+    pointer(Event::MOUSEBUTTONDOWN,centre(pressed));
+    pointer(Event::MOUSEMOTION,centre(destination));
+    if(!gameview->roadDragging || gameview->startRoad!=pressed ||
+       gameview->tileUnderMouse!=destination)
+      throw std::runtime_error("Terrain drag did not preserve press and destination");
+    pointer(Event::MOUSEMOTION,Vector2(-10000,-10000));
+    if(gameview->tileUnderMouse!=destination)
+      throw std::runtime_error("Invalid terrain point redirected road preview");
+    pointer(Event::MOUSEMOTION,centre(destination));
+    gameview->setMapDirty();gui->draw(*painter);
+    saveUiScreenshot(directory/"alpine-road-drag.png");
+    pointer(Event::MOUSEBUTTONUP,centre(destination));
+    for(int x=pressed.x;x<=destination.x;++x)
+      if(world->map({x,pressed.y})->getGroup()!=GROUP_ROAD)
+        throw std::runtime_error("Terrain road drag lost a route tile");
+    if(world->map({1,pressed.y})->is_transport())
+      throw std::runtime_error("Terrain road drag built to the map edge");
+    buttonpanel->selectQueryTool();
+    gameview->show({25,20});gameview->setMapDirty();gui->draw(*painter);
+    saveUiScreenshot(directory/"alpine-bridge-crossing.png");
+    std::cout<<"PASS native hillside road drag and bridge crossing"<<std::endl;
   }
   {
     // Real landscape, not only the barren renderer fixture: reproduce the

@@ -19,6 +19,9 @@ void generate(World&, unsigned seed, Relief relief=Relief::Alpine);
 bool buildableFootprint(const Map&, MapPoint, int size);
 void gradeFoundation(Map&, MapPoint, int size);
 bool rampSurface(const Map&, MapPoint);
+bool slopedRamp(const Map&, MapPoint);
+// Preserve authored bridge approaches and grade their road platforms to water level.
+void gradeBridgeApproaches(Map&, int x0, int y0, int x1, int y1);
 // Smooth open-ground corners; buildings, roads, trees and water retain level platforms.
 bool smoothGround(const Map&, MapPoint);
 std::array<float,4> surfaceLevels(const Map&, MapPoint);

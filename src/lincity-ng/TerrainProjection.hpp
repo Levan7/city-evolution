@@ -3,6 +3,7 @@
 #include "lincity/terrain.hpp"
 #include <cmath>
 #include <algorithm>
+#include <vector>
 
 namespace TerrainProjection {
 inline MapPoint flat(float x,float y,float width,float height) {
@@ -40,11 +41,12 @@ inline bool triangle(Point p,Point a,Point b,Point c) {
   const auto cross=[](Point u,Point v,Point z) {
     return (v.x-u.x)*(z.y-u.y)-(v.y-u.y)*(z.x-u.x);
   };
+  if(std::abs(cross(a,b,c))<.01f) return false;
   const float u=cross(a,b,p),v=cross(b,c,p),w=cross(c,a,p);
   return (u>=-.01f && v>=-.01f && w>=-.01f) || (u<=.01f && v<=.01f && w<=.01f);
 }
 template<class HeightAt,class CornersAt>
-MapPoint pickSurface(float x,float y,float width,float height,HeightAt levelAt,CornersAt cornersAt) {
+MapPoint pickSurface(float x,float y,float width,float height,HeightAt levelAt,CornersAt cornersAt,bool selectFaces=false) {
   const float step=height*Terrain::pixelStep/64.f;
   MapPoint best=flat(x,y,width,height);
   int depth=-1, lastX=-1;
@@ -74,10 +76,30 @@ MapPoint pickSurface(float x,float y,float width,float height,HeightAt levelAt,C
         if(c.y-b.y>.01f && triangle({x,y},a,b,c)) face=true;
         if(d.y-a.y>.01f && triangle({x,y},a,c,d)) face=true;
       }
-      if(top || face) {best=top?p:MapPoint(-1,-1);depth=order;lastX=p.x;}
+      if(top || face) {best=(top||selectFaces)?p:MapPoint(-1,-1);depth=order;lastX=p.x;}
     }
   }
   if(depth<0 && levelAt(best)>=0) return {-1,-1};
   return best;
+}
+// One route for both preview and construction, including both endpoints.
+// No path is generated for an invalid anchor or endpoint.
+template<class Valid>
+std::vector<MapPoint> route(MapPoint start,MapPoint end,bool yFirst,Valid valid) {
+  std::vector<MapPoint> path;
+  if(!valid(start)||!valid(end)) return path;
+  auto p=start;
+  auto advance=[&](int MapPoint::*axis) {
+    while(p.*axis!=end.*axis) {
+      if(!valid(p)) {path.clear();return false;}
+      path.push_back(p);
+      p.*axis+=p.*axis<end.*axis?1:-1;
+    }
+    return true;
+  };
+  if(!advance(yFirst?&MapPoint::y:&MapPoint::x) ||
+     !advance(yFirst?&MapPoint::x:&MapPoint::y)) return {};
+  path.push_back(end);
+  return path;
 }
 }

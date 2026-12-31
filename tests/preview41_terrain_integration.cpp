@@ -233,6 +233,70 @@ int main() try {
     require(farm->evolution.tourismProviders>0 && farm->evolution.visitorDemand>0,"resort did not attract tourists");
     std::cout<<"PASS terrain presets, graded farm, joined road ramps, road water and lakeside resort\n";
   }
+  {
+    // Both bridge axes and all three surface transport types. Approach
+    // artwork must not enter the terrain texture mesh, even on raised banks.
+    for(auto* group:{&trackConstructionGroup,&roadConstructionGroup,&railConstructionGroup}) {
+      for(bool vertical:{false,true}) {
+        auto city=new_barren_city(50);city->map.reliefEnabled=true;
+        city->total_money=10000000;city->tech_level=MAX_TECH_LEVEL;
+        const auto at=[&](int i){return vertical?MapPoint(20,i):MapPoint(i,20);};
+        for(int i=10;i<=30;++i) {
+          auto* t=city->map(at(i));
+          t->relief=std::min(8,std::max(0,std::max(20-i,i-21)));
+          if(i>=20&&i<=21) t->setTerrain(GROUP_WATER);
+        }
+        for(int i=10;i<=30;++i) city->buildConstruction(*group,at(i));
+        for(int i=20;i<=21;++i)
+          require(city->map(at(i))->is_water() && city->map(at(i))->is_transport() &&
+            city->map(at(i))->relief==0,"bridge lost water level or transport");
+        for(int i:{19,22}) {
+          require(city->map(at(i))->getTopType()>=11 && !Terrain::rampSurface(city->map,at(i)),
+            "bridge approach is cropped by terrain mesh");
+          require(city->map(at(i))->relief==0,"bridge approach elevation mismatch");
+        }
+        for(int i=10;i<30;++i) {
+          const auto u=at(i),v=at(i+1);
+          require(std::abs(city->map(u)->relief-city->map(v)->relief)<=1,
+            "stepped bridge approach");
+          const auto a=Terrain::surfaceLevels(city->map,u),b=Terrain::surfaceLevels(city->map,v);
+          require(vertical?(a[3]==b[0]&&a[2]==b[1]):(a[1]==b[0]&&a[2]==b[3]),
+            "bridge or hillside route has a disconnected edge");
+        }
+        auto saved=std::filesystem::temp_directory_path()/"ce-bridge-grade-roundtrip.scn.gz";
+        city->save(saved);auto restored=World::load(saved);std::filesystem::remove(saved);
+        for(int i=10;i<=30;++i)
+          require(restored->map(at(i))->relief==city->map(at(i))->relief &&
+            restored->map(at(i))->getGroup()==city->map(at(i))->getGroup(),
+            "bridge grading lost on save/load");
+      }
+    }
+    // A cliff face is a valid route-drag endpoint, not a foundation site.
+    const MapPoint cliff(15,15);
+    const auto height=[&](MapPoint p){return p==cliff?4:-1;};
+    const auto corners=[&](MapPoint){return std::array<float,4>{4,4,4,4};};
+    const auto vertices=TerrainProjection::surface(cliff,128,64,4,corners(cliff));
+    const float x=(vertices[1].x+vertices[2].x)/2;
+    const float y=(vertices[1].y+vertices[2].y)/2+15;
+    require(TerrainProjection::pickSurface(x,y,128,64,height,corners)==MapPoint(-1,-1),
+      "cliff treated as building top");
+    require(TerrainProjection::pickSurface(x,y,128,64,height,corners,true)==cliff,
+      "route drag jumps away from cliff");
+    require(!TerrainProjection::triangle({30,30},{0,0},{1,1},{2,2}),
+      "degenerate terrain triangle erroneously picks unrelated coordinates");
+    const auto valid=[](MapPoint p){return p.x>0&&p.x<49&&p.y>0&&p.y<49;};
+    require(TerrainProjection::route({8,15},{-1,-1},false,valid).empty(),
+      "invalid route endpoint reaches map edge");
+    for(bool yFirst:{false,true}) {
+      const auto route=TerrainProjection::route({8,15},{15,20},yFirst,valid);
+      require(route.size()==13&&route.front()==MapPoint(8,15)&&route.back()==MapPoint(15,20),
+        "route preview lost pressed endpoint");
+      for(size_t i=1;i<route.size();++i)
+        require(std::abs(route[i].x-route[i-1].x)+std::abs(route[i].y-route[i-1].y)==1,
+          "disconnected preview path");
+    }
+    std::cout<<"PASS continuous bridge approaches, both drag axes, cliff picking and save/load\n";
+  }
   auto w=new_barren_city(100);
   w->map.reliefEnabled=true;
   w->total_money=1000000;
