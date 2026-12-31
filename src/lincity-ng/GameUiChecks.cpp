@@ -1043,6 +1043,15 @@ void Game::captureUi(const std::filesystem::path& directory) {
     // A real renderer regression for market and warehouse coverage. Use the
     // same camera and sky for each pair, including every terrain preset.
     const MapPoint origin(49,49);
+    // These fixtures set the operation directly rather than clicking a tool
+    // button. The query button can remain checked, so tryCheck() alone may
+    // not fire its callback. Reset the same operation state explicitly.
+    const auto queryTool=[&]() {
+      buttonpanel->selectQueryTool();
+      userOperation.action=UserOperation::ACTION_QUERY;
+      userOperation.constructionGroup=nullptr;
+      gameview->setCursorSize(0);
+    };
     for(int preset=0; preset<=3; ++preset) {
       auto region=new_barren_city(100);
       region->tech_level=MAX_TECH_LEVEL;region->total_money=10000000;
@@ -1051,7 +1060,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
       gameview->festive=false;world->evolution.setHolidaySnow(false);
       world->evolution.skyMode=1;world->evolution.weatherMode=1;world->evolution.snowCover=0;
       const auto captureCoverage=[&](const std::string& stem) {
-        buttonpanel->selectQueryTool();
+        queryTool();
         getMpsMap().setTile(nullptr);
         gameview->mouseInGameView=false;
         gameview->setMapDirty();gui->draw(*painter);
@@ -1066,7 +1075,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
           gameview->setDirty();gui->draw(*painter);
           saveUiScreenshot(directory/(stem+(groupId==GROUP_MARKET?"-market.png":"-warehouse.png")));
         }
-        buttonpanel->selectQueryTool();gameview->mouseInGameView=false;
+        queryTool();gameview->mouseInGameView=false;
       };
       gameview->setZoom(.38f);gameview->show(origin);
       captureCoverage("coverage-"+std::to_string(preset));
@@ -1136,7 +1145,7 @@ void Game::captureUi(const std::filesystem::path& directory) {
     gameview->cancelCityPark();
     // Inspect an existing market while the mouse is elsewhere: the green
     // coverage remains anchored to the construction, rather than the pointer.
-    buttonpanel->selectQueryTool();
+    queryTool();
     gameview->mouseInGameView=false;
     gameview->show({27,27});getMpsMap().setTile(nullptr);
     gameview->setMapDirty();gui->draw(*painter);

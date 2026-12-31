@@ -177,6 +177,7 @@ def main():
             # relative to the center at both resolutions. Check that cover
             # visibly accumulates, leaves fine detail, and vanishes on thaw.
             x, y = width // 2, height // 2
+            snow_failures_before = len(failures)
             captures = []
             for stage in ("clear", "half-snow", "snow", "thawed"):
                 with Image.open(output / f"village-{stage}.png") as screen:
@@ -220,9 +221,8 @@ def main():
                 fraction = sum(gain.histogram()[25:]) / (width * height)
                 if not 0.0004 <= fraction <= 0.008:
                     failures.append(f"{dimensions} snowfall visibility {fraction:.3%}")
-            print(f"PASS {dimensions} snow surface checks" if not any(
-                failure.startswith(dimensions) for failure in failures
-            ) else f"FAIL {dimensions} snow surface checks")
+            print(f"PASS {dimensions} snow surface checks" if len(failures) == snow_failures_before
+                  else f"FAIL {dimensions} snow surface checks")
             for name, bounds in regions(width, height).items():
                 path = output / f"{name}.png"
                 with Image.open(path) as screen:
