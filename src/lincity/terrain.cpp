@@ -8,7 +8,6 @@
 #include "lin-city.hpp"
 #include <algorithm>
 #include <cmath>
-#include <deque>
 #include <limits>
 #include <queue>
 #include <functional>
@@ -53,14 +52,67 @@ void gradeBounds(const Map& m,std::vector<int>& height,bool minimum) {
 unsigned mix(unsigned v) {
   v^=v>>16; v*=0x7feb352du; v^=v>>15; v*=0x846ca68bu; return v^(v>>16);
 }
+// A small side valley, not a dam across an existing shipping route. Its
+// two contiguous lips form one front-facing waterfall into a plunge pool.
+// The raised source is deliberately a lake, not a navigable river.
+struct Canyon {
+  MapPoint mouth{-1,-1};
+  bool east=false;
+  MapPoint at(int upstream,int across) const {
+    return east?mouth.w(upstream).s(across):mouth.n(upstream).e(across);
+  }
+};
+constexpr int canyonHeight=2;
+constexpr int canyonLength=9;
+constexpr int canyonWater[10][2]={
+  {1,0}, // mouth is existing water; row zero is unused
+  {0,0},{0,1},{-1,1},{0,1}, // approach and plunge pool
+  {0,1},{-1,1},{-1,2},{0,1},{1,1} // elevated source and wider basin
+};
+Canyon chooseCanyon(const Map& m,const std::vector<int>& zero,unsigned seed) {
+  const int n=m.len();
+  Canyon best;
+  if(n<90) return best; // small maps prioritize construction land
+  const auto id=[n](MapPoint p){return p.y*n+p.x;};
+  std::vector<int> clearance(n*n,maxLevel);
+  for(const auto& t:m) if(t.is_water()) clearance[id(t.point)]=0;
+  distanceSweep(n,clearance,[](int& v,int near){v=std::min(v,near+1);});
+  int bestScore=-1;
+  for(const auto& t:m) {
+    const auto p=t.point;
+    // Inland river only: do not use the ocean, map border or an occupied
+    // bridge. Keep the entire site well away from the starter settlement.
+    if(!t.is_water()||!t.is_river()||t.reportingConstruction||
+      zero[id(p)]<6||p.y>=n-std::max(10,n/6)) continue;
+    for(bool east:{true,false}) {
+      const Canyon candidate{p,east};
+      bool room=true;
+      for(int u=1;u<=canyonLength+1&&room;++u)
+        for(int v=-2;v<=3;++v) {
+          const auto q=candidate.at(u,v);
+          if(!m.is_visible(q)||!m(q)->is_bare()||zero[id(q)]<3) {
+            room=false;break;
+          }
+        }
+      if(!room) continue;
+      const auto basin=candidate.at(8,1);
+      // Choose a spacious mountain-side location with room for rocky
+      // ridges rather than a narrow strip between two main channels.
+      const int score=clearance[id(basin)]*120+zero[id(basin)]*24+
+        int(mix(seed^unsigned(id(p))*2u^unsigned(east))%200u);
+      if(score>bestScore) {bestScore=score;best=candidate;}
+    }
+  }
+  return best;
+}
+
 }
 void generate(World& world, unsigned seed) {
   Map& m=world.map;
   const int n=m.len();
   m.reliefEnabled=true;
   const auto id=[n](MapPoint p){return p.y*n+p.x;};
-  std::vector<int> zero(n*n,maxLevel), riverDistance(n*n,-1);
-  std::deque<MapPoint> pending;
+  std::vector<int> zero(n*n,maxLevel);
   // Keep ocean exits and broad starting settlements at the original datum.
   for(const auto& t:m) if(m.is_border(t.point)) zero[id(t.point)]=0;
   if(!m.constructions.empty()) {
@@ -74,25 +126,29 @@ void generate(World& world, unsigned seed) {
       for(int x=std::max(1,x0-6);x<=std::min(n-2,x1+6);++x) zero[id({x,y})]=0;
   }
   distanceSweep(n,zero,[](int& v,int near){v=std::min(v,near+1);});
-  for(const auto& t:m) if(t.is_water() && zero[id(t.point)]<=2) {
-    riverDistance[id(t.point)]=0; pending.push_back(t.point);
-  }
-  // Follow the existing river network inland. The coast stays level;
-  // stepped headwaters are real elevated water tiles, not decorative streams.
-  while(!pending.empty()) {
-    const auto p=pending.front(); pending.pop_front();
-    for(auto q:{p.e(),p.w(),p.n(),p.s()}) if(m.is_inside(q) && m(q)->is_water() &&
-      riverDistance[id(q)]<0) {
-      riverDistance[id(q)]=riverDistance[id(p)]+1; pending.push_back(q);
-    }
-  }
+  // Every existing river, lake and coast remains at the same datum.
+  // Create at most one scenic tributary on otherwise unused inland land,
+  // so no existing water route can acquire a waterfall or be severed.
+  const Canyon canyon=chooseCanyon(m,zero,seed);
+  const bool hasCanyon=m.is_visible(canyon.mouth);
   std::vector<int> ceiling=zero;
-  for(const auto& t:m) if(t.is_water()) {
-    const int i=id(t.point);
-    ceiling[i]=std::min(zero[i],std::clamp(2*(riverDistance[i]/24),0,12));
+  for(const auto& t:m) if(t.is_water()) ceiling[id(t.point)]=0;
+  if(hasCanyon) {
+    for(int u=1;u<=canyonLength;++u)
+      for(int v=canyonWater[u][0];v<=canyonWater[u][1];++v) {
+        const auto q=canyon.at(u,v);
+        auto& t=*m(q);
+        t.setTerrain(GROUP_WATER);
+        t.flags &= ~(FLAG_IS_RIVER | FLAG_IS_LAKE);
+        // Boats can approach the foot from the existing river; the
+        // elevated source lake isn't a shipping/fishing route.
+        t.flags |= u<5?FLAG_IS_RIVER:FLAG_IS_LAKE;
+        t.ground.water_alt=t.ground.altitude;
+        ceiling[id(q)]=u<5?0:canyonHeight;
+      }
   }
-  // Respect both banks and every fixed footprint, even where streams nearly
-  // touch. Two-level waterfall lips are the only exception to land grading.
+  // Respect both banks and fixed footprints. The two contiguous
+  // waterfall lips are the only generated changes in water elevation.
   gradeBounds(m,ceiling,false);
   std::vector<int> floor(n*n,0);
   for(const auto& t:m) if(t.is_water()) floor[id(t.point)]=ceiling[id(t.point)];
@@ -124,6 +180,20 @@ void generate(World& world, unsigned seed) {
         if(d<=3 && along<=1) rock[id(q)]=1;
       }
     }
+  }
+  if(hasCanyon) {
+    // Raise two irregular shoulders alongside the recessed channel.
+    // Leave a broad approach at the mouth and round off the source basin.
+    for(int u=-1;u<=canyonLength+7;++u)
+      for(int v=-8;v<=9;++v) {
+        const auto q=canyon.at(u,v);
+        if(!m.is_visible(q)||!m(q)->is_bare()) continue;
+        const int side=std::min(std::abs(v+1),std::abs(v-2));
+        const int shoulder=std::max(0,8-2*std::abs(side-3)-
+          std::max(0,3-u)*2-std::max(0,u-canyonLength-1)*2);
+        cascadeHill[id(q)]=std::max(cascadeHill[id(q)],shoulder);
+        if(u>=3&&u<=canyonLength+1&&side<=4&&shoulder>=4) rock[id(q)]=1;
+      }
   }
   struct Peak {MapPoint p;int height;float radius;};
   std::vector<Peak> peaks;

@@ -976,16 +976,17 @@ void Game::captureUi(const std::filesystem::path& directory) {
     seedWorldGeneration(settings.terrain_seed);
     auto landscape=new_city(&settings,200);
     MapPoint falls(-1,-1);
-    int peak=0;
+    int peak=0,waterfallEdges=0;
     for(const auto& tile:landscape->map) {
       peak=std::max(peak,tile.relief);
-      for(auto q:{tile.point.e(),tile.point.s()})
-        if(Terrain::waterfall(landscape->map,tile.point,q) &&
-          (!landscape->map.is_visible(falls) || tile.relief>landscape->map(falls)->relief))
-          falls=tile.point;
+      for(auto q:{tile.point.e(),tile.point.s(),tile.point.w(),tile.point.n()})
+        if(Terrain::waterfall(landscape->map,tile.point,q)) {
+          ++waterfallEdges;
+          if(q==tile.point.e()||q==tile.point.s()) falls=tile.point;
+        }
     }
-    if(peak<20 || !landscape->map.is_visible(falls))
-      throw std::runtime_error("Large natural world missing mountains or visible waterfall");
+    if(peak<20 || waterfallEdges!=2 || !landscape->map.is_visible(falls))
+      throw std::runtime_error("Large natural world needs mountains and exactly one wide waterfall");
     const auto castle=landscape->map.castle;
     if(!landscape->map.is_visible(castle))
       throw std::runtime_error("Large natural world missing highland castle");
@@ -994,6 +995,10 @@ void Game::captureUi(const std::filesystem::path& directory) {
     world->evolution.skyMode=1;world->evolution.weatherMode=1;world->evolution.snowCover=0;
     gameview->setZoom(.25f);gameview->show(castle.e(1).s(1));gameview->setMapDirty();gui->draw(*painter);
     saveUiScreenshot(directory / "mountain-landscape.png");
+    // Capture the whole canyon (upper lake, plunge pool and ridges) as
+    // well as the close-up animation, at both tested resolutions.
+    gameview->setZoom(.32f);gameview->show(falls);gameview->setMapDirty();gui->draw(*painter);
+    saveUiScreenshot(directory / "scenic-canyon.png");
     gameview->setZoom(1.f);gameview->show(falls);
     world->evolution.visualTime=1300;gameview->setMapDirty();gui->draw(*painter);
     saveUiScreenshot(directory / "waterfall-early.png");

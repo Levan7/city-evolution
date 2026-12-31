@@ -7,6 +7,7 @@
 #include "lincity-ng/CityOverview.hpp"
 #include "lincity/modules/river_industries.hpp"
 #include <vector>
+#include <queue>
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
@@ -15,6 +16,83 @@
 
 static void require(bool value,const char* message) {
   if(!value) throw std::runtime_error(message);
+}
+// The scenic falls are allowed only on one short, two-tile-wide side
+// channel. All original water must stay level and every old shipping route
+// must still work using the game's actual marine pathfinder.
+static void checkCanyon(World& w, const World& flat, bool expect) {
+  std::vector<MapPoint> lips;
+  int added=0,source=0,lower=0;
+  for(const auto& t:w.map) {
+    const auto p=t.point;
+    const auto& old=*flat.map(p);
+    if(old.is_water()) {
+      require(t.is_water() && t.relief==0 && t.is_river()==old.is_river(),
+        "original navigable water moved or elevated");
+    } else if(t.is_water()) {
+      ++added;
+      if(t.relief>0) {
+        ++source;
+        require(!t.is_river() && t.relief==2,"elevated source available to boats");
+      } else {
+        ++lower;
+        require(t.is_river(),"plunge pool disconnected from navigable water");
+      }
+      require(t.ground.water_alt==t.ground.altitude,"scenic water hydrology invalid");
+    }
+    require(t.ground.altitude==old.ground.altitude &&
+      ((!old.is_water()&&t.is_water()) || t.ground.water_alt==old.ground.water_alt),
+      "relief changed existing hydrology");
+    for(auto q:{p.e(),p.s(),p.n(),p.w()}) if(Terrain::waterfall(w.map,p,q)) {
+      require(!old.is_water() && !flat.map(q)->is_water() &&
+        t.relief-w.map(q)->relief==2 && (q==p.e()||q==p.s()),
+        "waterfall on original waterway or not front facing");
+      lips.push_back(p);
+    }
+  }
+  if(expect) require(lips.size()==2 && added==20 && source==12 && lower==8,
+    "expected one complete canyon waterfall");
+  require((lips.empty() && added==0) ||
+    (lips.size()==2 && added==20 && source==12 && lower==8 &&
+      std::abs(lips[0].x-lips[1].x)+std::abs(lips[0].y-lips[1].y)==1),
+    "multiple or incomplete canyon waterfalls");
+  for(auto lip:lips) {
+    // Player water edits use this same connection routine. A high source
+    // lake must not become a navigable extension of its lower river.
+    w.map.connect_rivers(lip.x,lip.y);
+    require(!w.map(lip)->is_river(),"river connection propagated uphill through falls");
+  }
+  // Sample a far-reaching route in each connected navigable component.
+  // The flat map is the pre-relief water graph; the real relief pathfinder
+  // must reach the same far endpoint without crossing any height change.
+  const int n=w.map.len();
+  std::vector<unsigned char> seen(n*n,0);
+  auto id=[n](MapPoint p){return p.y*n+p.x;};
+  int checked=0;
+  for(const auto& t:flat.map) {
+    const auto p=t.point;
+    if(!openBoatWater(flat,p)||seen[id(p)]) continue;
+    std::queue<MapPoint> pending;
+    pending.push(p);seen[id(p)]=1;
+    MapPoint end=p;
+    while(!pending.empty()) {
+      end=pending.front();pending.pop();
+      for(auto q:{end.e(),end.s(),end.n(),end.w()})
+        if(openBoatWater(flat,q)&&!seen[id(q)]) {
+          seen[id(q)]=1;pending.push(q);
+        }
+    }
+    if(end==p) continue;
+    auto route=waterRoute(w,p,end,n*n,true);
+    require(!route.empty() && route.back()==end,"original boat route blocked by relief");
+    for(auto q:route) require(w.map(q)->relief==0,"boat route crosses waterfall");
+    ++checked;
+    // If this component reaches a wide sea exit, it must still do so.
+    const auto oldCoast=coastalWaterRoute(flat,p);
+    if(!oldCoast.empty()) require(!coastalWaterRoute(w,p).empty(),"port lost ocean route");
+  }
+  std::cout<<"Canyon: "<<lips.size()<<" adjacent lips, "<<added<<" new water tiles, "
+    <<checked<<" original marine components checked\n";
 }
 int main() try {
   initializeModules();
@@ -43,7 +121,8 @@ int main() try {
     }
     require(raised>0 && peak>=(size>=100?12:4),"natural world lacks substantial mountains");
     require(plains>size*size/12,"not enough buildable plains");
-    if(size>=100) require(falls>0,"natural river lacks waterfalls");
+    require(falls<=2,"too many waterfalls");
+    if(size>=150) require(falls==2,"scenic waterfall missing");
     if(size>=150) require(rockyBanks>0,"waterfall has no sculpted rocky banks");
     std::cout<<"Terrain "<<size<<": peak "<<peak<<", waterfall edges "<<falls<<", plains "<<plains<<"\n";
     for(const auto* c:w->map.constructions)
@@ -54,10 +133,8 @@ int main() try {
     require(!flat->map.reliefEnabled,"classic map is not default");
     for(const auto& t:flat->map) {
       require(t.relief==0,"classic land raised");
-      require(t.is_water()==w->map(t.point)->is_water(),"relief changed river topology");
-      require(t.ground.altitude==w->map(t.point)->ground.altitude &&
-        t.ground.water_alt==w->map(t.point)->ground.water_alt,"relief changed underlying hydrology");
     }
+    checkCanyon(*w,*flat,size>=150);
     for(const auto& t:w->map) if(Terrain::smoothGround(w->map,t.point)) {
       const auto levels=Terrain::surfaceLevels(w->map,t.point);
       for(float h:levels) require(std::abs(h-t.relief)<=1.01f,"corner exceeds safe slope");
@@ -92,10 +169,24 @@ int main() try {
         if(Terrain::waterfall(map->map,t.point,q)) {++waterfalls; tallFalls+=t.relief-map->map(q)->relief==2;}
       }
     }
-    require(maxHeight>=20 && waterfalls>0 && frontFalls>0 && tallFalls>0,"video seed lacks mountains or visible falls");
+    require(maxHeight>=20 && waterfalls==2 && frontFalls==2 && tallFalls==2,"video seed lacks mountains or one scenic falls");
     require(map->map.is_visible(map->map.castle) && map->map(map->map.castle)->relief>=maxHeight-5,
       "video seed castle not on a mountain");
+    settings.natural_relief=false;settings.supernatural=false;
+    seedWorldGeneration(settings.terrain_seed);
+    auto flat=new_city(&settings,200);
+    checkCanyon(*map,*flat,true);
     std::cout<<"Video seed: peak "<<maxHeight<<", waterfall edges "<<waterfalls<<", tall falls "<<tallFalls<<", castle "<<map->map(map->map.castle)->relief<<"\n";
+  }
+  for(int size:{100,150,200,400}) {
+    for(unsigned seed:{123u,98765u}) {
+      city_settings settings;settings.with_village=false;settings.natural_relief=true;
+      settings.terrain_seed=seed;
+      seedWorldGeneration(seed);auto w=new_city(&settings,size);
+      settings.natural_relief=false;
+      seedWorldGeneration(seed);auto flat=new_city(&settings,size);
+      checkCanyon(*w,*flat,size>=150);
+    }
   }
   auto w=new_barren_city(100);
   w->map.reliefEnabled=true;
