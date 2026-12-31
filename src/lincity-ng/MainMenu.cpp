@@ -916,7 +916,7 @@ MainMenu::newGameStartButtonClicked(Button *) {
     getConfig()->startWithoutTrees.config = settings.without_trees;
     getConfig()->save();
     startuplog::mark("generating selected landscape");
-    std::srand(newWorldSeed);
+    seedWorldGeneration(newWorldSeed);
     if(bName == "RandomLandscape") {
       using Generator = std::unique_ptr<World>(*)(city_settings*, int);
       static constexpr Generator generators[] = {new_city, new_temperate_city, new_desert_city, new_swamp_city, new_estuary_city};

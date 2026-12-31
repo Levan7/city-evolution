@@ -36,6 +36,8 @@ private:
 public:
   using result_type = base_engine::result_type;
 
+  // Reset the same engine used by lake and river generation.
+  void seed(result_type value) { base_urbg.seed(value); }
   result_type operator()();
   static constexpr result_type min() { return base_engine::min(); }
   static constexpr result_type max() { return base_engine::max(); }

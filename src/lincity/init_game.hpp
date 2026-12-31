@@ -39,6 +39,9 @@ struct _CitySettings {
   unsigned terrain_seed = 0;
 };
 
+// Seed both random streams before generating a user-selected world.
+void seedWorldGeneration(unsigned seed);
+
 // Completely clear, flat buildable land; no placed constructions or trees.
 std::unique_ptr<World> new_barren_city(int mapSize);
 

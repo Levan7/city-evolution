@@ -19,7 +19,7 @@ int main() try {
     settings.with_village=true;
     settings.natural_relief=true;
     settings.terrain_seed=275930;
-    std::srand(91382);
+    seedWorldGeneration(91382);
     auto w=new_temperate_city(&settings,size);
     require(w->map.reliefEnabled,"natural relief disabled");
     int raised=0;
@@ -34,12 +34,14 @@ int main() try {
     for(const auto* c:w->map.constructions)
       require(Terrain::levelFootprint(w->map,c->point,c->constructionGroup->size),"starter footprint split");
     settings.natural_relief=false;
-    std::srand(91382);
+    seedWorldGeneration(91382);
     auto flat=new_temperate_city(&settings,size);
     require(!flat->map.reliefEnabled,"classic map is not default");
     for(const auto& t:flat->map) {
       require(t.relief==0,"classic land raised");
       require(t.is_water()==w->map(t.point)->is_water(),"relief changed river topology");
+      require(t.ground.altitude==w->map(t.point)->ground.altitude &&
+        t.ground.water_alt==w->map(t.point)->ground.water_alt,"relief changed underlying hydrology");
     }
   }
   auto w=new_barren_city(100);
