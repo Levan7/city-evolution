@@ -56,6 +56,35 @@ void CityEvolution::updateWorkforce(World& world) {
   engCoverage = engNeed ? std::min(1000, engineers * 1000 / engNeed) : 1000;
 }
 
+// A modest external immigration stream, separate from internal relocation.
+void CityEvolution::attractResidents(World& world) {
+  if(world.total_time<=0 || world.total_time%NUMOF_DAYS_IN_MONTH || approval<60) return;
+  int vacancies=0, population=0, jobSites=0, readyHomes=0;
+  for(const auto* c:world.map.constructions) {
+    if(c->isDead() || (c->flags&(FLAG_EVACUATE|FLAG_IS_TRANSPORT)) ||
+       world.civic.burningAt(c->point.y*world.map.len()+c->point.x)) continue;
+    if(const auto* home=dynamic_cast<const Residence*>(c)) {
+      population+=home->local_population;
+      const int open=std::max(0,home->max_population-home->local_population);
+      if(open && c->commodityCount[STUFF_FOOD]>=std::max(1,home->local_population) &&
+         c->commodityCount[STUFF_WATER]>=std::max(1,home->local_population) &&
+         world.map(c->point)->pollution<100) {vacancies+=open;++readyHomes;}
+    } else if(c->localTradeRule(STUFF_LABOR).take && !c->localTradeRule(STUFF_LABOR).give &&
+              dailyNeed(*c,STUFF_LABOR)>c->commodityCount[STUFF_LABOR]) ++jobSites;
+  }
+  const int homeless=std::max(0,world.people_pool);
+  const int unemployment=world.stats.population.unemployed_m.stat/NUMOF_DAYS_IN_MONTH;
+  if(!readyHomes || !jobSites || vacancies<=homeless || (population && unemployment>population/10)) return;
+  // Lower taxes and higher approval attract more people, but no overnight boom.
+  const int appeal=std::max(0,approval-60+std::max(0,15-world.money_rates.income_tax));
+  const int monthly=std::min({vacancies-homeless, std::max(0,60-homeless),
+      1+population/100, 1+jobSites*2, 1+appeal/4});
+  if(monthly>0) {
+    world.people_pool+=monthly; // existing residence move-in rules place households
+    headline("Migration: "+std::to_string(monthly)+" prospective residents arrived for housing and jobs.");
+  }
+}
+
 void CityEvolution::updateCity(World& world) {
   if(world.total_time % NUMOF_DAYS_IN_MONTH) return;
   season=seasonAt(world.total_time);
@@ -106,6 +135,7 @@ void CityEvolution::updateCity(World& world) {
   target -= world.civic.policeAvailable(world) && world.civic.missingFunds>0 ? 4 : 0;
   target -= world.civic.crime/40;
   approval = std::clamp((approval*2 + target)/3, 5, 95);
+  if(lastEdition!=world.total_time/NUMOF_DAYS_IN_MONTH) attractResidents(world);
   updatePlan(world);
   runMayor(world);
   publish(world);
@@ -375,7 +405,7 @@ std::vector<Advice> CityEvolution::advise(World& w) const {
         if(GROUP_IS_RESIDENCE(g)) { homesShort.push_back(c->point); householdMissing+=missing; }
         else { goodsShort.push_back(c->point); goodsMissing+=missing; }
       }
-      if(laborNeed > 0 && c->commodityCount[STUFF_LABOR] < laborNeed) laborShort.push_back(c->point);
+      if(c->localTradeRule(STUFF_LABOR).take && laborNeed > 0 && c->commodityCount[STUFF_LABOR] < laborNeed) laborShort.push_back(c->point);
     }
     if(GROUP_IS_RESIDENCE(g)) {
       const auto& home = static_cast<const Residence&>(*c);

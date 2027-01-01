@@ -66,9 +66,11 @@ static void marketFreight() {
   market->commodityCount[STUFF_LABOR] = 500;
   distributeWarehouseFreight(*w);
   need(warehouse->commodityCount[STUFF_FOOD] == 10000,"warehouse shipped across a disconnected network");
+  need(w->freightDiagnostics.connected==0 && w->freightDiagnostics.byRoute[STUFF_FOOD]==0,"disconnected freight telemetry incorrect");
   for(int x=5;x<=10;++x)w->buildConstruction(trackConstructionGroup,{x,7});
   for(int day=0;day<12;++day) {
     distributeWarehouseFreight(*w);
+    need(w->freightDiagnostics.connected==1 && w->freightDiagnostics.routeUsed[STUFF_FOOD]<=w->freightDiagnostics.routeCapacity[STUFF_FOOD],"freight capacity telemetry incorrect");
     market->update();
   }
   need(warehouse->commodityCount[STUFF_FOOD] < 10000
@@ -78,6 +80,25 @@ static void marketFreight() {
     + home->commodityCount[STUFF_FOOD] == 10000,"market trade did not conserve stock");
 }
 
+static void dailyLabor() {
+  auto w=new_barren_city(60);
+  w->total_money=500000;
+  w->tech_level=MAX_TECH_LEVEL;
+  w->buildConstruction(marketConstructionGroup,{8,5});
+  w->buildConstruction(busStopGroup,{12,5});
+  auto* market=static_cast<Market*>(w->map({8,5})->reportingConstruction);
+  auto* stop=static_cast<TransitFacility*>(w->map({12,5})->reportingConstruction);
+  market->commodityCount[STUFF_LABOR]=market->labor+100;
+  stop->commodityCount[STUFF_LABOR]=0;
+  need(CityEvolution::dailyNeed(*stop,STUFF_LABOR)==2,"station daily labor requirement missing");
+  const int initial=market->commodityCount[STUFF_LABOR];
+  // Markets already have local partnerships, including a nearby bus stop.
+  const auto saved=stop->commodityCount[STUFF_LABOR];
+  distributeMarketLabor(*w);
+  need(stop->commodityCount[STUFF_LABOR]==saved+2,"market did not prioritize bus staffing");
+  need(market->commodityCount[STUFF_LABOR]+stop->commodityCount[STUFF_LABOR]==initial,"local labor not conserved");
+  need(CityEvolution::laborReadiness(*w)==1000,"daily labor readiness incorrectly counts storage");
+}
 static void oreFreight() {
   auto w = new_barren_city(70);
   w->total_money = 500000;
@@ -336,7 +357,7 @@ static void gridTradeAndHistory() {
       "save lost a port order, trade history, or the airport fare");
 }
 
-int main(){try{initializeModules();gridTradeAndHistory();overheadPower();preview23CityPolicy();negativeTreasury();congestedBusStops();marketFreight();oreFreight();preview22Buildings();int shortTrip=passengers(20,false),longTrip=passengers(100,false);need(shortTrip>longTrip&&longTrip>0,"long trips have no efficiency penalty");need(passengers(20,false,8)<shortTrip,"higher fares did not reduce demand");need(passengers(20,true)==0,"pedestrians walk through an uncrossed river");int near=electricity(13,false),far=electricity(113,false);need(near>far&&far>0,"distance losses missing");need(electricity(13,true)==0,"power crossed cut road");
+int main(){try{initializeModules();gridTradeAndHistory();overheadPower();preview23CityPolicy();negativeTreasury();congestedBusStops();marketFreight();dailyLabor();oreFreight();preview22Buildings();int shortTrip=passengers(20,false),longTrip=passengers(100,false);need(shortTrip>longTrip&&longTrip>0,"long trips have no efficiency penalty");need(passengers(20,false,8)<shortTrip,"higher fares did not reduce demand");need(passengers(20,true)==0,"pedestrians walk through an uncrossed river");int near=electricity(13,false),far=electricity(113,false);need(near>far&&far>0,"distance losses missing");need(electricity(13,true)==0,"power crossed cut road");
  auto w=new_barren_city(60);w->total_money=10000000;w->tech_level=MAX_TECH_LEVEL;w->buildConstruction(busStopGroup,{10,9});w->buildConstruction(busStopGroup,{35,11});for(int x=10;x<=35;++x)w->buildConstruction(trackConstructionGroup,{x,10});w->transit.update(*w,false);need(w->transit.connected[0]==2&&w->transit.disconnected[0]==0&&w->transit.unstaffed[0]==2,"track link, opposite sides or staffing reported disconnected");need(w->transit.passengers[0]==0,"unstaffed route carries passengers");w->bulldozeArea({22,10});w->transit.update(*w,false);need(w->transit.connected[0]==0&&w->transit.disconnected[0]==2,"route remains connected across break");
  for(int value:{5,15,25}){w->civic.budget[0]=value;int days=0;for(int day=0;day<100;++day)days+=w->civic.funded(0,day,9);need(days==value,"granular funding not respected");}
  std::cout<<"PASS referenda, fare demand, park pollution, port restrictions and pricing, save/load, negative treasury placement, stop capacity, warehouse-to-market-to-home freight, opposite-side dirt-track stops, staffing vs connectivity, broken streets, distance power losses, energy conservation and 5/15/25 percent funding\n";

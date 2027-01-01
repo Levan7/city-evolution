@@ -354,6 +354,33 @@ void GameView::drawRailActors(Painter& painter,MapPoint tile) {
   }
 }
 
+namespace {
+struct TransitPose { MapPoint from,to; float fraction; bool back; };
+TransitPose routePose(const TransitRoute& route, int visualTime, size_t ri) {
+  const int segments=int(route.path.size())-1;
+  const float travel=route.mode==TransitSystem::CABLE?950.f:route.mode==TransitSystem::BUS?650.f:420.f;
+  const float dwell=route.mode==TransitSystem::BUS?1200.f/travel:0.f;
+  const float clock=std::fmod(visualTime/travel+ri*4.f,2.f*(segments+dwell));
+  const bool back=clock>=segments+dwell;
+  const float progress=back?segments-std::clamp(clock-segments-2*dwell,0.f,float(segments)):
+    std::clamp(clock-dwell,0.f,float(segments));
+  const int i=std::min(segments-1,int(progress));
+  return {route.path[i],route.path[i+1],progress-i,back};
+}
+}
+
+void GameView::indexGroundTransit() {
+  groundTransitRoutes.clear();
+  const auto& w=getWorld();
+  for(size_t i=0;i<w.transit.routes.size();++i) {
+    const auto& route=w.transit.routes[i];
+    if(route.mode!=TransitSystem::BUS || route.path.size()<2) continue;
+    const auto pose=routePose(route,w.evolution.visualTime,i);
+    const auto tile=pose.fraction<.5f?pose.from:pose.to;
+    if(w.map.is_visible(tile)) groundTransitRoutes[tile.y*w.map.len()+tile.x].push_back(i);
+  }
+}
+
 void GameView::drawTransit(Painter& painter,int modeFilter,MapPoint tile) {
   auto& w=getWorld();auto& transit=w.transit;
   auto center=[this](MapPoint p){return getScreenPoint(p)-Vector2(0,tileHeight/2);};
@@ -410,17 +437,19 @@ void GameView::drawTransit(Painter& painter,int modeFilter,MapPoint tile) {
     }
   }
   const char* directions[]={"SE","SW","NW","NE"};
-  for(size_t ri=0;ri<transit.routes.size();++ri){const auto& route=transit.routes[ri];bool raised=route.mode>=2;
+  const auto ground=groundTransitRoutes.find(tile.y*length+tile.x);
+  if(modeFilter==0 && ground==groundTransitRoutes.end()) return;
+  const size_t count=modeFilter==0?ground->second.size():transit.routes.size();
+  for(size_t index=0;index<count;++index) {
+    const size_t ri=modeFilter==0?ground->second[index]:index;
+    const auto& route=transit.routes[ri];bool raised=route.mode>=2;
     if(route.mode==TransitSystem::RAIL) continue;
     if((modeFilter==0 && raised)||(modeFilter==1 && !raised)||(route.mode==2 && transit.view!=2&&transit.view!=1))continue;
-    int segments=int(route.path.size())-1;if(segments<1)continue;
-    const float travel=route.mode==TransitSystem::CABLE?950.f:route.mode==0?650.f:420.f;
-    const float dwell=route.mode==0?1200.f/travel:0.f;
-    const float clock=std::fmod(w.evolution.visualTime/travel+ri*4.f,2.f*(segments+dwell));
-    const bool back=clock>=segments+dwell;
-    const float progress=back?segments-std::clamp(clock-segments-2*dwell,0.f,float(segments)):
-      std::clamp(clock-dwell,0.f,float(segments));
-    int i=std::min(segments-1,int(progress));float f=progress-i;auto from=route.path[i],to=route.path[i+1];
+    if(route.path.size()<2) continue;
+    const auto pose=routePose(route,w.evolution.visualTime,ri);
+    const bool back=pose.back;
+    const float f=pose.fraction;
+    const auto from=pose.from,to=pose.to;
     if(modeFilter==0 && tile!=(f<.5f?from:to))continue;
     auto pos=center(from)*(1-f)+center(to)*f;if(route.mode==3)pos-=Vector2(0,42*zoom);
     if(route.mode==TransitSystem::CABLE) {
@@ -486,7 +515,7 @@ void GameView::drawCityLife(Painter& painter) {
 void GameView::drawNightLayers(Painter& painter,const std::string& key,const Rect2D& rect,bool occupied,bool powered) {
   const auto& e = getWorld().evolution;
   const float amount = e.darkness() / 1000.f;
-  if(!occupied || amount <= 0 || key.empty()) return;
+  if(!occupied || amount <= 0 || key.empty() || key.rfind("ChildOnSwing:",0)==0) return;
 
   // Fixture positions are in pixels relative to the venue sprite.
   const auto venueLamp = [&](Vector2 fixture, Color color) {
@@ -807,6 +836,11 @@ void GameView::drawWaterfallPatch(Painter& painter,WaterfallVisual::Surface kind
                                   const std::array<Vector2,4>& q) {
   const auto* texture=waterfallTexture(kind);
   if(!texture) return;
+  if(kind!=WaterfallVisual::RockFace) {
+    float minX=q[0].x,maxX=q[0].x,minY=q[0].y,maxY=q[0].y;
+    for(const auto& p:q) { minX=std::min(minX,p.x); maxX=std::max(maxX,p.x); minY=std::min(minY,p.y); maxY=std::max(maxY,p.y); }
+    visibleFalls |= maxX>=0 && maxY>=0 && minX<=getWidth() && minY<=getHeight();
+  }
   const Vector2 points[]={q[0],q[1],q[2],q[3],(q[0]+q[1]+q[2]+q[3])*.25f};
   const Vector2 uv[]={{0,0},{1,0},{1,1},{0,1},{.5f,.5f}};
   const int dark=getWorld().evolution.darkness();
@@ -823,6 +857,7 @@ void GameView::drawWaterSurface(Painter& painter, MapPoint tile) {
   const auto pos = getScreenPoint(tile);
   if(pos.x < -tileWidth/2 || pos.x > getWidth()+tileWidth/2 ||
      pos.y < 0 || pos.y > getHeight()+tileHeight) return;
+  visibleWater=true;
   const MapPoint neighbours[] = {tile.n(),tile.e(),tile.s(),tile.w()};
   int mask=0;
   for(int i=0;i<4;++i)

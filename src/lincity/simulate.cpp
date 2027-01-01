@@ -72,6 +72,7 @@ World::do_time_step(void) {
     updateRegionalEconomy(*this);
     distributeRoadPower(*this);
     distributeWarehouseFreight(*this);
+    distributeMarketLabor(*this);
     distributeMarketGoods(*this);
     distributeMetroSupplies(*this);
     transit.deliver(*this);

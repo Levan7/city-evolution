@@ -162,11 +162,18 @@
               <cell row="12" col="1" colspan="2" valign="center">
                 <Paragraph name="TaxMandate" color="#9fb4c2" font-size="15"/>
               </cell>
-              <cell row="13" col="1" colspan="2" halign="center" valign="center">
+              <cell row="13" col="1" halign="center" valign="center">
                 <Button name="TaxReferendum" width="320" height="34">
                   <image src="images/readable/plate-320-normal.png"/>
                   <image-hover src="images/readable/plate-320-hover.png"/>
                   <text-caption color="#ffffff" font-size="16" halign="center">Propose tax limit</text-caption>
+                </Button>
+              </cell>
+              <cell row="13" col="2" halign="center" valign="center">
+                <Button name="ResourcesReport" width="320" height="34">
+                  <image src="images/readable/plate-320-normal.png"/>
+                  <image-hover src="images/readable/plate-320-hover.png"/>
+                  <text-caption color="#ffffff" font-size="16" halign="center">Resources / workforce</text-caption>
                 </Button>
               </cell>
             </TableLayout>

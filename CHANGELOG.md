@@ -2,6 +2,14 @@
 
 ## City Evolution — Preview 41
 
+### Hotfix 2
+
+- Limit map redraws to visible animated terrain and street activity, reuse relief corner and canyon-bank calculations during animation-only redraws, and index bus routes by tile. Keep the existing overview and water/rail visuals.
+- Report labor readiness at actual consumers rather than the fullness of route storage; prioritize daily local labor deliveries through markets, including stations. Modest immigration responds to supplied housing, vacancies, jobs, approval and taxes.
+- Add a clickable Goods and freight inspector in Transport report, and Resources / workforce in City Hall. Show actual last-day warehouse transfers, used-route utilization, disconnected facilities, supply deficits, station supplies and all commodity stocks.
+- Keep school playground animation in daytime; use its empty-yard frame at night. Clarify Steelworks / Heavy industry unlocks. Q or Escape returns to the query tool, cancelling unfinished area selection.
+- Add freight measurement and labor regression checks, and open the new reports during GUI testing.
+
 ### Hotfix 1
 
 - Restore market, warehouse and other service coverage previews on natural relief. Inspect a building to display its coverage at the correct map position; transit and substation range overlays also follow the terrain.

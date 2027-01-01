@@ -113,9 +113,9 @@ LCPBar::refresh() {
       cap = stats.history.inventory[STUFF_FOOD].at(0).capacity;
       break;
     case Bar::LABOR:
-      val = stats.history.inventory[STUFF_LABOR].at(0).amount;
-      diff = val - stats.history.inventory[STUFF_LABOR].at(1).amount;
-      cap = stats.history.inventory[STUFF_LABOR].at(0).capacity;
+      val = CityEvolution::laborReadiness(game->getWorld());
+      diff = 0;
+      cap = 1000;
       break;
     case Bar::GOODS:
       val = CityEvolution::goodsReadiness(game->getWorld());
@@ -209,13 +209,13 @@ LCPBar::refresh() {
       valStr << num_to_ansi(val);
       break;
 
+    case Bar::LABOR:
     case Bar::GOODS:
       if(val < 0) valStr << "N/A";
       else valStr << val / 10.0f << "%";
       break;
 
     case Bar::FOOD:
-    case Bar::LABOR:
     case Bar::COAL:
     case Bar::ORE:
     case Bar::STEEL:

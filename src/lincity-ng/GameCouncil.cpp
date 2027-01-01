@@ -131,6 +131,7 @@ void Game::showTransport() {
   getButton(*w,"FareUp4")->clicked.connect([changeAirFare](Button*) {changeAirFare(1);});
   getButton(*w,"TransitView")->clicked.connect([this,refresh](Button*) {world->transit.view=(world->transit.view+1)%5;refresh();});
   getButton(*w,"TransitRefresh")->clicked.connect([refresh](Button*) {refresh();});
+  getButton(*w,"TransitFreight")->clicked.connect([this](Button*) {showFreight();});
   getButton(*w,"TransitClose")->clicked.connect([this,w](Button*) {windowmanager->removeWindow(w);});
   windowmanager->addWindow(std::move(panel));refresh();
 }
@@ -339,6 +340,7 @@ void Game::showCityHall(bool mayor, const char* page) {
   });
   getButton(*w,"RenameCity")->clicked.connect([this](Button*) {startNaming(-2);});
   getButton(*w,"CityPaper")->clicked.connect([this](Button*) {cityPaper();});
+  getButton(*w,"ResourcesReport")->clicked.connect([this](Button*) {showResources();});
   getButton(*w,"SeasonTempo")->clicked.connect([this,refresh](Button*) {
     auto& climate=world->evolution;
     if(climate.holidaySnow) return;
@@ -695,6 +697,162 @@ void Game::showCityAdvisors() {
   getButton(*roster,"AdvisorPlan")->clicked.connect([openPlan](Button*) {openPlan();});
   getButton(*roster,"AdvisorClose")->clicked.connect([this,roster](Button*) {windowmanager->removeWindow(roster);});
   windowmanager->addWindow(std::move(panel));
+}
+
+namespace {
+std::string percentReady(int value) {
+  return value<0?"No demand":std::to_string(value/10)+"."+std::to_string(value%10)+"%";
+}
+std::string locationName(const Construction& building) {
+  return building.constructionGroup->name+" ("+std::to_string(building.point.x)+", "+std::to_string(building.point.y)+")";
+}
+}
+
+void Game::showResources() {
+  DialogBuilder report;
+  report.titleText("Resources and workforce").buttonSet(DialogBuilder::ButtonSet::OK);
+  int people=0,capacity=0;
+  struct Stock { long long total=0,transport=0,stores=0,net=0,need=0,missing=0; int deficient=0; };
+  std::array<Stock,STUFF_COUNT> stocks{};
+  for(const auto* c:world->map.constructions) {
+    if(c->isDead()) continue;
+    const int group=c->constructionGroup->group;
+    if(const auto* home=dynamic_cast<const Residence*>(c)) {
+      people+=home->local_population;
+      capacity+=home->max_population;
+    }
+    const bool route=c->flags&FLAG_IS_TRANSPORT;
+    const bool store=group==GROUP_MARKET || isWarehouseGroup(group) || group==GROUP_PORT;
+    const bool usable=!(c->flags&FLAG_EVACUATE) && !world->civic.burningAt(c->point.y*world->map.len()+c->point.x);
+    for(Commodity item=STUFF_INIT;item<STUFF_COUNT;++item) {
+      auto& s=stocks[item];
+      const int amount=c->commodityCount[item];
+      s.total+=amount;
+      if(route) s.transport+=amount;
+      else if(store) s.stores+=amount;
+      s.net+=c->commodityProdPrev[item];
+      if(!usable || !c->localTradeRule(item).take) continue;
+      const int need=CityEvolution::dailyNeed(*c,item);
+      if(need<=0) continue;
+      s.need+=need;
+      s.missing+=need-std::clamp(amount,0,need);
+      s.deficient+=amount<need;
+    }
+  }
+  report.messageAddTextBold("People and daily supply");
+  report.messageAddText(std::to_string(people)+" housed / "+std::to_string(capacity)+" housing places; "+
+    std::to_string(world->people_pool)+" people seeking homes. Last month average jobless residents: "+
+    std::to_string(world->stats.population.unemployed_m.stat/NUMOF_DAYS_IN_MONTH)+".");
+  report.messageAddText("Labor ready: "+percentReady(CityEvolution::laborReadiness(*world))+
+    " | Goods ready: "+percentReady(CityEvolution::goodsReadiness(*world))+
+    ". Labor is a daily resource, not a count of people.");
+  report.messageAddAction("Inspect goods and freight deliveries",[this]{showFreight();});
+  report.messageAddTextBold("All commodity stocks");
+  report.messageAddText("Transport = roads/rails. Stores = markets, warehouses and ports. Net is the recorded last-month production/consumption balance, not imports minus exports. Need is the next operating day or batch at actual consumers.");
+  for(Commodity item=STUFF_INIT;item<STUFF_COUNT;++item) {
+    const auto& s=stocks[item];
+    report.messageAddTextBold(std::string(commodityName(item))+" — "+std::to_string(s.total));
+    report.messageAddText("Transport "+std::to_string(s.transport)+" | Stores "+std::to_string(s.stores)+
+      " | Other buildings "+std::to_string(s.total-s.transport-s.stores)+
+      " | Last month net "+std::to_string(s.net));
+    if(s.need) report.messageAddText("Next batch: "+std::to_string(s.need-s.missing)+"/"+
+      std::to_string(s.need)+" ready; "+std::to_string(s.deficient)+" buildings short.");
+  }
+  report.build();
+}
+
+void Game::showFreight() {
+  DialogBuilder report;
+  report.titleText("Goods and freight inspector").buttonSet(DialogBuilder::ButtonSet::OK);
+  report.messageAddText("Goods ready: "+percentReady(CityEvolution::goodsReadiness(*world))+
+    " | Labor ready: "+percentReady(CityEvolution::laborReadiness(*world)));
+  report.messageAddAction("Open all resource stocks",[this]{showResources();});
+  const auto& f=world->freightDiagnostics;
+  report.messageAddTextBold("Warehouse route utilization");
+  if(f.day<0) report.messageAddText("No recorded deliveries yet. Run the simulation for one day.");
+  else {
+    report.messageAddText("Last measured day "+std::to_string(f.day)+": "+std::to_string(f.connected)+"/"+
+      std::to_string(f.warehouses)+" available freight facilities connected. Utilization covers the latest warehouse pass on used route tiles only; local carts are separate.");
+    for(auto item:freightCommodities) {
+      if(!f.byRoute[item] && !f.byCart[item]) continue;
+      report.messageAddText(std::string(commodityName(item))+": "+std::to_string(f.byRoute[item])+
+        " routed, "+std::to_string(f.byCart[item])+" by local cart; "+
+        (f.routeCapacity[item]?std::to_string(f.routeUsed[item]*100/f.routeCapacity[item])+"% used route capacity":"no routed capacity")+
+        ", "+std::to_string(f.saturatedTiles[item])+" saturated tiles.");
+    }
+  }
+  auto focus=[this](MapPoint p) {
+    if(auto* transport=dynamic_cast<Window*>(gui->findComponent("TransportWindow")))
+      windowmanager->removeWindow(transport);
+    closeHallForMap();
+    getGameView().focusLocation(p);
+  };
+  report.messageAddTextBold("Consumer shortages — select a building");
+  int links=0;
+  const auto advice=world->evolution.advise(*world);
+  for(const auto& a:advice) {
+    if(a.title!="Homes short of goods" && a.title!="Businesses and services short of goods" &&
+       a.title!="Buildings short of labor" && a.title!="Goods production blocked") continue;
+    report.messageAddText(a.title+": "+a.text);
+    int shown=0;
+    for(auto p:a.locations) {
+      if(!world->map.is_visible(p)) continue;
+      const auto* building=world->map(p)->reportingConstruction;
+      if(!building || building->isDead()) continue;
+      if(shown>=12) continue;
+      ++shown; ++links;
+      report.messageAddAction("Inspect "+locationName(*building),[focus,p]{focus(p);});
+    }
+    if(a.locations.size()>static_cast<size_t>(shown)) report.messageAddText("Showing the first "+std::to_string(shown)+" locations; see Advisors for all affected sites.");
+  }
+  if(!links) report.messageAddText("No essential goods or labor shortage reported.");
+  report.messageAddTextBold("Stations — next operating day");
+  int stationWarnings=0, facilities=0;
+  for(const auto* building:world->map.constructions) {
+    if(building->isDead()) continue;
+    if(const auto* stop=dynamic_cast<const TransitFacility*>(building)) {
+      const bool bus=stop->mode()==TransitSystem::BUS;
+      if(stop->hasOperatingSupplies()) continue;
+      ++stationWarnings;
+      if(stationWarnings<=16) {
+        const auto p=stop->point;
+        report.messageAddAction(locationName(*stop)+": labor "+std::to_string(stop->commodityCount[STUFF_LABOR])+
+          "/"+std::to_string(bus?2:8)+(bus?"":"; electricity "+std::to_string(stop->commodityCount[STUFF_LOVOLT])+"/15"),
+          [focus,p]{focus(p);});
+      }
+    }
+  }
+  if(!stationWarnings) report.messageAddText("No station currently below its next-day supply requirement.");
+  else report.messageAddText(std::to_string(stationWarnings)+" station(s) below daily supply. Power, workers, route continuity and fares all affect service.");
+  report.messageAddTextBold("Markets, freight stores and ports");
+  for(const auto* building:world->map.constructions) {
+    if(building->isDead()) continue;
+    const int group=building->constructionGroup->group;
+    if(group!=GROUP_MARKET && group!=GROUP_PORT && !isWarehouseGroup(group)) continue;
+    if(++facilities>30) continue;
+    const auto p=building->point;
+    std::string detail=" | Goods "+std::to_string(building->commodityCount[STUFF_GOODS])+
+      " / "+std::to_string(building->localTradeRule(STUFF_GOODS).maxload);
+    if(group==GROUP_MARKET) detail+=" | Labor "+std::to_string(building->commodityCount[STUFF_LABOR])+
+      "/"+std::to_string(static_cast<const Market*>(building)->labor);
+    if(isWarehouseGroup(group) && f.day>=0) {
+      const auto& warehouse=static_cast<const CityBusiness&>(*building);
+      detail+=warehouse.freightSurveyed ? (warehouse.freightHasBuyer?" | Buyers found":" | No buyer found") : " | No route surveyed";
+    }
+    if(group==GROUP_PORT) {
+      int imports=0,exports=0;
+      for(auto item:freightCommodities) {
+        const auto& order=static_cast<const Port*>(building)->commodityRuleCount[item];
+        imports+=order.take && world->tradeRule[item].take;
+        exports+=order.give && world->tradeRule[item].give;
+      }
+      detail+=" | "+std::to_string(imports)+" import / "+std::to_string(exports)+" export orders enabled";
+    }
+    report.messageAddAction(locationName(*building)+detail,[focus,p]{focus(p);});
+  }
+  if(!facilities) report.messageAddText("Build a market, warehouse or port to distribute resources.");
+  else if(facilities>30) report.messageAddText("Showing 30 of "+std::to_string(facilities)+" facilities.");
+  report.build();
 }
 
 void Game::showAllAdvice() {

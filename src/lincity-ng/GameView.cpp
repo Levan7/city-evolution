@@ -837,6 +837,13 @@ void GameView::cancelCityPark() {
   }
 }
 
+void GameView::cancelAreaSelection() {
+  if(districtMode) printStatusMessage("Area selection cancelled.");
+  districtMode=false; districtDrag=false; districtFeedback.clear();
+  roadDragging=false; areaBulldoze=false; leftButtonDown=false;
+  setDirty();
+}
+
 void GameView::beginDistrictZone(int type) {
   districtMode = true; districtDrag = false; districtType = type;
   districtFeedback.clear();
@@ -1367,10 +1374,35 @@ MapPoint GameView::getTile(const Vector2& p, bool selectFaces) {
     return TerrainProjection::pickSurface(point.x,point.y,tileWidth,tileHeight,level,
       [&](MapPoint q){return Terrain::surfaceLevels(getWorld().map,q);},selectFaces);
 }
+bool GameView::tileOnScreen(MapPoint p, float margin) {
+    const auto pos=getScreenPoint(p);
+    return pos.x>=-tileWidth-margin && pos.x<=getWidth()+tileWidth+margin &&
+      pos.y>=-margin && pos.y<=getHeight()+tileHeight+margin;
+}
+std::array<float,4> GameView::cachedSurfaceLevels(MapPoint p) const {
+    const auto& map=getWorld().map;
+    if(!rasterizingTerrain || !map.is_visible(p)) return Terrain::surfaceLevels(map,p);
+    auto& entry=terrainCache[static_cast<size_t>(p.y)*map.len()+p.x];
+    if(entry.levelsEpoch!=terrainEpoch) {
+      entry.levels=Terrain::surfaceLevels(map,p);
+      entry.levelsEpoch=terrainEpoch;
+    }
+    return entry.levels;
+}
+bool GameView::cachedCascadeBank(MapPoint p) const {
+    const auto& map=getWorld().map;
+    if(!rasterizingTerrain || !map.is_visible(p)) return Terrain::cascadeBank(map,p);
+    auto& entry=terrainCache[static_cast<size_t>(p.y)*map.len()+p.x];
+    if(entry.bankEpoch!=terrainEpoch) {
+      entry.bank=Terrain::cascadeBank(map,p);
+      entry.bankEpoch=terrainEpoch;
+    }
+    return entry.bank;
+}
 std::array<Vector2,5> GameView::reliefSurface(MapPoint p) const {
     const auto& map=getWorld().map;
     const auto vertices=TerrainProjection::surface(p,tileWidth,tileHeight,
-      map.is_visible(p)?float(map(p)->relief):0.f,Terrain::surfaceLevels(map,p));
+      map.is_visible(p)?float(map(p)->relief):0.f,cachedSurfaceLevels(p));
     std::array<Vector2,5> points;
     for(int i=0;i<5;++i) points[i]=Vector2(vertices[i].x,vertices[i].y)-viewport;
     return points;
@@ -1394,7 +1426,7 @@ void GameView::drawReliefFaces(Painter& painter,MapPoint p) {
       int r=east?85:126,g=east?79:111,bl=east?70:91;
       if(world.map(p)->relief>=12) {r=east?97:145;g=r-4;bl=r-7;}
       if(world.map(p)->is_transport()) {r=east?80:100;g=r;bl=r+5;}
-      const bool rocky=falls || (zoom>=.35f && Terrain::cascadeBank(world.map,p));
+      const bool rocky=falls || (zoom>=.35f && cachedCascadeBank(p));
       if(rocky) {
         r=east?82:119;g=east?83:116;bl=east?79:108;
       }
@@ -1703,7 +1735,7 @@ void GameView::drawTexture(Painter& painter, const MapPoint &tile, GraphicsInfo 
           }
           const int level=getWorld().map(tile)->relief;
           const bool desert=getWorld().map(tile)->getGroup()==GROUP_DESERT;
-          const int rock=Terrain::cascadeBank(getWorld().map,tile)?32:
+          const int rock=cachedCascadeBank(tile)?32:
             std::clamp((level-15)*12,0,100);
           const auto blend=[&](int grass,int stone){return (grass*(100-rock)+stone*rock)/100;};
           const int baseR=blend(desert?169:96,139),baseG=blend(desert?151:138,132),
@@ -1850,6 +1882,11 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
     // Draw the terrain and foreground together in the building's paint pass.
     if(tile.n(size-1) == upperLeft)
     {
+        const auto* buildingOnTile=getWorld().map(upperLeft)->reportingConstruction;
+        if(buildingOnTile && tileOnScreen(upperLeft, size*tileWidth+100*zoom)) {
+          if(buildingOnTile->flags & FLAG_IS_TRANSPORT) visibleStreets=true;
+          else visibleBuildings=true;
+        }
         if(cstgrp->group == GROUP_AIRPORT || cstgrp->group == GROUP_RACING_CIRCUIT ||
            cstgrp->group == GROUP_LARGE_WAREHOUSE || cstgrp->group == GROUP_WINDMILL ||
            cstgrp->group == GROUP_AMUSEMENT_PARK || cstgrp->group >= GROUP_FISHERY) {
@@ -1908,7 +1945,13 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
                         size_t s2 = frit->resourceGroup->graphicsInfoVector.size();
                         if((frit->frame >= 0) && s2)
                         {
-                            graphicsInfo = &frit->resourceGroup->graphicsInfoVector[frit->frame % s2];
+                            // A school has two main frames and a separate swing layer.
+                            // After dark use the empty-yard sprite with its matching lights;
+                            // the children return in daylight without changing the simulation.
+                            const bool schoolNight=cstgrp->group==GROUP_SCHOOL && getWorld().evolution.darkness()>50;
+                            if(schoolNight && frit->resourceGroup==ResourceGroup::resMap.at("ChildOnSwing")) continue;
+                            const bool schoolBase=schoolNight && buildingOnTile && frit==buildingOnTile->frameIt;
+                            graphicsInfo = &frit->resourceGroup->graphicsInfoVector[schoolBase?0:frit->frame % s2];
                             const auto* home=dynamic_cast<const Residence*>(getWorld().map(upperLeft)->reportingConstruction);
                             if(home && home->housingForm && frit==home->frameIt) {
                                 auto* style=ResourceGroup::resMap[home->housingAppearance().resourceID];
@@ -1953,7 +1996,10 @@ void GameView::drawTile(Painter& painter, const MapPoint &tile)
                             {
                                 const auto* road=getWorld().map(upperLeft)->reportingConstruction;
                                 const bool ramp=reliefView()&&Terrain::rampSurface(getWorld().map,upperLeft)&&
-                                  road&&frit==road->frameIt&&Terrain::slopedRamp(getWorld().map,upperLeft);
+                                  road&&frit==road->frameIt&&[&] {
+                                    const auto levels=cachedSurfaceLevels(upperLeft);
+                                    return std::any_of(levels.begin(),levels.end(),[&](float h){return h!=getWorld().map(upperLeft)->relief;});
+                                  }();
                                 drawTexture(painter, lowerRightTile, graphicsInfo,255,ramp);
                                 const auto* building = getWorld().map(upperLeft)->reportingConstruction;
                                 if(!hideHigh && building && graphicsInfo->sprite->texture
@@ -2248,18 +2294,20 @@ void GameView::draw(Painter& painter)
       updateRailActors();
       const int waterFrame=WaterVisual::frame(getWorld().evolution.visualTime);
       const int waterfallFrame=WaterfallVisual::frame(getWorld().evolution.visualTime);
-      if(reliefView() && zoom>=.45f && waterfallFrame!=lastWaterfallFrame) {
-        refreshMap=true;lastWaterfallFrame=waterfallFrame;
-      }
-      if(zoom>=WaterVisual::minimumZoom && waterFrame!=lastWaterFrame) {
-        refreshMap=true; lastWaterFrame=waterFrame;
-      }
+      if(visibleFalls && waterfallFrame!=lastWaterfallFrame) refreshMap=true;
+      if(visibleWater && waterFrame!=lastWaterFrame) refreshMap=true;
+      lastWaterfallFrame=waterfallFrame;
+      lastWaterFrame=waterFrame;
     }
-    int frame=getWorld().evolution.visualTime/80;
-    if(!overview && !getWorld().transit.routes.empty()&&frame!=lastTransitFrame){refreshMap=true;lastTransitFrame=frame;}
+    // The ground actors are depth-sorted with buildings. Keep that ordering,
+    // but do not invalidate an empty mountain view for city-wide routes.
+    const int frame=getWorld().evolution.visualTime/(reliefView()?80:33);
+    if(!overview && visibleStreets && frame!=lastTransitFrame) refreshMap=true;
+    lastTransitFrame=frame;
     const auto& sky = getWorld().evolution;
     const int winterFrame = sky.snowCover >= 3000 && sky.pedestrians ? sky.visualTime/100 : -1;
-    if(!overview && winterFrame != lastWinterFrame) { refreshMap = true; lastWinterFrame = winterFrame; }
+    if(!overview && visibleStreets && winterFrame != lastWinterFrame) refreshMap=true;
+    lastWinterFrame=winterFrame;
     const int lightLevel = sky.darkness()/25 + sky.currentWeather()*100 + sky.snowCover/150*1000 + sky.displaySeason()*100000;
     if(!overview && lightLevel != lastLightLevel) { refreshMap = true; lastLightLevel = lightLevel; }
     if(overview) {
@@ -2316,6 +2364,7 @@ void GameView::draw(Painter& painter)
       }
     };
     if(!mapTexture || refreshMap) {
+      visibleWater=visibleFalls=visibleStreets=visibleBuildings=false;
       if(!mapTexture
         || mapTexture->getWidth() != (int)getWidth()
         || mapTexture->getHeight() != (int)getHeight()
@@ -2328,8 +2377,16 @@ void GameView::draw(Painter& painter)
       painter.clear();
 
       if(mapOverlay != overlayOnly) {
-        if(!overview || !drawOverview(painter))
+        if(!overview || !drawOverview(painter)) {
+          if(reliefView() && !overview) {
+            const size_t cells=static_cast<size_t>(getWorld().map.len())*getWorld().map.len();
+            if(terrainCache.size()!=cells) terrainCache.assign(cells,CachedRelief{});
+            rasterizingTerrain=true;
+          }
+          indexGroundTransit();
           visibleTiles([&](MapPoint p){ drawTile(painter,p); });
+          rasterizingTerrain=false;
+        }
       }
       if(analysisLayer || mapOverlay != overlayNone)
         visibleTiles([&](MapPoint p){ drawOverlay(painter,p); });

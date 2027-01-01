@@ -42,6 +42,7 @@
 #include "civic_services.hpp"
 #include "flu.hpp"
 #include "transit.hpp"
+#include "freight.hpp"
 #include "MapPoint.hpp"     // for MapPoint
 #include "all_buildings.hpp"  // for COAL_TAX_RATE, DOLE_RATE, GOODS_TAX_RATE
 #include "commodities.hpp"  // for Commodity, CommodityRule (ptr only)
@@ -240,6 +241,7 @@ public:
   CivicServices civic;
   CityEvolution evolution;
   TransitSystem transit;
+  FreightDiagnostics freightDiagnostics;
 
   std::string given_scene;
 

@@ -4,6 +4,7 @@
 #include "modules/residence.hpp"
 #include "modules/market.hpp"
 #include "modules/port.hpp"
+#include "modules/public_transport.hpp"
 #include "modules/river_industries.hpp"
 #include "modules/city_business.hpp"
 #include "modules/all_modules.hpp"
@@ -29,6 +30,10 @@ int CityEvolution::dailyNeed(const Construction& c, int item) {
   // shipment with 100 workers irrespective of the storage/export limit.
   if(c.constructionGroup->group==GROUP_PORT) return item==STUFF_LABOR?PORT_LABOR:0;
   if(auto market=dynamic_cast<const Market*>(&c)) return item==STUFF_LABOR?market->labor:0;
+  if(auto station=dynamic_cast<const TransitFacility*>(&c)) {
+    const bool bus=station->mode()==TransitSystem::BUS;
+    return item==STUFF_LABOR?(bus?2:8):item==STUFF_LOVOLT?(bus?0:15):0;
+  }
   if(auto home = dynamic_cast<const Residence*>(&c)) {
     if(item == STUFF_GOODS) return home->local_population/4; // first purchase, second is optional
     if(item == STUFF_WATER || item == STUFF_FOOD) return home->local_population;
@@ -39,18 +44,22 @@ int CityEvolution::dailyNeed(const Construction& c, int item) {
   return c.commodityMaxCons[item]/NUMOF_DAYS_IN_MONTH;
 }
 
-int CityEvolution::goodsReadiness(const World& world) {
+namespace {
+int inputReadiness(const World& world, Commodity item) {
   long long required = 0, ready = 0;
   for(const auto* c : world.map.constructions) {
     if(c->isDead() || world.civic.burningAt(c->point.y * world.map.len() + c->point.x))
       continue;
-    const int need = dailyNeed(*c, STUFF_GOODS);
-    if(need <= 0 || !c->localTradeRule(STUFF_GOODS).take) continue;
+    const int need = CityEvolution::dailyNeed(*c, item);
+    if(need <= 0 || !c->localTradeRule(item).take) continue;
     required += need;
-    ready += std::clamp(c->commodityCount[STUFF_GOODS], 0, need);
+    ready += std::clamp(c->commodityCount[item], 0, need);
   }
   return required ? static_cast<int>(ready * 1000 / required) : -1;
 }
+}
+int CityEvolution::goodsReadiness(const World& world) { return inputReadiness(world,STUFF_GOODS); }
+int CityEvolution::laborReadiness(const World& world) { return inputReadiness(world,STUFF_LABOR); }
 
 std::string CityEvolution::supplyBlock(const Construction& c) {
   if(auto plant = dynamic_cast<const RiverIndustry*>(&c)) {

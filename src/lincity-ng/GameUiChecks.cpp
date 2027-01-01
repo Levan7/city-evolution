@@ -422,8 +422,18 @@ void Game::captureUi(const std::filesystem::path& directory) {
   if(world->evolution.airportFare!=20) throw std::runtime_error("Flight fare ceiling");
   gui->draw(*painter);
   saveUiScreenshot(directory / "airport-fare.png");
+  clickDialogButton("TransitFreight");
+  if(!windowmanager->findComponent("dialog-action-0")) throw std::runtime_error("Freight inspector missing stock report link");
+  gui->draw(*painter);
+  saveUiScreenshot(directory/"freight-inspector.png");
+  clickDialogButton("ok-button");
   clickDialogButton("TransitClose");
   showCityHall(false,"CouncilPage");
+  clickDialogButton("ResourcesReport");
+  if(!windowmanager->findComponent("dialog-action-0")) throw std::runtime_error("Resources report missing freight link");
+  gui->draw(*painter);
+  saveUiScreenshot(directory/"resource-stocks.png");
+  clickDialogButton("ok-button");
   gui->draw(*painter);
   saveUiScreenshot(directory / "council.png");
   // Long advice must scroll; the button row must stay outside the viewport.

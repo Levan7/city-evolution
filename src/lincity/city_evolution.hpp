@@ -246,6 +246,8 @@ struct CityEvolution {
   // Thousandths of one essential goods purchase/operating batch held by
   // actual consumers. Stock sitting in transport or export stores is not supply.
   static int goodsReadiness(const World& world);
+  static int laborReadiness(const World& world);
+  void attractResidents(World& world);
   static bool develops(int group);
   static std::string supplyBlock(const Construction& c);
   int valueAt(MapPoint p) const;

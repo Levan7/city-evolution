@@ -36,6 +36,9 @@ void perimeter(MapPoint p, int size, Visit visit) {
 }
 
 void distributeWarehouseFreight(World& world) {
+  auto& report=world.freightDiagnostics;
+  report=FreightDiagnostics{};
+  report.day=world.total_time;
   if(!world.stats.groupCount[GROUP_WAREHOUSE] && !world.stats.groupCount[GROUP_LARGE_WAREHOUSE] &&
      !world.stats.groupCount[GROUP_DELIVERY_HUB]) return;
   const int side = world.map.len();
@@ -49,6 +52,7 @@ void distributeWarehouseFreight(World& world) {
     if(!isWarehouseGroup(building->constructionGroup->group) || !available(world,*building))
       continue;
     auto* warehouse = static_cast<CityBusiness*>(building);
+    ++report.warehouses;
     warehouse->freightSurveyed = false;
     warehouse->freightHasBuyer = false;
 
@@ -71,6 +75,7 @@ void distributeWarehouseFreight(World& world) {
       [&](MapPoint p){ enqueue(p,-1,1,nullptr); });
     if(pending.empty()) continue;
     warehouse->freightSurveyed = true;
+    ++report.connected;
     while(!pending.empty()) {
       const int id = pending.front(); pending.pop();
       const auto& link = network.at(id);
@@ -133,6 +138,7 @@ void distributeWarehouseFreight(World& world) {
       }
       if(amount<=0) return;
       for(int id=route; id>=0; id=network.at(id).previous) used[id][i] += amount;
+      (route<0?report.byCart:report.byRoute)[stuff]+=amount;
       from.commodityCount[stuff] -= amount;
       to.commodityCount[stuff] += amount;
       if(to.constructionGroup->group != GROUP_MARKET && !isWarehouseGroup(to.constructionGroup->group)) {
@@ -249,6 +255,73 @@ void distributeWarehouseFreight(World& world) {
           : group==GROUP_MARKET ? demand.maxload/4 : demand.maxload/2;
         transfer(*warehouse,*buyer,route,i,target-buyer->commodityCount[stuff]);
       }
+    }
+  }
+  // Utilization is measured for the tiles actually used by the warehouse
+  // pass, not all road/rail traffic or theoretical citywide capacity.
+  for(const auto& [id, amounts]:used) {
+    const auto* tile=at({id%side,id/side});
+    if(!tile) continue;
+    for(size_t i=0;i<std::size(cargo);++i) {
+      if(amounts[i]<=0) continue;
+      const auto stuff=cargo[i];
+      const int capacity=tile->localTradeRule(stuff).maxload/TRANSPORT_RATE;
+      report.routeUsed[stuff]+=amounts[i];
+      report.routeCapacity[stuff]+=capacity;
+      if(capacity>0 && amounts[i]>=capacity) ++report.saturatedTiles[stuff];
+    }
+  }
+}
+
+// Staff a market first, then supply actual next-day labor requirements of
+// linked workplaces. Use the existing neighbors/partners and per-source
+// transport limits; no labor is created or delivered across a disconnected map.
+void distributeMarketLabor(World& world) {
+  constexpr auto item=STUFF_LABOR;
+  std::map<Construction*,int> picked;
+  for(auto* building:world.map.constructions) {
+    if(building->constructionGroup->group!=GROUP_MARKET || !available(world,*building)) continue;
+    auto& market=static_cast<Market&>(*building);
+    const auto rule=market.localTradeRule(item);
+    if(!rule.take && !rule.give) continue;
+    std::vector<Construction*> sources,customers;
+    std::set<Construction*> seen;
+    auto visit=[&](Construction* c) {
+      if(c==&market || !seen.insert(c).second || !available(world,*c) ||
+          c->constructionGroup->group==GROUP_MARKET || c->constructionGroup->group==GROUP_PORT) return;
+      const auto& supply=c->localTradeRule(item);
+      if(supply.give && (!supply.take || (c->flags&FLAG_IS_TRANSPORT)) &&
+         !floodDisrupts(world,c->point)) sources.push_back(c);
+      if(supply.take && !supply.give && CityEvolution::dailyNeed(*c,item)>0) customers.push_back(c);
+    };
+    for(auto* c:market.neighbors) visit(c);
+    for(auto* c:market.partners) visit(c);
+    long long shortage=market.labor;
+    if(rule.give) for(const auto* c:customers)
+      shortage+=std::max(0,CityEvolution::dailyNeed(*c,item)-c->commodityCount[item]);
+    shortage=std::max(0LL,shortage-market.commodityCount[item]);
+    if(rule.take) for(auto* source:sources) {
+      const int amount=static_cast<int>(std::min<long long>({shortage,
+        source->commodityCount[item],rule.maxload-market.commodityCount[item],
+        source->localTradeRule(item).maxload/TRANSPORT_RATE-picked[source]}));
+      if(amount<=0) continue;
+      source->commodityCount[item]-=amount;
+      market.commodityCount[item]+=amount;
+      picked[source]+=amount;
+      shortage-=amount;
+    }
+    if(!rule.give) continue;
+    std::sort(customers.begin(),customers.end(),[](const auto* a,const auto* b) {
+      return std::tie(a->point.y,a->point.x)<std::tie(b->point.y,b->point.x);
+    });
+    if(!customers.empty()) std::rotate(customers.begin(),customers.begin()+world.total_time%customers.size(),customers.end());
+    for(auto* customer:customers) {
+      const int need=std::min(customer->localTradeRule(item).maxload,CityEvolution::dailyNeed(*customer,item));
+      const int amount=std::min(need-customer->commodityCount[item],market.commodityCount[item]-market.labor);
+      if(amount<=0) continue;
+      market.commodityCount[item]-=amount;
+      customer->commodityCount[item]+=amount;
+      world.taxable.labor+=amount;
     }
   }
 }

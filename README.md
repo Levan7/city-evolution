@@ -10,6 +10,13 @@ City Evolution is an open-source city-building simulation developed by **Levan a
 
 [![Support City Evolution on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/levan4kgaming)
 
+## Preview 41 Hotfix 2 — Workforce & Freight
+
+- **City Hall → Resources / workforce:** see actual stocks of every commodity (including gold and oil), separated into transport, stores and other buildings, as well as housing and daily supply readiness.
+- **Transport report → Goods and freight:** inspect clickable shortage locations, station labor and power, warehouse deliveries and route capacity. A warehouse or a road's inventory is not proof that consumers receive their supplies.
+- Improved daily labor distribution through markets and modest immigration for supplied neighborhoods with jobs. Labor readiness measures consumers, not route stock.
+- Less repeated map rendering on hills; preserve visible waterfall and transport animation. Night school artwork no longer alternates the playground frames. Press **Q** or **Esc** to return to the query tool. Steelworks are in Industry under Heavy industry.
+
 ## Preview 41 Hotfix 1 — Hills & Legends
 
 - Market, warehouse and service coverage follows terrain during construction and inspection, including distant overview and flat planning views.

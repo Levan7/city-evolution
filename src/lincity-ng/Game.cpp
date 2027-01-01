@@ -252,7 +252,8 @@ Game::updateTech() {
   notice.titleText(_("New Buildings and Tools"))
     .messageAddText(_("Available in the build menu:"));
   for(const auto* group : unlocked)
-    notice.messageAddTextBold(group->getName());
+    notice.messageAddTextBold(group->group==GROUP_INDUSTRY_H
+      ? "Steelworks (Industry menu: Heavy industry)" : group->getName());
   notice.imageFile("images/gui/dialogs/invention.png")
     .buttonSet(DialogBuilder::ButtonSet::OK)
     .build();
@@ -582,7 +583,8 @@ Game::run() {
                 case SDL_EVENT_KEY_UP: {
                   if(namingDistrict != -1) break; // typing a name: no shortcuts
                   Event gui_event(event);
-                  if(gui_event.key == SDLK_ESCAPE) {
+                  if(gui_event.key == SDLK_ESCAPE || gui_event.key == SDLK_Q) {
+                    getGameView().cancelAreaSelection();
                     getButtonPanel().selectQueryTool();
                     break;
                   }
@@ -771,6 +773,8 @@ Game::run() {
             // simulation timestep
             int previousElection = world->evolution.electionCount;
             world->do_time_step();
+            // A simulation step can change buildings, terrain and stock visuals.
+            getGameView().setMapDirty();
             updateTech();
             if(world->evolution.electionCount != previousElection)
               getGameView().printStatusMessage("Election results are ready in City hall. You remain City Steward.");
@@ -803,11 +807,11 @@ Game::run() {
           if(tick >= next_building_animation) {
             world->do_animate(tick);
             next_building_animation = tick + ANIMATE_DELAY;
+            getGameView().refreshBuildingAnimations();
           }
+          // Weather and raised transit still repaint at the display cadence.
+          // Ground map invalidation is controlled by visible content instead.
           getGameView().setDirty();
-          // Overview terrain is static between actual simulation/map updates.
-          // Weather particles still animate independently of the cached map.
-          if(!getGameView().overviewMode()) getGameView().setMapDirty();
 
           // reschedule
           const bool movingStreetActors = world->evolution.pedestrians

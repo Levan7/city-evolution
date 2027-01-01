@@ -421,7 +421,7 @@ ButtonPanel::createTooltip(const Tool *tool) {
   const UserOperation& op = tool->operation;
   switch(op.action) {
   case UserOperation::ACTION_QUERY:
-    tooltip <<  _("Query Tool") ; break;
+    tooltip <<  _("Query Tool") << " (Q / Esc)" ; break;
   case UserOperation::ACTION_BUILD:
     tooltip << op.constructionGroup->getName();
     switch(op.constructionGroup->group) {
@@ -464,7 +464,11 @@ void ButtonPanel::draw(Painter &painter) {
 
 void ButtonPanel::selectQueryTool() {
   CheckButton* queryButton = getCheckButton(*this, "BPMPointerButton");
-  queryButton->tryCheck();
+  if(activeTool.getSelection()==queryButton) {
+    // A checked button does not emit a second selection event.
+    toolSelected(tools.at(queryButton));
+  } else queryButton->tryCheck();
+  openMenu(NULL);
 }
 
 void ButtonPanel::clearSelection() {

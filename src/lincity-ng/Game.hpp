@@ -128,6 +128,8 @@ private:
     void cityLayers();
     void closeHallForMap();
     void showTransport();
+    void showResources();
+    void showFreight();
     void showPublicServices();
     void showCityHall(bool mayor = false, const char* page = nullptr);
     int distSel = 0, newDistType = 1, namingDistrict = -1;

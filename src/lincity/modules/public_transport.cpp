@@ -47,7 +47,8 @@ void TransitFacility::report(Mps& m,bool production)const{
    m.add_sd("Trips through stop", endpointTrips);
    if(overloaded()) m.add_s("Crowded: add bus capacity");
  }
- m.add_s("Tracks can connect on any side.");
+ m.add_s(hasOperatingSupplies() ? "Next-day supplies ready" :
+   (commodityCount[STUFF_LABOR] < (mode()==TransitSystem::BUS?2:8) ? "Labor below daily need" : "Power below daily need"));
  m.add_s("Top-right: Transport");list_commodities(m,production);
 }
 void TransitFacility::save(xmlTextWriterPtr w)const{Construction::save(w);xmlTextWriterWriteElement(w,(xmlStr)"transit_days",xmlFormat<int>(workingDays));xmlTextWriterWriteElement(w,(xmlStr)"transit_busy",xmlFormat<int>(busy));}

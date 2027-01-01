@@ -42,8 +42,8 @@
 #include "util/gettextutil.hpp"
 
 IndustryHeavyConstructionGroup industryHeavyConstructionGroup(
-     N_("Steel Works"),
-     N_("Steel Works"),
+     N_("Steelworks (Heavy Industry)"),
+     N_("Steelworks (Heavy Industry)"),
      FALSE,                     /* need credit? */
      GROUP_INDUSTRY_H,
      GROUP_INDUSTRY_H_SIZE,

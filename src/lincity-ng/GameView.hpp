@@ -96,6 +96,8 @@ public:
     void holidayClock(int elapsed);
     void beginCityPark();
     void cancelCityPark();
+    void cancelAreaSelection();
+    void refreshBuildingAnimations() { if(!overviewMode() && visibleBuildings) refreshMap = true; }
     bool inDistrictMode() const { return districtMode; }
     void setDirty() { Component::setDirty(); }
     // Invalidating the cached map must also schedule a desktop repaint.
@@ -103,6 +105,8 @@ public:
     void setMapDirty() {
         refreshMap = true;
         overviewDirty = true;
+        // Explicit map changes may alter elevation, water or building footprints.
+        if(++terrainEpoch == 0) { terrainCache.clear(); terrainEpoch = 1; }
         setDirty();
     }
     bool overviewMode() const { return zoom <= CityOverview::maxZoom; }
@@ -197,6 +201,8 @@ private:
     int riverRoutesAt = -1;
     void drawCircuitRaces(Painter& painter);
     void drawTransit(Painter&,int modeFilter=-1,MapPoint tile=MapPoint(-1,-1));
+    void indexGroundTransit();
+    std::unordered_map<int,std::vector<size_t>> groundTransitRoutes;
     struct RailActor { MapPoint from,to; float fraction; RailVisual::Era era; bool returning; int car; unsigned seed; };
     std::unordered_multimap<int,RailActor> railActorsByTile;
     void updateRailActors();
@@ -217,6 +223,18 @@ private:
     MapPoint getTile(const Vector2& point, bool selectFaces = false);
     bool routePlacement() const;
     MapPoint flatTile(const Vector2& point) const;
+    struct CachedRelief {
+      unsigned levelsEpoch=0, bankEpoch=0;
+      std::array<float,4> levels{};
+      bool bank=false;
+    };
+    mutable std::vector<CachedRelief> terrainCache;
+    unsigned terrainEpoch=1;
+    bool rasterizingTerrain=false;
+    bool visibleWater=false, visibleFalls=false, visibleStreets=false, visibleBuildings=false;
+    bool tileOnScreen(MapPoint, float margin=0);
+    std::array<float,4> cachedSurfaceLevels(MapPoint) const;
+    bool cachedCascadeBank(MapPoint) const;
     std::array<Vector2,5> reliefSurface(MapPoint) const;
     void drawReliefFaces(Painter&, MapPoint);
     void drawCastle(Painter&,MapPoint);
